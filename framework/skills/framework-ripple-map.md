@@ -186,8 +186,8 @@
   strangers read it unprompted. Check the field's character limit before
   drafting one: a capped field makes a release a selection problem, not an
   append.
-- **The `resume_content.yml` schema** (the skills-ledger shape, or any new
-  content key the renderer reads) → `build_resume.py` (edit the canonical
+- **The `resume_content.yml` schema** (the skills-ledger shape, any new
+  content key the renderer reads, or a new lane `format` such as `copy_blocks`) → `build_resume.py` (edit the canonical
   framework copy, re-copy the private one, and fidelity-gate the render
   byte-for-byte before trusting it) · the template `resume_content.yml` ·
   CONTRACT's `resume_content.yml` row · the resume-strategy skill (framework

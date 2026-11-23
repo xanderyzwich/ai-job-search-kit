@@ -96,6 +96,27 @@ lanes:
   #   inherit: ic              # use lane ic's orders and context lines
   #   output: experience.txt
   #
+  # The same paste export as markdown with one copyable code block per field
+  # (Job Title, Company, Start Date, End Date, Description), for forms that ask
+  # for each field separately. It also inherits a lane's orders and context
+  # lines, prints the LinkedIn character check against the whole pasted
+  # description, and warns if a quotation mark reaches the export (some
+  # application forms reject them).
+  # paste:
+  #   format: copy_blocks
+  #   inherit: ic
+  #   output: experience.md
+  # Optional with a copy_blocks lane: an employer's `company: ...` key (the name
+  # as it should be pasted; otherwise the heading's first part, title-cased), and
+  # a top-level `volunteer_export:` block whose description is built from the
+  # `community` items (the first item's text after its colon, then the rest as
+  # bullets with their links):
+  # volunteer_export:
+  #   title: Volunteer
+  #   company: Some Community Group
+  #   start: Jan 2020
+  #   end: Present
+  #
   # Any other `format` (e.g. a static-site page) is produced only by an
   # optional resume/site_extension.py that defines
   #   write_site(content, lane_key, content_path)
