@@ -1,2 +1,2 @@
-company,source,careers_url,host,board_id,site,browserless,open_jobs,job_fetch_ok,last_checked,method,notes
-General Motors,fortune_500,https://search-careers.gm.com,generalmotors.avature.net,,,unknown,,,2026-11-23,page fingerprint (2026-11-23): page links generalmotors.avature.net; search URL guess 404,Search URL pattern not confirmed.
+company,source,careers_url,host,board_id,site,front_end,browserless,open_jobs,job_fetch_ok,last_checked,method,notes
+General Motors,fortune_500,https://search-careers.gm.com,generalmotors.avature.net,,,,unknown,,,2026-11-23,page fingerprint (2026-11-23): page links generalmotors.avature.net; search URL guess 404,Search URL pattern not confirmed.

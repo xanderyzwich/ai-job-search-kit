@@ -1,0 +1,2 @@
+company,source,careers_url,host,board_id,site,front_end,browserless,open_jobs,job_fetch_ok,last_checked,method,notes
+FedEx,fortune_500,https://careers.fedex.com,fedex.paradox.ai,FederalExpressCorporation41,,careers.fedex.com,unknown,,,,identified 2026-11-24 in a browser from a posting's Apply link,US professional roles only; international roles are in workday.csv. Not yet tested by script.

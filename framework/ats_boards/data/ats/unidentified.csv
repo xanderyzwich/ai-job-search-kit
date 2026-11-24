@@ -1,10 +1,1 @@
-company,source,careers_url,host,board_id,site,browserless,open_jobs,job_fetch_ok,last_checked,method,notes
-Cardinal Health,fortune_500,https://jobs.cardinalhealth.com,,,,unknown,,,2026-11-23,page fingerprint (2026-11-23): no ATS link in page or search page,Sitemap lists no job URLs; no job-board system visible in the static page.
-Costco Wholesale,fortune_500,https://www.costco.com/jobs.html,,,,unknown,,,2026-11-23,page fingerprint (2026-11-23): careers page shows no ATS link,No job-board system visible in the careers page source.
-Fannie Mae,fortune_500,https://www.fanniemae.com/careers,,,,unknown,,,2026-11-23,page fingerprint (2026-11-23): no ATS link in page,No job-board system visible in the careers page source.
-FedEx,fortune_500,https://careers.fedex.com,,,,unknown,,,2026-11-23,page fingerprint (2026-11-23): no ATS link in page,No sitemap and no job-board system visible in the static page.
-Ford Motor,fortune_500,https://corporate.ford.com/careers.html,,,,blocked,,,2026-11-23,page fingerprint (2026-11-23): HTTP 403 to script,"Blocked a script (HTTP 403); recorded, not worked around."
-Marathon Petroleum,fortune_500,https://www.marathonpetroleum.com/Careers/,,,,blocked,,,2026-11-23,page fingerprint (2026-11-23): HTTP 403 to script,"Blocked a script (HTTP 403); recorded, not worked around."
-Phillips 66,fortune_500,https://www.phillips66.com/careers/,,,,unknown,,,2026-11-23,page fingerprint (2026-11-23): no ATS link in page,No job-board system visible in the careers page source.
-StoneX Group,fortune_500,https://www.stonex.com/en/careers/,,,,blocked,,,2026-11-23,page fingerprint (2026-11-23): HTTP 403 to script,"Blocked a script (HTTP 403); recorded, not worked around."
-United Parcel Service,fortune_500,https://www.jobs-ups.com,,,,unknown,,,2026-11-23,page fingerprint 2026-11-24: Phenom assets; job page Apply link not in the static HTML,Phenom front end found; the applicant system behind it is not identified (Apply is script-rendered).
+company,source,careers_url,host,board_id,site,front_end,browserless,open_jobs,job_fetch_ok,last_checked,method,notes

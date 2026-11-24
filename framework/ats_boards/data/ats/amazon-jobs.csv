@@ -1,2 +1,2 @@
-company,source,careers_url,host,board_id,site,browserless,open_jobs,job_fetch_ok,last_checked,method,notes
-Amazon,fortune_500,https://www.amazon.jobs,www.amazon.jobs,,,yes,10000,yes,2026-11-24,amazon-jobs search.json + posting page (total 10000 is the API's reporting cap; real count is higher),"Public JSON, no login."
+company,source,careers_url,host,board_id,site,front_end,browserless,open_jobs,job_fetch_ok,last_checked,method,notes
+Amazon,fortune_500,https://www.amazon.jobs,www.amazon.jobs,,,,yes,10000,yes,2026-11-24,amazon-jobs search.json + posting page (total 10000 is the API's reporting cap; real count is higher),"Public JSON, no login."

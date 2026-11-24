@@ -1,2 +1,3 @@
-company,source,careers_url,host,board_id,site,browserless,open_jobs,job_fetch_ok,last_checked,method,notes
-Exxon Mobil,fortune_500,https://jobs.exxonmobil.com,career4.successfactors.com,exxonmobilP,,unknown,,,2026-11-23,"page fingerprint (2026-11-23): page links career4.successfactors.com company=exxonmobilP; listing GET 200 160KB HTML, count not parsed",Listing page is HTML; not parsed yet.
+company,source,careers_url,host,board_id,site,front_end,browserless,open_jobs,job_fetch_ok,last_checked,method,notes
+Exxon Mobil,fortune_500,https://jobs.exxonmobil.com,career4.successfactors.com,exxonmobilP,,,unknown,,,2026-11-23,"page fingerprint (2026-11-23): page links career4.successfactors.com company=exxonmobilP; listing GET 200 160KB HTML, count not parsed",Listing page is HTML; not parsed yet.
+Phillips 66,fortune_500,https://www.phillips66.com/careers/,careers.phillips66.com,,,,unknown,,,,identified 2026-11-24 in a browser from a posting's Apply link,"SuccessFactors career-site portal, server-rendered and paged by startrow; an invisible reCAPTCHA loads on the search page. Not yet tested by script."

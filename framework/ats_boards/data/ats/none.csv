@@ -1,2 +1,2 @@
-company,source,careers_url,host,board_id,site,browserless,open_jobs,job_fetch_ok,last_checked,method,notes
-Berkshire Hathaway,fortune_500,https://www.berkshirehathaway.com,,,,n/a,,,2026-11-23,page fingerprint (2026-11-23): no careers system on site,Holding company with no central board; subsidiaries run their own.
+company,source,careers_url,host,board_id,site,front_end,browserless,open_jobs,job_fetch_ok,last_checked,method,notes
+Berkshire Hathaway,fortune_500,https://www.berkshirehathaway.com,,,,,n/a,,,2026-11-23,page fingerprint (2026-11-23): no careers system on site,Holding company with no central board; subsidiaries run their own.

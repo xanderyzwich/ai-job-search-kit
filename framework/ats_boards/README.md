@@ -41,8 +41,9 @@ Those files say how; this folder says where.
 | `source` | The list the row came from (`fortune_500`). Other published lists can join later. |
 | `careers_url` | The public careers page. |
 | `host` | Host the API answers on. |
-| `board_id` | The system's own id: Workday tenant, Oracle site number, Eightfold domain, Taleo portal. <!-- leak-scan: allow --> |
-| `site` | Workday site name (the path segment after the tenant). Blank elsewhere. |
+| `board_id` | The system's own id: Workday tenant, Oracle site number, Eightfold domain, Taleo portal, BrassRing partner id, Paradox account, Phenom tenant. Blank where the system needs none. <!-- leak-scan: allow --> |
+| `site` | Workday site name (the path segment after the tenant); BrassRing site id. Blank where the system has no second id. |
+| `front_end` | Host of the employer's marketing careers site when it differs from `host`. Many large employers put a front end (Radancy, Jibe, Phenom, a search widget) over a vendor's applicant system; `host` is always the system an API is probed against, never the front end. Phenom can be either: when Apply stays inside the Phenom-hosted board, that board is the system and goes in `host`; when Apply hands off to another system, that system is `host` and Phenom is `front_end`. |
 | `browserless` | See below. |
 | `open_jobs` | Total postings the board reported to an EMPTY query on the check date. Never a keyword count. Some APIs stop counting at a round number (the probe notes it in `method`), so a total equal to that number is a floor. |
 | `job_fetch_ok` | `yes` / `no`: whether one real posting from the search result could be fetched. |
@@ -51,13 +52,17 @@ Those files say how; this folder says where.
 | `notes` | Quirks worth knowing. |
 
 The overview carries `ats` (taken from the file name) in place of `source`, `host`,
-`board_id` and `site`, and keeps `method` so a capped job count reads as a floor.
+`board_id`, `site` and `front_end`, and keeps `method` so a capped job count reads as a floor.
+`data/ats/unidentified.csv` is where an employer goes while its system is not known yet;
+it is empty when everything listed has been placed.
 
 `browserless` is one of: **`yes`** (search AND single-posting fetch both worked on
 `last_checked`), **`partial`** (one of the two did), **`blocked`** (the server
-refused the search to a script, recorded and never worked around), **`needs-browser`** (browser-issued
+refused the search to a script, recorded and never worked around; this says nothing about
+whether the board can be IDENTIFIED, since a site that refuses a script usually serves a
+browser normally), **`needs-browser`** (browser-issued
 tokens, a login redirect, or JS-only rendering), **`untested`** (identified, adapter
-exists, not yet probed), **`unknown`** (system not identified, or no adapter yet),
+exists, not yet probed), **`unknown`** (system not identified, no adapter yet, or the probe could not complete, for example a TLS certificate that would not verify, which is recorded and never bypassed),
 **`n/a`** (no central board).
 
 ## Rules that keep this public
@@ -81,6 +86,35 @@ exists, not yet probed), **`unknown`** (system not identified, or no adapter yet
   `job_fetch_ok`, `last_checked` or `method`; fix the adapter or the identifiers and
   re-run it. The overview is regenerated, never edited.
 
+## Identifying a board: follow the Apply link
+
+The careers page is a poor witness and a posting's Apply link is a good one. Large
+employers often put a marketing front end over a vendor's applicant system, so the
+page names no system at all, and a static fingerprint misses them. In order, cheapest
+first, stopping at the first that names a system:
+
+1. **Links on the careers page** to a known vendor host.
+2. **The sitemap, then one real posting:** read `robots.txt` for a sitemap, open one
+   job URL, and read where its Apply link goes. The host names the system.
+3. **A browser:** run a generic search, open a posting, click Apply (no sign-in, no
+   submission) and read the host. This is the only route for script-rendered sites and
+   for the ones that refuse a script. It costs about eleven minutes a company (measured on nine), so it is
+   for the residue the first two leave, not for a whole list.
+
+Two traps. A **requisition-id prefix can reveal a split** that one posting hides (one
+employer sends US roles to one system and international roles to another, told apart
+by the id), so open a US posting specifically and record one row per system. And a
+**board can filter an empty query by location**, so an empty-query total is not always
+the whole inventory; the probe's `open_jobs` is a lower bound there as it is at an API's
+reporting cap.
+
+**Filing a new employer:** identified, put the row in `<system>.csv` (create the file if
+the system is new, with the same header). Identification failed after the three steps,
+put it in `unidentified.csv` with what was tried in `notes`. No central board at all,
+`none.csv`. When a row's system turns out to be different, move it; one row per system
+per employer, never two for the same system. Put the identification evidence in `notes`,
+because the probe rewrites `method` on every check.
+
 ## Reading a system's file: how to search it
 
 To sweep a system, read its file and keep the rows with `browserless = yes`. One row
@@ -100,8 +134,8 @@ and stop on a refusal. Some APIs stop counting at a round number (Workday at 2,0
 Amazon at 10,000), so a total equal to that is a floor, and the rest of the board
 needs narrower queries (facets, locations) to see.
 
-Systems with no adapter yet (`taleo`, `icims`, `successfactors`, `avature`, `custom`,
-`unidentified`) keep the values recorded by hand when the row was added, with their
+Systems with no adapter yet (`taleo`, `icims`, `successfactors`, `avature`, `brassring`,
+`paradox`, `phenom`, `custom`, and `unidentified`) keep the values recorded by hand when the row was added, with their
 date, until an adapter exists. Treat those as claims, not checks.
 
 ## Probe and rebuild

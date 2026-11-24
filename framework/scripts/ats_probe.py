@@ -21,14 +21,19 @@ VALUES OF `browserless`
                  RECORDED, NEVER WORKED AROUND: no spoofed browser, no retry storm
   needs-browser  needs browser-issued tokens, a login redirect, or JS to render
   untested       system identified, adapter exists, not yet probed
-  unknown        system not identified, or no adapter for it yet
+  unknown        system not identified, no adapter for it yet, or its TLS certificate
+                 would not verify on a never-checked row (recorded with the reason,
+                 verification never disabled), or the probe otherwise could not complete
   n/a            no central board exists
 
 A TRANSIENT FAILURE CHANGES NOTHING. A network error, a 5xx, a 429 that outlasted
 the backoff, or an adapter crash on an odd response says nothing about whether the
 board is searchable, so the row keeps its earlier verdict and date and the run
 prints what happened. Overwriting a good verdict with "unknown" because a server
-had a bad minute, and stamping today's date on it, would be a false check.
+had a bad minute, and stamping today's date on it, would be a false check. (A
+certificate that will not verify is recorded as `unknown` with the reason ONLY on a
+row that has no real verdict yet; a row that already has one keeps it, because the
+cause may be this machine's trust store or a proxy, not the board.)
 
 ADAPTERS (named by the FILE, e.g. workday.csv): workday, oracle, eightfold,  # leak-scan: allow
 amazon-jobs. A file of any other system is left exactly as it is; the script
@@ -73,13 +78,14 @@ IP_RE = re.compile(r"^\d+(\.\d+){3}$")
 class Result:
     """What one adapter learned. `transient` means: learned nothing durable."""
 
-    def __init__(self, verdict="unknown", total="", fetched="", method="", transient=False):
+    def __init__(self, verdict="unknown", total="", fetched="", method="", transient=False, tls=False):
         self.verdict, self.total, self.fetched = verdict, total, fetched
-        self.method, self.transient = method, transient
+        self.method, self.transient, self.tls = method, transient, tls
 
 
 def call(url, body=None, accept="application/json", tries=3):
-    """(status, text, final_url). status 0 = network error. A 429 is retried
+    """(status, text, final_url). status 0 = network error, -1 = TLS certificate
+    would not verify. A 429 is retried
     after Retry-After (or a growing backoff), never faster."""
     for attempt in range(tries):
         headers = {"User-Agent": UA, "Accept": accept}
@@ -101,7 +107,9 @@ def call(url, body=None, accept="application/json", tries=3):
                 continue
             return e.code, e.read(400).decode("utf8", "replace"), url
         except Exception as e:  # DNS, timeout, TLS
-            return 0, str(e)[:100], url
+            # a certificate that will not verify is repeatable, not a bad minute: -1,
+            # so it is recorded on the row. Verification is NEVER switched off.
+            return (-1 if "CERTIFICATE_VERIFY_FAILED" in str(e) else 0), str(e)[:100], url
     return 429, "backoff exhausted", url
 
 
@@ -111,6 +119,8 @@ def is_transient(status):
 
 def search_failed(status, what):
     """Result for a search that did not return 200."""
+    if status == -1:
+        return Result("unknown", method=f"{what} search: TLS certificate did not verify (verification is never disabled)", tls=True)
     if is_transient(status):
         return Result(method=f"{what} search HTTP {status}, not re-verified", transient=True)
     if status in (401, 403):
@@ -123,6 +133,10 @@ def search_failed(status, what):
 def fetch_result(total, ok, method, status=None, note=""):
     """Combine a good search with the outcome of the single-posting fetch."""
     t = total if total is not None else ""
+    if status == -1:
+        # the search just worked on this host, so a certificate failure now says
+        # nothing durable about the board
+        return Result(method=f"{method} (fetch: TLS certificate did not verify)", transient=True)
     if ok:
         return Result("yes", t, "yes", method)
     why = note or (f"fetch HTTP {status}" + (" refused" if status in (401, 403) else ""))
@@ -290,6 +304,11 @@ def probe_file(path, only, dry, pause):
             res = adapter(row, pause)
         except Exception as e:   # an odd response must not cost the rest of the run
             res = Result(method=f"adapter error {type(e).__name__}, not re-verified", transient=True)
+        if res.tls and row["last_checked"] and row["browserless"] not in ("untested", "unknown"):
+            # a certificate failure can be THIS machine's trust store or a proxy, and
+            # would flip every row of a run at once; a row that already has a real
+            # verdict keeps it. Only a row never checked gets the recorded `unknown`.
+            res.transient = True
         if res.transient:
             print(f"{row['company']:<28} {ats:<11} unchanged     {res.method}", flush=True)
             if "429" in res.method:
