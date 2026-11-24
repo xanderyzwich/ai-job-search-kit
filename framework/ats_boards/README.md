@@ -98,8 +98,9 @@ first, stopping at the first that names a system:
    job URL, and read where its Apply link goes. The host names the system.
 3. **A browser:** run a generic search, open a posting, click Apply (no sign-in, no
    submission) and read the host. This is the only route for script-rendered sites and
-   for the ones that refuse a script. It costs about eleven minutes a company (measured on nine), so it is
-   for the residue the first two leave, not for a whole list.
+   for the ones that refuse a script. It took under thirty minutes in total for nine employers (a few minutes each),
+   cheap enough to run on whatever the first two leave, though a script is still the
+   better first pass over a long list.
 
 Two traps. A **requisition-id prefix can reveal a split** that one posting hides (one
 employer sends US roles to one system and international roles to another, told apart
