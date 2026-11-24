@@ -1,0 +1,51 @@
+company,known_system,script_result,verdict,rung,run_date
+Alphabet,custom,unidentified,not_scriptable_in_house,,2026-11-24
+Amazon,amazon-jobs,unidentified,not_scriptable_in_house,,2026-11-24
+Apple,custom,unidentified,not_scriptable_in_house,,2026-11-24
+Archer Daniels Midland,brassring,brassring,correct,careers page,2026-11-24
+AT&T,workday,unidentified,missed,,2026-11-24
+Bank of America,workday,workday,correct,careers page,2026-11-24
+Berkshire Hathaway,none,unidentified,no_reference,,2026-11-24
+Cardinal Health,workday,workday,correct,job page Apply link,2026-11-24
+Cencora,workday,workday,correct,Phenom search-results page,2026-11-24
+Centene,workday,workday,correct,careers page,2026-11-24
+Chevron,eightfold,eightfold,correct,careers page,2026-11-24
+Cigna,workday,workday,correct,Phenom search-results page,2026-11-24
+Citigroup,eightfold,eightfold/workday,correct,careers page,2026-11-24
+Comcast,workday,workday,correct,careers page,2026-11-24
+Costco Wholesale,icims,unidentified,missed,,2026-11-24
+CVS Health,workday,workday,correct,Phenom search-results page,2026-11-24
+Dell Technologies,oracle,oracle,correct,careers page,2026-11-24
+Elevance Health,workday,workday,correct,careers page,2026-11-24
+Exxon Mobil,successfactors,weak:successfactors,weak,mention only,2026-11-24
+Fannie Mae,workday,workday,correct,careers page,2026-11-24
+FedEx,paradox/workday,paradox,correct,careers page,2026-11-24
+Ford Motor,oracle,oracle,correct,careers page,2026-11-24
+Freddie Mac,workday,workday,correct,Phenom search-results page,2026-11-24
+General Motors,avature,avature,correct,careers page,2026-11-24
+Goldman Sachs Group,custom,weak:avature,not_scriptable_in_house,mention only,2026-11-24
+Humana,workday,workday,correct,Phenom search-results page,2026-11-24
+Johnson & Johnson,workday,workday,correct,careers page,2026-11-24
+JPMorgan Chase,oracle,oracle,correct,homepage link,2026-11-24
+Kroger,oracle,oracle,correct,homepage link,2026-11-24
+Marathon Petroleum,workday,unidentified,not_scriptable_refused,,2026-11-24
+McKesson Corporation,workday,workday,correct,job page Apply link,2026-11-24
+Meta Platforms,custom,unidentified,not_scriptable_in_house,,2026-11-24
+Microsoft,eightfold,unidentified,missed,,2026-11-24
+Morgan Stanley,eightfold,eightfold,correct,careers page,2026-11-24
+Nvidia,workday,unidentified,missed,,2026-11-24
+PepsiCo,icims,icims,correct,job page Apply link,2026-11-24
+Phillips 66,successfactors,unidentified,missed,,2026-11-24
+State Farm Insurance,icims,icims,correct,careers page,2026-11-24
+StoneX Group,phenom,unidentified,not_scriptable_refused,,2026-11-24
+Target,workday,workday,correct,careers page,2026-11-24
+Tesla,custom,unidentified,not_scriptable_in_house,,2026-11-24
+The Home Depot,workday,brassring/workday,correct,careers page,2026-11-24
+United Parcel Service,phenom,unidentified,missed,,2026-11-24
+UnitedHealth Group,taleo,taleo,correct,homepage link,2026-11-24
+Valero Energy,taleo,taleo,correct,homepage link,2026-11-24
+Verizon Communications,workday,workday,correct,job page Apply link,2026-11-24
+Walgreens Boots Alliance,brassring,brassring,correct,careers page,2026-11-24
+Walmart,workday,avature,reference_unverified,jobs page,2026-11-24
+Walt Disney,workday,weak:phenom,weak,page markers,2026-11-24
+Wells Fargo,workday,workday,correct,job page Apply link,2026-11-24

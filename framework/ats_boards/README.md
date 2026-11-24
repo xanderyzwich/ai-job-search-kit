@@ -26,7 +26,10 @@ nothing about whether it is a large employer or whether its board is searchable.
 | File | What it is |
 |---|---|
 | `data/ats/<system>.csv` | One file per job-board system (`workday.csv`, `eightfold.csv`, …). **These are what a sweep reads and the probe writes.** Everything in one file is the same system, so pulling every board of that system is reading one file. |
-| `../scripts/ats_probe.py` | The only writer of the answer columns. Re-run it to re-verify; boards move. |
+| `../scripts/ats_identify.py` | Step one: identifies which system each employer in a list runs, in parallel, and files new rows with no verdict (`browserless` is seeded `untested` where a probe adapter exists, else `unknown`). |
+| `../scripts/test_ats_boards.py` | Offline tests for both scripts (`python3 -m unittest` from `framework/scripts/`; no network). Run them after changing either script. |
+| `../scripts/ats_probe.py` | Step two: the only writer of a VERDICT (`yes`, `partial`, `blocked`, `needs-browser`) and of the count, fetch result, date and method that go with it. Re-run it to re-verify; boards move. |
+| `data/identify_validation.csv` | A dated check of the identifier against fifty employers whose answers were already known: what it found, and a verdict per company. |
 | `../scripts/build_ats_index.py` | Regenerates `data/fortune_500.csv` from the per-system files. `--check` reports whether it is current. |
 
 Mechanics of searching each system (endpoints, data shapes, how listings lie) live
@@ -82,9 +85,10 @@ exists, not yet probed), **`unknown`** (system not identified, no adapter yet, o
 - **A name in this folder is exempt from the employer-name leak scan, and only that**
   (`scripts/leak_scan.py`, `NAME_EXEMPT_DIRS`). Figures, addresses, phone numbers and
   person names are still checked here.
-- **The answer columns are the script's.** Do not hand-edit `browserless`, `open_jobs`,
-  `job_fetch_ok`, `last_checked` or `method`; fix the adapter or the identifiers and
-  re-run it. The overview is regenerated, never edited.
+- **Verdicts are the probe's.** Do not hand-edit `browserless`, `open_jobs`, `job_fetch_ok`,
+  `last_checked` or `method`; fix the adapter or the identifiers and re-run the probe. The
+  identifier seeds `untested` or `unknown` and the way a row was identified, never a
+  verdict. The overview is regenerated, never edited.
 
 ## Identifying a board: follow the Apply link
 
@@ -101,6 +105,45 @@ first, stopping at the first that names a system:
    for the ones that refuse a script. It took under thirty minutes in total for nine employers (a few minutes each),
    cheap enough to run on whatever the first two leave, though a script is still the
    better first pass over a long list.
+
+`framework/scripts/ats_identify.py` automates steps 1 and 2 of this ladder for a whole list,
+in parallel, from a homepage: it takes a vendor link straight off the homepage when there is
+one, else finds the careers link (on the employer's own domain, or a domain whose name IS the
+employer's); scans the careers page; hops once to the real jobs site when the careers page
+is only marketing; reads a Phenom front end's search-results page; and finally opens one
+posting from the sitemap and reads where Apply goes. What it places is filed with no verdict;
+what it cannot place is recorded as `unidentified` with what it tried, so the browser pass
+has a list. It is polite by construction: one request per host per interval, `robots.txt`
+read first and honoured for every path including a redirect's target, a host that refuses
+twice left alone, a vendor's own pages never visited, and a certificate that will not verify
+recorded and never bypassed. A row whose note says "link only; the tenant name does not match
+the employer" is a candidate to confirm, not a fact. Its accuracy is recorded in
+`data/identify_validation.csv`; employers with in-house systems, and ones that refuse a
+script, are counted apart as not scriptable and are for the browser or stay unknown.
+
+```bash
+# the list has columns: company, website   (an optional careers_url column skips the homepage step)
+# keep your own list and results under private/ (the script refuses to write inside the public repo)
+python3 framework/scripts/ats_identify.py private/temp/list.csv --out private/temp/results.csv           # identify only
+python3 framework/scripts/ats_identify.py private/temp/list.csv --out private/temp/results.csv \
+        --merge private/ats_boards --source "<list name>"                                                # and file the rows
+```
+
+`--out` is required. `--workers` is 1 to 16 (default 8) and `--delay`, seconds between
+requests to one host, is at least 1.0 (default 1.5). A company already placed is never
+overwritten; one that was only `unidentified` is promoted when a later run places it; a
+company that could not be tried at all is skipped, not filed.
+
+**Your own employers do not go in `framework/ats_boards/`.** That folder is exempt from the
+employer-name leak scan because it holds only employers from a published list, so the script
+refuses to merge into it, or to write results anywhere in the public repository outside
+`private/`, without `--public-list`. Merge a personal list into a private folder of the same
+shape (one file per system, the same columns); the script creates the folder if it is missing,
+refuses an existing file whose header differs, and nothing else reads that folder automatically yet.
+A separate careers domain with an unrelated name (an acronym, a brand) is not followed from a
+homepage; give such an employer's careers page in a `careers_url` column.
+
+Identification is step one; `ats_probe.py` proving a board is searchable is a separate, later step.
 
 Two traps. A **requisition-id prefix can reveal a split** that one posting hides (one
 employer sends US roles to one system and international roles to another, told apart

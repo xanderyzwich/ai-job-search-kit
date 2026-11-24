@@ -17,8 +17,8 @@ No personal data lives anywhere in `framework/`.
 - **`ats_boards/`** — reference data, not method: a CSV mapping large US
   employers to the job-board system behind their careers site, with whether a
   script can search it without a browser and the date that was last checked.
-  Its answer columns are written only by `scripts/ats_probe.py` and the overview by
-  `scripts/build_ats_index.py`; read its README before editing. An instance may keep
+  Rows are filed by `scripts/ats_identify.py`, verdicts are written only by
+  `scripts/ats_probe.py`, and the overview by `scripts/build_ats_index.py`; read its README before editing. An instance may keep
   its own smaller boards privately in the same shape; nothing reads that automatically yet.
 - **`templates/`** — the canonical shape of every file type that has one
   (company brief, profile, experience summary, tracker schema, resume

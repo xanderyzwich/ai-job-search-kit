@@ -1,2 +1,5 @@
 company,source,careers_url,host,board_id,site,front_end,browserless,open_jobs,job_fetch_ok,last_checked,method,notes
+Boeing,fortune_500,https://jobs.boeing.com/,boeing.avature.net,,,,unknown,,,,"identified 2026-11-24 by script, careers page: https://boeing.avature.net",Employer links more than one system; one row per system. Check which applies to the roles wanted.
 General Motors,fortune_500,https://search-careers.gm.com,generalmotors.avature.net,,,,unknown,,,2026-11-23,page fingerprint (2026-11-23): page links generalmotors.avature.net; search URL guess 404,Search URL pattern not confirmed.
+MetLife,fortune_500,https://www.metlifecareers.com/en_US/ml,metlife.avature.net,,,www.metlifecareers.com,unknown,,,,"identified 2026-11-24 by script, careers page: https://metlife.avature.net",
+Nike,fortune_500,https://careers.nike.com/,nikeats.avature.net,,,careers.nike.com,unknown,,,,"identified 2026-11-24 by script, careers page: https://nikeats.avature.net",
