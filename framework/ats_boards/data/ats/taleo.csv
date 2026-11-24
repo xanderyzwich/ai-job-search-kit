@@ -1,0 +1,3 @@
+company,source,careers_url,host,board_id,site,browserless,open_jobs,job_fetch_ok,last_checked,method,notes
+UnitedHealth Group,fortune_500,https://careers.unitedhealthgroup.com,uhg.taleo.net,10000,,unknown,,,2026-11-23,page fingerprint (2026-11-23): page links uhg.taleo.net/careersection/10000; Taleo REST searchjobs without portal id -> careerSectionUnAvailable,REST search needs a portal id read from the page; not yet obtained.
+Valero Energy,fortune_500,https://www.valero.com/careers,valero.taleo.net,2,,unknown,,,2026-11-23,page fingerprint (2026-11-23): page links valero.taleo.net/careersection/2,REST search needs a portal id read from the page; not yet obtained.

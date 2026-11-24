@@ -1,0 +1,3 @@
+company,source,careers_url,host,board_id,site,browserless,open_jobs,job_fetch_ok,last_checked,method,notes
+PepsiCo,fortune_500,https://www.pepsicojobs.com,pepjobs-pepsico.icims.com,,,needs-browser,,,2026-11-23,page fingerprint (2026-11-23): iCIMS search redirects to login.icims.com for script,Search redirects a script to a login page.
+State Farm Insurance,fortune_500,https://www.statefarm.com/careers,careers-statefarm.icims.com,,,needs-browser,,,2026-11-23,page fingerprint (2026-11-23): iCIMS search URL redirects to jobs.statefarm.com via script,Search redirects a script to another host.

@@ -69,6 +69,9 @@ ai-job-search-kit/
 │   │                          script's first docstring line is its header, and
 │   │                          the session-start context map indexes every one
 │   │                          of them from the files themselves
+│   ├── ats_boards/             reference data: which job board each large
+│   │                          employer runs and whether a script can search it
+│   │                          without a browser (a CSV plus how to probe it)
 │   └── templates/              starter versions of the files that have a
 │                              canonical shape (profile, experience summary,
 │                              tracker schema, resume content, session init,

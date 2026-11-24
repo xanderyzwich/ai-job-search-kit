@@ -39,6 +39,18 @@ MONEY = re.compile(r"\$\s?\d[\d,]{2,}")
 # control probe. It is spelled out rather than inferred, so that silencing a
 # finding is always a visible edit to the line that was flagged.
 ALLOW = "leak-scan: allow"
+# A PATH-SCOPED EXEMPTION FOR EMPLOYER NAMES, AND ONLY THAT. Files under these
+# directories are public reference data whose whole job is to NAME employers
+# (the ATS map lists the Fortune 500 and the job board each one runs). Employer
+# patterns are derived from the private company briefs, so without this every
+# company the owner ever researched would trip on a public list that merely
+# mentions it. Everything else still runs there: figures, addresses, phone
+# numbers, and every PERSON pattern. The exemption is by path, not by line, so
+# widening it is a visible edit to this list. The rule that keeps it safe is
+# in framework/ats_boards/README.md: those files hold ATS facts from systematic
+# public sources, never application state and never rows chosen from the search.
+NAME_EXEMPT_DIRS = ("framework/ats_boards/data/",)
+PERSON_PREFIXES = ("name:", "surname:", "brief:")
 EXAMPLE_DOMAIN = re.compile(r"@example\.(com|org|net)\b", re.I)
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+")
 # US phone numbers, added 2026-10-28 when contact records gained a `phone:`
@@ -192,10 +204,47 @@ def files_to_scan(staged):
     return fs
 
 
+def line_hits(rel, line, pats):
+    """Every match on one line of a public file. The ONE place the rules live,
+    shared by the scan and by its self-test, so the control cannot drift from
+    what the scan actually does."""
+    hits = [m.group(0)[:40] for m in (MONEY.search(line), EMAIL.search(line),
+                                      PHONE.search(line)) if m]
+    exempt = rel.startswith(NAME_EXEMPT_DIRS)
+    for key, rx in pats.items():
+        if exempt and not key.startswith(PERSON_PREFIXES):
+            continue              # an employer name in the ATS map is the point
+        m = rx.search(line)
+        if m:
+            hits.append(m.group(0)[:40])
+            break
+    return hits
+
+
+def exemption_control():
+    """Prove the exemption is narrow: inside an exempt path an employer name
+    passes, while a figure, an address and a person name still fire; outside it
+    the employer name fires. Synthetic patterns, so this holds on a fresh clone."""
+    probe = {"probe-employer": _phrase(["probe", "employer"]),
+             "name:probe-person": _phrase(["probe", "person"])}
+    inside = NAME_EXEMPT_DIRS[0] + "x.csv"
+    if line_hits(inside, "a probe employer row", probe):
+        return "control FAILED: an employer name was flagged inside the exempt path"
+    if not line_hits(inside, "a probe person row", probe):
+        return "control FAILED: a person name was NOT flagged inside the exempt path"
+    if not line_hits(inside, "a probe figure of $123,456 here", probe):  # leak-scan: allow
+        return "control FAILED: a figure was NOT flagged inside the exempt path"
+    if not line_hits(inside, "a probe address nobody@probe-domain.invalid", probe):  # leak-scan: allow
+        return "control FAILED: an address was NOT flagged inside the exempt path"
+    if not line_hits("framework/skills/x.md", "a probe employer row", probe):
+        return "control FAILED: an employer name was NOT flagged outside the exempt path"
+    return None
+
+
 def main():
     staged = "--staged" in sys.argv
     pats = derived_patterns()
-    failure = self_test(pats)
+    failure = self_test(pats) or exemption_control()
     if failure:
         print(f"leak_scan: {failure}")
         return 2                      # never report clean on a broken scan
@@ -211,14 +260,8 @@ def main():
         for i, line in enumerate(f.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
             if ALLOW in line or EXAMPLE_DOMAIN.search(line):
                 continue
-            for m in (MONEY.search(line), EMAIL.search(line), PHONE.search(line)):
-                if m:
-                    hits.append((rel, i, m.group(0)[:40]))
-            for key, rx in pats.items():
-                m = rx.search(line)
-                if m:
-                    hits.append((rel, i, m.group(0)[:40]))
-                    break
+            for what in line_hits(rel, line, pats):
+                hits.append((rel, i, what))
 
     scope = (f"{len(pats)} derived pattern(s)" if pats else
              "NO name patterns — this instance has no private data yet, so only"

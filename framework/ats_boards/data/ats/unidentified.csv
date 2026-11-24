@@ -1,0 +1,14 @@
+company,source,careers_url,host,board_id,site,browserless,open_jobs,job_fetch_ok,last_checked,method,notes
+Archer Daniels Midland,fortune_500,https://www.adm.com/en-us/careers/,,,,unknown,,,2026-11-23,page fingerprint (2026-11-23): no ATS link in page,No job-board system visible in the careers page source.
+Cardinal Health,fortune_500,https://jobs.cardinalhealth.com,,,,unknown,,,2026-11-23,page fingerprint (2026-11-23): no ATS link in page or search page,No job-board system visible in the careers page source.
+Costco Wholesale,fortune_500,https://www.costco.com/jobs.html,,,,unknown,,,2026-11-23,page fingerprint (2026-11-23): careers page shows no ATS link,No job-board system visible in the careers page source.
+Fannie Mae,fortune_500,https://www.fanniemae.com/careers,,,,unknown,,,2026-11-23,page fingerprint (2026-11-23): no ATS link in page,No job-board system visible in the careers page source.
+FedEx,fortune_500,https://careers.fedex.com,,,,unknown,,,2026-11-23,page fingerprint (2026-11-23): no ATS link in page,No job-board system visible in the careers page source.
+Ford Motor,fortune_500,https://corporate.ford.com/careers.html,,,,blocked,,,2026-11-23,page fingerprint (2026-11-23): HTTP 403 to script,"Blocked a script (HTTP 403); recorded, not worked around."
+Marathon Petroleum,fortune_500,https://www.marathonpetroleum.com/Careers/,,,,blocked,,,2026-11-23,page fingerprint (2026-11-23): HTTP 403 to script,"Blocked a script (HTTP 403); recorded, not worked around."
+Phillips 66,fortune_500,https://www.phillips66.com/careers/,,,,unknown,,,2026-11-23,page fingerprint (2026-11-23): no ATS link in page,No job-board system visible in the careers page source.
+StoneX Group,fortune_500,https://www.stonex.com/en/careers/,,,,blocked,,,2026-11-23,page fingerprint (2026-11-23): HTTP 403 to script,"Blocked a script (HTTP 403); recorded, not worked around."
+United Parcel Service,fortune_500,https://www.jobs-ups.com,,,,unknown,,,2026-11-23,page fingerprint (2026-11-23): Phenom markers; no apply link found,No job-board system visible in the careers page source.
+Verizon Communications,fortune_500,https://mycareer.verizon.com,,,,unknown,,,2026-11-23,page fingerprint (2026-11-23): no ATS link in page,No job-board system visible in the careers page source.
+Walgreens Boots Alliance,fortune_500,https://jobs.walgreens.com,,,,unknown,,,2026-11-23,page fingerprint (2026-11-23): Radancy markers; no apply link found,No job-board system visible in the careers page source.
+Wells Fargo,fortune_500,https://www.wellsfargojobs.com,,,,unknown,,,2026-11-23,page fingerprint (2026-11-23): no ATS link in page,No job-board system visible in the careers page source.

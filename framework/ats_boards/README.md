@@ -1,0 +1,116 @@
+# ats_boards/ — which job board does each employer run, and can a script search it?
+
+A reference, not a search. It maps large US employers to the applicant-tracking
+system behind their careers site and records, with a date, whether that board can
+be searched and read **without a browser**. It exists so a sweep can start from
+"pull every board of this system" instead of rediscovering each employer's site.
+
+Nothing here is specific to one person's search. It holds facts about public
+careers sites and nothing about who applied where, what was scored or what was
+skipped.
+
+## Start here: the overview
+
+**[`data/fortune_500.csv`](data/fortune_500.csv)** is the list in one file: every
+company in it, the system it runs, whether it is searchable without a browser, the
+job count the board reported, the date that was last checked, and how. Open it in a
+spreadsheet and sort or filter any way you like (`browserless = yes` is "a script can
+search it and read a posting"). It is **generated**; do not edit it (see below).
+
+**Coverage is partial and grows in steps.** It starts with the largest employers by
+revenue, in list order; a company that is missing has not been added yet, which says
+nothing about whether it is a large employer or whether its board is searchable.
+
+## The files that do the work
+
+| File | What it is |
+|---|---|
+| `data/ats/<system>.csv` | One file per job-board system (`workday.csv`, `eightfold.csv`, …). **These are what a sweep reads and the probe writes.** Everything in one file is the same system, so pulling every board of that system is reading one file. |
+| `../scripts/ats_probe.py` | The only writer of the answer columns. Re-run it to re-verify; boards move. |
+| `../scripts/build_ats_index.py` | Regenerates `data/fortune_500.csv` from the per-system files. `--check` reports whether it is current. |
+
+Mechanics of searching each system (endpoints, data shapes, how listings lie) live
+in the skills, addressed by system name: `../skills/ats/` and `../skills/boards/`.
+Those files say how; this folder says where.
+
+## Columns of a working file
+
+| Column | Meaning |
+|---|---|
+| `company` | Employer name as the list gives it. |
+| `source` | The list the row came from (`fortune_500`). Other published lists can join later. |
+| `careers_url` | The public careers page. |
+| `host` | Host the API answers on. |
+| `board_id` | The system's own id: Workday tenant, Oracle site number, Eightfold domain, Taleo portal. <!-- leak-scan: allow --> |
+| `site` | Workday site name (the path segment after the tenant). Blank elsewhere. |
+| `browserless` | See below. |
+| `open_jobs` | Total postings the board reported to an EMPTY query on the check date. Never a keyword count. Some APIs stop counting at a round number (the probe notes it in `method`), so a total equal to that number is a floor. |
+| `job_fetch_ok` | `yes` / `no`: whether one real posting from the search result could be fetched. |
+| `last_checked` | Date the probe ran against this row. A value with an old date is a claim, not a fact. |
+| `method` | What was done, or the evidence when the row came from a page fingerprint. |
+| `notes` | Quirks worth knowing. |
+
+The overview carries `ats` (taken from the file name) in place of `source`, `host`,
+`board_id` and `site`, and keeps `method` so a capped job count reads as a floor.
+
+`browserless` is one of: **`yes`** (search AND single-posting fetch both worked on
+`last_checked`), **`partial`** (one of the two did), **`blocked`** (the server
+refused the search to a script, recorded and never worked around), **`needs-browser`** (browser-issued
+tokens, a login redirect, or JS-only rendering), **`untested`** (identified, adapter
+exists, not yet probed), **`unknown`** (system not identified, or no adapter yet),
+**`n/a`** (no central board).
+
+## Rules that keep this public
+
+- **ATS facts only.** No application status, no scores, no row added because someone
+  was looking at that employer. Rows come from systematic public sources: the Fortune
+  list, and later other published company lists, never from a private tracker or
+  registry. An instance may keep its own smaller boards in a private folder of
+  the same shape (one file per system, the same columns); nothing reads such a folder
+  automatically yet.
+- **Names only from the list.** Company names, no rank numbers, no list text. Source
+  for the names: the Wikipedia page "List of largest companies in the United States
+  by revenue" (CC BY-SA). The identifiers and results are the project's own.
+- **Be a polite client.** The probe sends an identifying user agent, waits between
+  requests, backs off on 429, and records a 403 as `blocked`. It does not spoof a
+  browser or retry around a refusal.
+- **A name in this folder is exempt from the employer-name leak scan, and only that**
+  (`scripts/leak_scan.py`, `NAME_EXEMPT_DIRS`). Figures, addresses, phone numbers and
+  person names are still checked here.
+- **The answer columns are the script's.** Do not hand-edit `browserless`, `open_jobs`,
+  `job_fetch_ok`, `last_checked` or `method`; fix the adapter or the identifiers and
+  re-run it. The overview is regenerated, never edited.
+
+## Reading a system's file: how to search it
+
+To sweep a system, read its file and keep the rows with `browserless = yes`. One row
+is one board; a company with several sites (a second Workday site, for example)
+needs one row per site. The probe's own requests are the working recipe, with an
+EMPTY query so the total is the whole inventory:
+
+| System | Search | Fetch one posting |
+|---|---|---|
+| `workday` | `POST https://{host}/wday/cxs/{board_id}/{site}/jobs` with `{"appliedFacets":{},"limit":20,"offset":0,"searchText":""}`; page with `offset` | `GET https://{host}/wday/cxs/{board_id}/{site}{externalPath}` |
+| `oracle` | `GET https://{host}/hcmRestApi/resources/latest/recruitingCEJobRequisitions?onlyData=true&expand=requisitionList.secondaryLocations&finder=findReqs;siteNumber={board_id},limit=25` | `…/recruitingCEJobRequisitionDetails?expand=all&onlyData=true&finder=ById;Id="{Id}",siteNumber={board_id}` | <!-- leak-scan: allow -->
+| `eightfold` | `GET https://{host}/api/pcsx/search?domain={board_id}&query=&start=0` | `GET https://{host}/api/pcsx/position_details?position_id={id}&domain={board_id}` |
+| `amazon-jobs` | `GET https://{host}/en/search.json?base_query=&result_limit=25` | `GET https://{host}{job_path}` |
+
+Be a polite client when you do: one request a second or slower, back off on a 429,
+and stop on a refusal. Some APIs stop counting at a round number (Workday at 2,000,
+Amazon at 10,000), so a total equal to that is a floor, and the rest of the board
+needs narrower queries (facets, locations) to see.
+
+Systems with no adapter yet (`taleo`, `icims`, `successfactors`, `avature`, `custom`,
+`unidentified`) keep the values recorded by hand when the row was added, with their
+date, until an adapter exists. Treat those as claims, not checks.
+
+## Probe and rebuild
+
+```bash
+python3 framework/scripts/ats_probe.py framework/ats_boards/data/ats/*.csv
+python3 framework/scripts/ats_probe.py framework/ats_boards/data/ats/workday.csv --only "Company Name"
+python3 framework/scripts/build_ats_index.py
+```
+
+Adapters exist for `workday`, `oracle`, `eightfold` and `amazon-jobs`; the system is <!-- leak-scan: allow -->
+the file name. A file of any other system is left exactly as it is.

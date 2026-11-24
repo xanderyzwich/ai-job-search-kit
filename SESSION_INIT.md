@@ -67,6 +67,8 @@ ai-job-search-kit/
 │   ├── scripts/              working tooling — not listed here; each script's
 │   │                         first docstring line is its header and the
 │   │                         generated context map indexes them all
+│   ├── ats_boards/           public reference data: employer → job-board system →
+│   │                         searchable-without-a-browser, with a last-checked date
 │   └── templates/            blank versions of profile.yml, session_init.md, etc.
 │
 ├── private/               — the user's actual data (GITIGNORED — its own git repo)

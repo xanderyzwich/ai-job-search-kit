@@ -1,0 +1,2 @@
+company,source,careers_url,host,board_id,site,browserless,open_jobs,job_fetch_ok,last_checked,method,notes
+Exxon Mobil,fortune_500,https://jobs.exxonmobil.com,career4.successfactors.com,exxonmobilP,,unknown,,,2026-11-23,"page fingerprint (2026-11-23): page links career4.successfactors.com company=exxonmobilP; listing GET 200 160KB HTML, count not parsed",Listing page is HTML; not parsed yet.

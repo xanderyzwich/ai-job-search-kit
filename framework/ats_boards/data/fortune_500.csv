@@ -1,0 +1,51 @@
+company,ats,browserless,open_jobs,job_fetch_ok,last_checked,method,careers_url,notes
+Alphabet,custom,unknown,,,2026-11-23,"page fingerprint (2026-11-23): results page returns 200, 1.2MB HTML; count not parsed",https://www.google.com/about/careers/applications,Server-rendered results page; listing data not parsed yet.
+Amazon,amazon-jobs,yes,10000,yes,2026-11-24,amazon-jobs search.json + posting page (total 10000 is the API's reporting cap; real count is higher),https://www.amazon.jobs,"Public JSON, no login."
+Apple,custom,unknown,,,2026-11-23,page fingerprint (2026-11-23): SSR HTML of /en-us/search?search=... holds totalRecords=5659 (value not confirmed as query-filtered); /api/role/search 404 via GET,https://jobs.apple.com,Server-rendered results page; embedded state not parsed yet.
+Archer Daniels Midland,unidentified,unknown,,,2026-11-23,page fingerprint (2026-11-23): no ATS link in page,https://www.adm.com/en-us/careers/,No job-board system visible in the careers page source.
+AT&T,workday,yes,1158,yes,2026-11-24,workday cxs POST search + GET posting,https://www.att.jobs,remoteType facet present. Three sites on the tenant; this row is the general one.
+Bank of America,workday,yes,1996,yes,2026-11-24,workday cxs POST search + GET posting,https://careers.bankofamerica.com,Experienced-hire site only; the main careers search is custom. Campus sites not probed.
+Berkshire Hathaway,none,n/a,,,2026-11-23,page fingerprint (2026-11-23): no careers system on site,https://www.berkshirehathaway.com,Holding company with no central board; subsidiaries run their own.
+Cardinal Health,unidentified,unknown,,,2026-11-23,page fingerprint (2026-11-23): no ATS link in page or search page,https://jobs.cardinalhealth.com,No job-board system visible in the careers page source.
+Cencora,workday,yes,1041,yes,2026-11-24,workday cxs POST search + GET posting,https://careers.cencora.com,No remote facet. Tenant name differs from the brand.
+Centene,workday,yes,446,yes,2026-11-24,workday cxs POST search + GET posting,https://jobs.centene.com,
+Chevron,eightfold,unknown,,,2026-11-24,eightfold pcsx search HTTP 404,https://careers.chevron.com,Search paths returned 404 on the assumed domain; domain parameter unverified.
+Cigna,workday,yes,504,yes,2026-11-24,workday cxs POST search + GET posting,https://jobs.thecignagroup.com,Location_Country facet; no remote facet seen.
+Citigroup,eightfold,yes,3079,yes,2026-11-24,eightfold pcsx search + position_details,https://jobs.citi.com,External board is Eightfold. A Workday site also answers but looks like an internal-mobility site; unverified.
+Comcast,workday,yes,569,yes,2026-11-24,workday cxs POST search + GET posting,https://jobs.comcast.com,"Tenant is on wd115, not a lower pod."
+Costco Wholesale,unidentified,unknown,,,2026-11-23,page fingerprint (2026-11-23): careers page shows no ATS link,https://www.costco.com/jobs.html,No job-board system visible in the careers page source.
+CVS Health,workday,yes,18624,yes,2026-11-24,workday cxs POST search + GET posting,https://jobs.cvshealth.com,No remoteType facet (location only); remote roles appear as work-from-home locations.
+Dell Technologies,oracle,yes,613,yes,2026-11-24,oracle hcmRestApi findReqs + ById,https://enterpriseplatform.dell.com/hcmUI/CandidateExperience/en/sites/careers,Site code 'careers' accepted as siteNumber.
+Elevance Health,workday,yes,255,yes,2026-11-24,workday cxs POST search + GET posting,https://careers.elevancehealth.com,
+Exxon Mobil,successfactors,unknown,,,2026-11-23,"page fingerprint (2026-11-23): page links career4.successfactors.com company=exxonmobilP; listing GET 200 160KB HTML, count not parsed",https://jobs.exxonmobil.com,Listing page is HTML; not parsed yet.
+Fannie Mae,unidentified,unknown,,,2026-11-23,page fingerprint (2026-11-23): no ATS link in page,https://www.fanniemae.com/careers,No job-board system visible in the careers page source.
+FedEx,unidentified,unknown,,,2026-11-23,page fingerprint (2026-11-23): no ATS link in page,https://careers.fedex.com,No job-board system visible in the careers page source.
+Ford Motor,unidentified,blocked,,,2026-11-23,page fingerprint (2026-11-23): HTTP 403 to script,https://corporate.ford.com/careers.html,"Blocked a script (HTTP 403); recorded, not worked around."
+Freddie Mac,workday,yes,66,yes,2026-11-24,workday cxs POST search + GET posting,https://careers.freddiemac.com,
+General Motors,avature,unknown,,,2026-11-23,page fingerprint (2026-11-23): page links generalmotors.avature.net; search URL guess 404,https://search-careers.gm.com,Search URL pattern not confirmed.
+Goldman Sachs Group,custom,unknown,,,2026-11-23,page fingerprint (2026-11-23): page links recruiting360.avature.net; higher.gs.com results page 200 SSR shell,https://www.goldmansachs.com/careers/,Results page is a JS shell; GraphQL not resolved.
+Humana,workday,yes,337,yes,2026-11-24,workday cxs POST search + GET posting,https://careers.humana.com,
+Johnson & Johnson,workday,yes,1840,yes,2026-11-24,workday cxs POST search + GET posting,https://www.careers.jnj.com,
+JPMorgan Chase,oracle,yes,6827,yes,2026-11-24,oracle hcmRestApi findReqs + ById,https://careers.jpmorgan.com,
+Kroger,oracle,yes,11554,yes,2026-11-24,oracle hcmRestApi findReqs + ById,https://www.krogerfamilycareers.com,
+Marathon Petroleum,unidentified,blocked,,,2026-11-23,page fingerprint (2026-11-23): HTTP 403 to script,https://www.marathonpetroleum.com/Careers/,"Blocked a script (HTTP 403); recorded, not worked around."
+McKesson,workday,yes,697,yes,2026-11-24,workday cxs POST search + GET posting,https://careers.mckesson.com,remoteType facet present.
+Meta Platforms,custom,needs-browser,,,2026-11-23,page fingerprint (2026-11-23): GraphQL endpoint 400 without browser-issued tokens,https://www.metacareers.com/jobs,GraphQL endpoint needs browser-issued tokens.
+Microsoft,eightfold,yes,2333,yes,2026-11-24,eightfold pcsx search + position_details,https://apply.careers.microsoft.com,"Public JSON, no login."
+Morgan Stanley,eightfold,yes,1122,yes,2026-11-24,eightfold pcsx search + position_details,https://www.morganstanley.com/careers,"Public JSON, no login."
+Nvidia,workday,yes,2000,yes,2026-11-24,workday cxs POST search + GET posting (total 2000 is the API's reporting cap; real count is higher),https://www.nvidia.com/en-us/about-nvidia/careers/,Careers page shows no link to this site; tenant and site found separately.
+PepsiCo,icims,needs-browser,,,2026-11-23,page fingerprint (2026-11-23): iCIMS search redirects to login.icims.com for script,https://www.pepsicojobs.com,Search redirects a script to a login page.
+Phillips 66,unidentified,unknown,,,2026-11-23,page fingerprint (2026-11-23): no ATS link in page,https://www.phillips66.com/careers/,No job-board system visible in the careers page source.
+State Farm Insurance,icims,needs-browser,,,2026-11-23,page fingerprint (2026-11-23): iCIMS search URL redirects to jobs.statefarm.com via script,https://www.statefarm.com/careers,Search redirects a script to another host.
+StoneX Group,unidentified,blocked,,,2026-11-23,page fingerprint (2026-11-23): HTTP 403 to script,https://www.stonex.com/en/careers/,"Blocked a script (HTTP 403); recorded, not worked around."
+Target,workday,yes,2000,yes,2026-11-24,workday cxs POST search + GET posting (total 2000 is the API's reporting cap; real count is higher),https://corporate.target.com/careers,remoteType facet present.
+Tesla,custom,blocked,,,2026-11-23,page fingerprint (2026-11-23): Access Denied (403) on careers API,https://www.tesla.com/careers,"Access Denied (403) to a script; recorded, not worked around."
+The Home Depot,workday,yes,942,yes,2026-11-24,workday cxs POST search + GET posting,https://careers.homedepot.com,remoteType facet present.
+United Parcel Service,unidentified,unknown,,,2026-11-23,page fingerprint (2026-11-23): Phenom markers; no apply link found,https://www.jobs-ups.com,No job-board system visible in the careers page source.
+UnitedHealth Group,taleo,unknown,,,2026-11-23,page fingerprint (2026-11-23): page links uhg.taleo.net/careersection/10000; Taleo REST searchjobs without portal id -> careerSectionUnAvailable,https://careers.unitedhealthgroup.com,REST search needs a portal id read from the page; not yet obtained.
+Valero Energy,taleo,unknown,,,2026-11-23,page fingerprint (2026-11-23): page links valero.taleo.net/careersection/2,https://www.valero.com/careers,REST search needs a portal id read from the page; not yet obtained.
+Verizon Communications,unidentified,unknown,,,2026-11-23,page fingerprint (2026-11-23): no ATS link in page,https://mycareer.verizon.com,No job-board system visible in the careers page source.
+Walgreens Boots Alliance,unidentified,unknown,,,2026-11-23,page fingerprint (2026-11-23): Radancy markers; no apply link found,https://jobs.walgreens.com,No job-board system visible in the careers page source.
+Walmart,workday,unknown,,,2026-11-23,page fingerprint (2026-11-23): CXS POST returned HTTP 422 on walmart.wd5 sites WalmartExternal and walmart; careers page shows no ATS link,https://careers.walmart.com,Tenant and site not confirmed from the careers page; HTTP 422 on the two guessed sites.
+Walt Disney,workday,yes,6,yes,2026-11-24,workday cxs POST search + GET posting,https://join.disneycareers.com,Site reports very few postings; may have moved. Unverified.
+Wells Fargo,unidentified,unknown,,,2026-11-23,page fingerprint (2026-11-23): no ATS link in page,https://www.wellsfargojobs.com,No job-board system visible in the careers page source.

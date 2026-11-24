@@ -1,0 +1,4 @@
+company,source,careers_url,host,board_id,site,browserless,open_jobs,job_fetch_ok,last_checked,method,notes
+Dell Technologies,fortune_500,https://enterpriseplatform.dell.com/hcmUI/CandidateExperience/en/sites/careers,enterpriseplatform.dell.com,careers,,yes,613,yes,2026-11-24,oracle hcmRestApi findReqs + ById,Site code 'careers' accepted as siteNumber.
+JPMorgan Chase,fortune_500,https://careers.jpmorgan.com,jpmc.fa.oraclecloud.com,CX_1001,,yes,6827,yes,2026-11-24,oracle hcmRestApi findReqs + ById,
+Kroger,fortune_500,https://www.krogerfamilycareers.com,eluq.fa.us2.oraclecloud.com,CX_2001,,yes,11554,yes,2026-11-24,oracle hcmRestApi findReqs + ById,

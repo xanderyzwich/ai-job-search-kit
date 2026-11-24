@@ -4,6 +4,8 @@
 Cloud — `*.fa.*.oraclecloud.com/hcmUI/CandidateExperience/...`, or a branded
 careers host whose HTML or redirect chain mentions `oraclecloud.com`.
 
+**Known sites:** `framework/ats_boards/data/ats/oracle.csv` lists large employers' hosts and site numbers with the date each was last probed. <!-- leak-scan: allow -->
+
 **Overlay:** if the instance has `skills/ats/oracle-recruiting-cloud.md`, read it too — it holds that search's filters, verdicts (for example "do not sweep") and results. <!-- leak-scan: allow -->
 
 **Addressed BY NAME** (`skills/ats/oracle-recruiting-cloud.md`), not by routing. <!-- leak-scan: allow -->

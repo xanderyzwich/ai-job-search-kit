@@ -5,6 +5,8 @@ sweeping any Workday tenant's listings (`*.myworkdayjobs.com`).
 
 **Overlay:** if the instance has `skills/boards/workday-cross-tenant.md`, read it too — it holds that search's filters, verdicts (for example "do not sweep") and results.
 
+**Known tenants:** `framework/ats_boards/data/ats/workday.csv` lists large employers' Workday host, tenant and site with whether each answered an anonymous search and posting fetch, and the date checked.
+
 **Addressed BY NAME** (`skills/boards/workday-cross-tenant.md`), not by routing. Browser mechanics live in `search-apply-ritual.md`.
 
 ---

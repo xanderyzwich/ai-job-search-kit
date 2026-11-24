@@ -3,6 +3,8 @@
 **Load when:** sweeping an Eightfold-powered company careers board — any employer
 whose careers site runs Eightfold (classic) or Eightfold PCSX.
 
+**Known boards:** `framework/ats_boards/data/ats/eightfold.csv` lists large employers' Eightfold hosts and domains with the date each was last probed.
+
 **Overlay:** if the instance has `skills/boards/eightfold.md`, read it too — it holds that search's filters, verdicts (for example "do not sweep") and results.
 
 **Addressed BY NAME** (`skills/boards/eightfold.md`), not by routing. This file carries only what is specific to this surface.

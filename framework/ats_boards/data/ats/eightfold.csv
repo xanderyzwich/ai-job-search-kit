@@ -1,0 +1,5 @@
+company,source,careers_url,host,board_id,site,browserless,open_jobs,job_fetch_ok,last_checked,method,notes
+Chevron,fortune_500,https://careers.chevron.com,chevron.eightfold.ai,chevron.com,,unknown,,,2026-11-24,eightfold pcsx search HTTP 404,Search paths returned 404 on the assumed domain; domain parameter unverified.
+Citigroup,fortune_500,https://jobs.citi.com,citi.eightfold.ai,citi.com,,yes,3079,yes,2026-11-24,eightfold pcsx search + position_details,External board is Eightfold. A Workday site also answers but looks like an internal-mobility site; unverified.
+Microsoft,fortune_500,https://apply.careers.microsoft.com,apply.careers.microsoft.com,microsoft.com,,yes,2333,yes,2026-11-24,eightfold pcsx search + position_details,"Public JSON, no login."
+Morgan Stanley,fortune_500,https://www.morganstanley.com/careers,morganstanley.eightfold.ai,morganstanley.com,,yes,1122,yes,2026-11-24,eightfold pcsx search + position_details,"Public JSON, no login."
