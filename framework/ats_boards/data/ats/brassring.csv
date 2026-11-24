@@ -1,0 +1,3 @@
+company,source,careers_url,host,board_id,site,browserless,open_jobs,job_fetch_ok,last_checked,method,notes
+Archer Daniels Midland,fortune_500,https://www.adm.com/en-us/careers/,sjobs.brassring.com,25416,5998,unknown,,,,"identified 2026-11-24 from the careers page link; board_id is partnerid, site is siteid",A second siteid (5429) appears in link-query URLs. No adapter yet; search is likely session-bound.
+Walgreens Boots Alliance,fortune_500,https://jobs.walgreens.com,sjobs.brassring.com,26336,5014,unknown,,,,"identified 2026-11-24 from the careers page link; board_id is partnerid, site is siteid",A second siteid (5019) appears. Careers front end is Radancy. No adapter yet.
