@@ -47,6 +47,7 @@ your own employers in a private folder of the same shape.
 Usage:
   ats_identify.py <list.csv> --out <results.csv> [--workers 8] [--delay 1.5]
                   [--merge <data dir> --source <list name> [--public-list]]
+  ats_identify.py -h | --help
 
   list.csv  columns: company, website   (a careers_url column, if present, skips step 1)
   --out     one row per company: what was found and at which step
@@ -590,6 +591,10 @@ def _merge(results, outdir, source):
                 continue                   # already recorded as unplaced; nothing new to say
             files["unidentified"] = [x for x in files["unidentified"] if x["company"].lower() != key]
             changed.add("unidentified")
+            # the waiting row ends here; the log is counted per employer and system, so a row
+            # that was filed there by hand (an `identified` line) needs its ending recorded
+            logged.append({"company": r["company"], "system": "unidentified", "host": "", "event": "superseded",
+                           "by": "script", "detail": "placed by a later run of the script"})
         found = r["found"] if identified else [None]
         for f in found:
             system = f["ats"] if f else "unidentified"
@@ -632,6 +637,9 @@ def _merge(results, outdir, source):
 
 def main(argv):
     args = list(argv[1:])
+    if any(a in ("-h", "--help") for a in args):
+        print(__doc__)
+        return 0
     opts = {"--out": None, "--workers": "8", "--delay": "1.5", "--merge": None, "--source": None}
     flags = {"--public-list": False}
     rest = []

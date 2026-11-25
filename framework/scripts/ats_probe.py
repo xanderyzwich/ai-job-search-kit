@@ -30,7 +30,10 @@ VALUES OF `browserless`
 HAND-RECORDED AND RETIRED ROWS ARE LEFT ALONE. A row whose `verdict_source` is `recorded` carries a verdict
 a person or a browser pass wrote (a board that refused a script, or one deliberately not
 probed). This script skips it, so a board that already said no is not asked again; only
-`--only "<company>" --force` probes such a row.
+`--only "<company>" --force` probes such a row. A `retired` row is skipped the same way; a
+forced probe of one revives it if a search answers and otherwise writes NOTHING (the row
+stays retired, with no verdict). And a row that someone retires, records or corrects WHILE a
+run is in flight keeps that mark: each write re-reads the row under the folder's lock first.
 
 A TRANSIENT FAILURE CHANGES NOTHING. A network error, a 5xx, a 429 that outlasted
 the backoff, or an adapter crash on an odd response says nothing about whether the
@@ -46,10 +49,13 @@ amazon-jobs. A file of any other system is left exactly as it is; the script
 never guesses.
 
 WHAT THIS SCRIPT WRITES. Only a row's verdict columns (browserless, verdict_source = probe,
-open_jobs, job_fetch_ok, last_checked, method) and, when a search answers, board_status =
-live with its date. It never touches how a board was identified or confirmed, never marks a
-board moved or retired (ats_mark.py does, when someone sees that), and a change of verdict
-adds one line to the append-only log, data/log/observations.csv.
+open_jobs, job_fetch_ok, last_checked, method) and the board status that follows from them:
+board_status = live with its date when a search answers, and board_status = unverified with
+no date when a real non-answer (blocked, needs-browser, unknown; never a transient failure
+or a certificate that would not verify) replaces it, because `live` means a search last
+answered. It never touches how a board was identified or confirmed, never marks a board
+moved or retired (ats_mark.py does, when someone sees that), and a change of verdict adds
+one line to the append-only log, data/log/observations.csv.
 
 The query is EMPTY on purpose. A total with no search term is the board's whole
 inventory and does not depend on anyone's search; no personal term can end up in
@@ -58,14 +64,18 @@ a public file through this script.
 Usage:
   ats_probe.py <file.csv> [<file.csv> ...] [--only "Company"] [--dry-run] [--delay 1.5]
   ats_probe.py framework/ats_boards/data/ats/*.csv
+  ats_probe.py -h | --help
 
-  --only     probe one company (case-insensitive exact name)
-  --force    with --only, probe a row even though its verdict was recorded by hand
+  --only     probe one company (case-insensitive exact name); --only=Name works too
+  --force    with --only, probe a row even though its verdict was recorded by hand or its
+             board is marked retired
   --only-unchecked  probe only rows never checked (blank last_checked), so a batch of
                     new rows does not re-contact boards that already have a verdict
   --dry-run  print what would be probed, write nothing
   --delay    seconds between requests (default 1.5, floor 1.0). Be slow: these
              are other people's servers.
+An option this script does not know is refused (exit 2), never ignored: a mistyped --dry-run
+must not turn into a real run.
 
 Each file is rewritten after EVERY row (temp file, then rename), so an interrupt
 or a crash keeps the work already done. CRLF, column order preserved.
@@ -275,10 +285,6 @@ def valid_host(host):
     return bool(host) and bool(HOST_RE.match(host)) and not IP_RE.match(host) and "." in host
 
 
-def write_rows(path, fields, rows):
-    common.write_rows(path, rows, fields)
-
-
 def hand_recorded(row):
     return row.get("verdict_source") == "recorded" or row["method"].startswith(HAND_RECORDED)
 
@@ -291,6 +297,9 @@ def probe_file(path, only, dry, pause, unchecked_only=False, force=False):
     if adapter is None:
         print(f"{path.name}: no adapter for '{ats}', left as it is")
         return 0
+    if not path.is_file():
+        print(f"ats_probe: {path} does not exist")
+        return -1
     with open(path, newline="", encoding="utf-8-sig") as fh:
         reader = csv.DictReader(fh)
         fields = list(reader.fieldnames or [])
@@ -331,10 +340,12 @@ def probe_file(path, only, dry, pause, unchecked_only=False, force=False):
             res = adapter(row, pause)
         except Exception as e:   # an odd response must not cost the rest of the run
             res = Result(method=f"adapter error {type(e).__name__}, not re-verified", transient=True)
-        if res.tls and row["last_checked"] and row["browserless"] not in ("untested", "unknown"):
+        if res.tls and (row.get("board_status") == "live"
+                        or (row["last_checked"] and row["browserless"] not in ("untested", "unknown"))):
             # a certificate failure can be THIS machine's trust store or a proxy, and
             # would flip every row of a run at once; a row that already has a real
-            # verdict keeps it. Only a row never checked gets the recorded `unknown`.
+            # verdict, or a board seen live, keeps what it has. Only a row never checked
+            # gets the recorded `unknown`.
             res.transient = True
         if res.transient:
             print(f"{row['company']:<28} {ats:<11} unchanged     {res.method}", flush=True)
@@ -347,24 +358,44 @@ def probe_file(path, only, dry, pause, unchecked_only=False, force=False):
             # these APIs stop counting at a round number, so a total equal to it
             # is a floor, not an inventory; a reader must not mistake it for one
             method += f" (total {res.total} is the API's reporting cap; real count is higher)"
-        before, was_retired = row["browserless"], row.get("board_status") == "retired"
+        answered = res.verdict in ("yes", "partial")
         changes = dict(browserless=res.verdict, verdict_source="probe", open_jobs=res.total,
                        job_fetch_ok=res.fetched, last_checked=today, method=method)
-        if res.verdict in ("yes", "partial"):          # a search answered: the board is there
+        if answered:                                   # a search answered: the board is there
             changes.update(board_status="live", status_on=today)
+        else:                                          # a real non-answer: `live` no longer holds
+            changes.update(board_status="unverified", status_on="")
+        now = {}
+
+        def guard(current):
+            """Decide on the row as it is NOW. A mark made while this run was in flight wins:
+            a row retired or hand-recorded since the snapshot is left alone unless this very
+            row was forced, and a forced probe of a retired board that still does not answer
+            writes nothing (a retired row carries no verdict)."""
+            forced = bool(only and force)
+            now.update(before=current["browserless"], was_retired=current.get("board_status") == "retired")
+            if now["was_retired"]:
+                now["why"] = "the board is retired and still does not answer" if forced else "the board was retired while it was being probed"
+                return forced and answered
+            if hand_recorded(current) and not forced:
+                now["why"] = "a verdict was recorded by hand while it was being probed"
+                return False
+            return True
         # re-read and rewrite under the folder lock: a mark made while this run was in
         # flight must not be overwritten by the snapshot this loop started from
-        if not common.update_row(path, common.board_key(row), changes):
-            print(f"{row['company']:<28} {ats:<11} unchanged     the row changed while it was being probed", flush=True)
+        if not common.update_row(path, common.board_key(row), changes, guard):
+            why = now.get("why", "the row changed while it was being probed")
+            print(f"{row['company']:<28} {ats:<11} unchanged     {why}", flush=True)
             time.sleep(pause)
             continue
+        before, was_retired = now["before"], now["was_retired"]
         row.update(changes)
         probed += 1
         entries = []
         if res.verdict != before:                      # the log records changes, not every re-check
             entries.append({"company": row["company"], "system": ats, "host": row["host"], "event": "probed",
                             "by": "probe", "detail": f"{before or 'no verdict'} -> {res.verdict}; {method}"})
-        if was_retired and res.verdict in ("yes", "partial"):
+        if was_retired and answered:
             entries.append({"company": row["company"], "system": ats, "host": row["host"], "event": "revived",
                             "by": "probe", "detail": "a forced probe found the retired board answering again"})
         common.append_log(path.parent, entries)
@@ -376,19 +407,37 @@ def probe_file(path, only, dry, pause, unchecked_only=False, force=False):
 
 def main(argv):
     args = list(argv[1:])
+    if any(a in ("-h", "--help") for a in args):
+        print(__doc__)
+        return 0
     opts = {"--only": None, "--delay": None}
-    for k in opts:
-        if k in args:
-            j = args.index(k)
-            if j + 1 >= len(args) or args[j + 1].startswith("--"):
-                print(f"ats_probe: {k} needs a value")
+    flags = {"--dry-run": False, "--only-unchecked": False, "--force": False}
+    paths = []
+    k = 0
+    while k < len(args):
+        a = args[k]
+        name, eq, val = a.partition("=")
+        if name in opts:
+            if not eq:
+                if k + 1 >= len(args) or args[k + 1].startswith("--"):
+                    print(f"ats_probe: {name} needs a value")
+                    return 2
+                val = args[k + 1]
+                k += 1
+            if not val.strip():
+                print(f"ats_probe: {name} needs a value")
                 return 2
-            opts[k] = args[j + 1]
-            del args[j:j + 2]
-    dry = "--dry-run" in args
-    unchecked_only = "--only-unchecked" in args
-    force = "--force" in args
-    paths = [Path(a) for a in args if not a.startswith("-")]
+            opts[name] = val
+        elif a in flags:
+            flags[a] = True
+        elif a.startswith("-"):
+            # never ignored: a mistyped --dry-run would otherwise contact every board and write
+            print(f"ats_probe: unknown option {a}")
+            return 2
+        else:
+            paths.append(Path(a))
+        k += 1
+    dry, unchecked_only, force = flags["--dry-run"], flags["--only-unchecked"], flags["--force"]
     if not paths:
         print(__doc__)
         return 2

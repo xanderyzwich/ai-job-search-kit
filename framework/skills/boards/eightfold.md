@@ -3,7 +3,7 @@
 **Load when:** sweeping an Eightfold-powered company careers board — any employer
 whose careers site runs Eightfold (classic) or Eightfold PCSX.
 
-**Known boards:** `framework/ats_boards/data/ats/eightfold.csv` lists large employers' Eightfold hosts and domains with the date each was last probed.
+**Known boards:** `framework/ats_boards/data/ats/eightfold.csv` lists large employers' Eightfold hosts and domains with the date each was last probed; sweep the rows with `browserless = yes` and `board_status = live`, and skip any row whose `board_status` is `retired`.
 
 **Overlay:** if the instance has `skills/boards/eightfold.md`, read it too — it holds that search's filters, verdicts (for example "do not sweep") and results.
 

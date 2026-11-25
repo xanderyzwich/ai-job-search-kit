@@ -885,10 +885,12 @@ def run_leak_scan():
 def run_ats_boards_check():
     """Best-effort: validate the public ATS board map when there is one.
 
-    The map is edited by several scripts and, after a browser pass, by hand. A
-    one-off fold once deleted a verified board and truncated two hundred notes
-    without anything noticing until a reviewer recomputed it. This prints only
-    when something is wrong, so a clean map costs one quiet line of nothing."""
+    The map is written by several scripts (the identifier, the marker, the
+    probe, the index builder) and never by hand; a row typed into a file is one
+    of the things this check reports. A one-off fold once deleted a verified
+    board and truncated two hundred notes without anything noticing until a
+    reviewer recomputed it. This prints only when something is wrong, so a
+    clean map costs one quiet line of nothing."""
     check = ROOT.parent / "framework" / "scripts" / "validate_ats_boards.py"
     if not check.exists():
         return

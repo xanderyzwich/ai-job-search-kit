@@ -10,8 +10,9 @@ A ROW HAS THREE PARTS, AND EACH HAS ONE KIND OF WRITER.
                 identified_on, identified_by, confirmed_on, confirmed_by
                 -> written when a board is identified or confirmed; the probe never touches it
   board status  board_status, status_on
-                -> is the board still there? `live` when a search last answered, `moved` or
-                   `retired` when someone saw it gone; a row is never deleted for that
+                -> is the board still there? `live` when a search last answered, `unverified`
+                   when none has been seen answering (or the last one did not), `retired` when
+                   someone saw it gone; a row is never deleted for that
   verdict       browserless, verdict_source, open_jobs, job_fetch_ok, last_checked, method
                 -> can a script search it? written by the probe (`probe`) or recorded by a
                    person or a browser pass (`recorded`), which the probe then leaves alone
@@ -56,31 +57,58 @@ BY = ("script", "probe", "browser", "observed")       # who saw it; never who wa
 LOG_FIELDS = ["date", "company", "system", "host", "event", "by", "detail"]
 EVENTS = ("identified", "confirmed", "probed", "recorded", "moved", "retired", "revived",
           "superseded", "corrected", "removed")
-ENDS_A_ROW = ("moved", "superseded", "removed")       # after one of these a (company, system) may have no row
+# The log is COUNTED per (company, system): every `identified` line is one row that came to be,
+# every one of these is one row that ended, and the difference is the number of rows the working
+# file must hold. So a writer that takes a row out, or replaces its board, owes one of these, and
+# one that puts a board in (a filing, or the new board of a move) owes an `identified` line.
+ENDS_A_ROW = ("moved", "superseded", "removed")
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+")
 PHONE = re.compile(r"(?:\(\d{3}\)\s*|\b\d{3}[.\-\s])\d{3}[.\-\s]\d{4}\b")
-# an AUTHOR speaking, not an employer's tagline quoted from its site ("Join our team", "We are hiring")
-FIRST_PERSON = re.compile(r"\bI (?:saw|found|believe|think|could|did|was|am|have|searched|checked)\b"
-                          r"|\b(?:we|We) (?:saw|found|believe|think|could|did|searched|checked|applied)\b"
-                          r"|\b(?:my|My|our|Our) (?:earlier|own|note|notes|search|sweep|tracker|application|applications|row|rows)\b"
+MONEY = re.compile(r"[$\u20ac\u00a3]\s?\d")            # a currency sign and a digit: a pay figure, never a board fact
+# An AUTHOR speaking, not an employer's tagline quoted from its site ("Join our team", "We are
+# hiring", "We need you"). So: I or we followed by a past-tense verb (or one of a few present
+# ones an author uses), and my/our followed by something only a searcher owns.
+_NOT_PAST = r"(?!(?:need|feed|seed|speed|succeed|exceed|proceed|breed|bleed|heed|embed)\b)"
+_PAST = _NOT_PAST + r"[a-z]+ed|saw|found|got|went|sent|wrote|took|read|ran|heard|knew|thought|believe|think|could|did"
+FIRST_PERSON = re.compile(r"\bI (?:" + _PAST + r"|was|am|have|had|will|would|can|made)\b|\bI'(?:ve|m|d|ll)\b"
+                          r"|\b[Ww]e (?:" + _PAST + r"|were)\b"
+                          r"|\b[Mm]y (?:earlier|own|note|notes|search|job search|sweep|tracker|application|applications|row|rows|"
+                          r"recruiter|contact|contacts|resume|cv|interview|interviews|referral|manager|salary|offer|"
+                          r"role|target|targets|list|shortlist)\b"
+                          r"|\b[Oo]ur (?:earlier|own|note|notes|search|sweep|tracker|application|applications|row|rows)\b"
+                          r"|\b(?:for|to|told|sent|gave|emailed|called) me\b"
+                          r"|\b[Ss]earched for\b"
                           r"|\b[Ss]omeone must\b")
 
 
 def personal(text):
-    """Why a piece of free text does not belong in a public file, or '' when it is fine."""
+    """Why a piece of free text does not belong in a public file, or '' when it is fine.
+
+    A NET, NOT PROOF. It catches the shapes that are cheap to recognise (an address, a phone
+    number, a currency amount, an author speaking in the first person); it cannot recognise a
+    person's name, a search term or a private fact written in the third person. The rule is
+    still the writer's: one fact about the public site. The log is append-only, so a line this
+    lets through cannot be taken back."""
     if EMAIL.search(text):
         return "a contact address"
     if PHONE.search(text):
         return "a phone number"
+    if MONEY.search(text):
+        return "a currency amount"
     if FIRST_PERSON.search(text):
         return "first-person text"
     return ""
 
 
+def bare_host(value):
+    """True for a host name and nothing else: no scheme, path, port, space or address."""
+    return bool(re.fullmatch(r"[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?", value or ""))
+
+
 def clean_text(text, limit=400):
     """One line, no leading character a spreadsheet would run as a formula."""
     t = re.sub(r"\s+", " ", str(text)).strip()
-    return t.lstrip("=+@-\t ")[:limit]
+    return t.lstrip("=+@-\t ")[:limit].rstrip()       # strip AFTER the cut: it can land on a space
 
 
 def valid_date(value, allow_future=False):
@@ -104,7 +132,9 @@ def read_rows(path):
 
 class locked:
     """Hold the folder's lock for a read-modify-write, so two scripts (a probe run and a mark,
-    say) cannot overwrite each other's rows. A no-op where the platform has no flock."""
+    say) cannot overwrite each other's rows. A no-op where the platform has no flock, and
+    where the folder does not exist: it never creates one (a mistyped path must not appear
+    on disk). The lock file, `.lock`, stays in the folder and is ignored by git."""
 
     def __init__(self, ats_dir):
         self.path = Path(ats_dir) / ".lock"
@@ -113,7 +143,6 @@ class locked:
         self.fh = None
         try:
             import fcntl
-            self.path.parent.mkdir(parents=True, exist_ok=True)
             self.fh = open(self.path, "w")
             fcntl.flock(self.fh, fcntl.LOCK_EX)
         except (ImportError, OSError):
@@ -131,14 +160,19 @@ def board_key(row):
     return (row["company"].lower(), row["host"].lower(), row["board_id"].lower(), row["site"].lower())
 
 
-def update_row(path, key, changes):
+def update_row(path, key, changes, guard=None):
     """Under the folder lock, re-read the file, change the one row with that board_key, write
-    it back. Returns False when the row is no longer there (someone moved or removed it)."""
+    it back. Returns False, writing nothing, when the row is no longer there (someone moved,
+    corrected or removed it, so its ids changed) or when `guard` says no. `guard` is called
+    with the row AS IT IS NOW, not as the caller last read it, and returns True to go ahead:
+    it is how a long run declines to overwrite a mark made while it was in flight."""
     path = Path(path)
     with locked(path.parent):
         fields, rows = read_rows(path)
         hit = [r for r in rows if board_key(r) == key]
         if len(hit) != 1:
+            return False
+        if guard is not None and not guard(hit[0]):
             return False
         hit[0].update(changes)
         write_rows(path, rows, fields or FIELDS)

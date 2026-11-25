@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Generate the overview files (data/<source>.csv) from the per-system working files.
 
-framework/ats_boards/data/ats/<system>.csv are the files a sweep reads and the probe
-writes, one per job-board system. Each row carries a `source`, the published list its
+framework/ats_boards/data/ats/<system>.csv are the files a sweep reads and the identifier,
+the marker and the probe write, one per job-board system. Each row carries a `source`, the published list its
 employer came from. This builds ONE overview per source (fortune_500.csv, sp500.csv, ...)
 that a person opens to see the whole list at a glance: every company, which system it
 runs, and whether it is searchable without a browser, with the date last checked. They
@@ -10,9 +10,15 @@ are GENERATED: they hold nothing the working files do not, so editing one by han
 on the next build. Fix the working file (or re-run ats_probe.py) and rebuild.
 
 Usage:
-  build_ats_index.py            write ats_boards/data/<source>.csv for every source
-  build_ats_index.py --check    exit 1 if any file on disk is not what a rebuild would
-                                write (nothing is written)
+  build_ats_index.py [<data dir>]            write <data dir>/<source>.csv for every source
+  build_ats_index.py [<data dir>] --check    exit 1 if any file on disk is not what a rebuild
+                                             would write (nothing is written)
+  build_ats_index.py -h | --help
+
+<data dir> is the folder that holds ats/ (default: framework/ats_boards/data), the same one
+validate_ats_boards.py takes, so a copy or a private folder of the same shape can be rebuilt.
+Anything else on the command line is refused: nothing is written on an argument this script
+does not understand.
 """
 import csv
 import io
@@ -30,12 +36,13 @@ COLUMNS = ["company", "ats", "board_status", "browserless", "verdict_source", "o
            "last_checked", "method", "identified_by", "confirmed_by", "careers_url", "notes"]
 
 
-def build():
+def build(data=None):
     """{source: (csv text, row count)} for every source present in the working files."""
+    data = Path(data) if data else DATA
     by_source = {}
     blanks = []
     bad = []
-    for path in sorted((DATA / "ats").glob("*.csv")):
+    for path in sorted((data / "ats").glob("*.csv")):
         with open(path, newline="", encoding="utf-8-sig") as fh:
             for r in csv.DictReader(fh):
                 src = r.get("source") or ""
@@ -58,7 +65,20 @@ def build():
 
 
 def main(argv):
-    built = build()
+    args = list(argv[1:])
+    if any(a in ("-h", "--help") for a in args):
+        print(__doc__)
+        return 0
+    check = "--check" in args
+    rest = [a for a in args if a != "--check"]
+    if len(rest) > 1 or any(a.startswith("-") for a in rest):
+        print("build_ats_index: one optional data folder and --check are all this takes (see --help)")
+        return 2
+    data = Path(rest[0]) if rest else DATA
+    if not (data / "ats").is_dir():
+        print(f"build_ats_index: {data} holds no ats/ folder; give the data folder, not the ats/ folder inside it")
+        return 2
+    built = build(data)
     stale = []
     if build.bad:
         print("build_ats_index: invalid `source` value (lowercase letters, digits, underscores; not reserved): "
@@ -68,8 +88,8 @@ def main(argv):
         print(f"build_ats_index: {len(build.blanks)} row(s) have no `source` and are left out of every overview: "
               + "; ".join(build.blanks[:5]))
     for src, (text, n) in sorted(built.items()):
-        target = DATA / f"{src}.csv"
-        if "--check" in argv:
+        target = data / f"{src}.csv"
+        if check:
             current = target.read_bytes().decode("utf-8") if target.exists() else ""
             if current != text:
                 stale.append(target.name)
@@ -81,7 +101,7 @@ def main(argv):
     if stale:
         print(f"build_ats_index: out of date, rebuild: {', '.join(stale)}")
         return 1
-    return 1 if (build.blanks and "--check" in argv) else 0
+    return 1 if (build.blanks and check) else 0
 
 
 if __name__ == "__main__":

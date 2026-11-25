@@ -28,16 +28,16 @@ Every row needs a `source`; a row with a blank one is left out of every overview
 
 | File | What it is |
 |---|---|
-| `data/ats/<system>.csv` | One file per job-board system (`workday.csv`, `eightfold.csv`, …). **These are what a sweep reads and the probe writes.** Everything in one file is the same system, so pulling every board of that system is reading one file. |
+| `data/ats/<system>.csv` | One file per job-board system (`workday.csv`, `eightfold.csv`, …). **These are what a sweep reads and the scripts below write** (the identifier, the marker and the probe; never a person). Everything in one file is the same system, so pulling every board of that system is reading one file. The folder also holds `.lock`, an empty file the writers lock so two of them cannot overwrite each other; git ignores it. |
 | `../scripts/ats_identify.py` | Step one: identifies which system each employer in a list runs, in parallel, and files new rows with no verdict (`browserless` is seeded `untested` where a probe adapter exists, else `unknown`). |
-| `data/log/observations.csv` | The append-only history: one dated line each time a board was identified, confirmed, probed, recorded, corrected, moved, retired, revived, superseded or removed. The working files say what is true now; this says how it came to be. Never edited, only added to. Lines dated 2026-11-25 or earlier were reconstructed from the rows and from version history when the log was introduced; later lines were written as things happened. Its `by` column says what kind of observer saw it (`script`, `probe`, `browser`, `observed`), never who was looking or why. |
-| `../scripts/ats_mark.py` | Everything a person, a browser pass or a sweep learns about one board goes through this: `filed`, `corrected`, `moved`, `retired`, `live`, `confirmed`, `recorded`, `removed`. It updates the row and adds a log line, and refuses bad input without changing anything. |
-| `../scripts/validate_ats_boards.py` | Reads every working file and the log and reports anything malformed (columns, values, duplicates, a `yes` that is not earned, a stale overview). Runs at every close; run it by hand after any hand edit. |
+| `data/log/observations.csv` | The append-only history: one dated line each time a board was identified, confirmed, probed, recorded, corrected, moved, retired, revived, superseded or removed. The working files say what is true now; this says how it came to be. Never edited, only added to. Seven columns: `date` (when it was seen), `company`, `system` (the working file the line is about), `host` (the board's host at that moment; for a move or a correction, the one it had before), `event` (one of the ten words above), `by` (what kind of observer saw it: `script`, `probe`, `browser`, `observed`; never who was looking or why) and `detail` (one fact about the public site; where a line ends or changes a board it begins with what the board was, `was <system> <host> <board_id> <site>`, and a retirement begins with `last verdict <value>`, so a long detail cannot push those off the end). Which action writes which event: `filed` writes `identified` (and `superseded` for the row it takes out of `unidentified.csv`), `live` writes `revived`, `moved` writes `moved` for the old board and `identified` for the new one, the identifier writes `identified` for a board and `recorded` for an employer it could not place, and the other actions write their own name. The log is counted: per employer and system, `identified` lines minus the lines that end a row (`moved`, `superseded`, `removed`) is the number of rows the working file must hold, which is how a row deleted by hand is noticed. The 1,015 lines the log started with on 2026-11-25 were reconstructed from the rows and from version history (a few describe a board that was seen gone before it was ever a row); every line after them was written as things happened, including later ones of that date. |
+| `../scripts/ats_mark.py` | Everything a person, a browser pass or a sweep learns about one board goes through this: `filed`, `corrected`, `moved`, `retired`, `live`, `confirmed`, `recorded`, `removed`. It takes the `data/ats` folder itself (the validator and the index builder take `data`, one level up). It checks everything first (the company name, hosts, ids, the URL, the detail, one source per employer, one employer per board) and refuses bad input without changing anything; then it updates the row and adds a log line, all or nothing. Its check for personal text (an address, a phone number, a currency amount, first-person wording) is a net for the obvious shapes, not the rule: the rule is one fact about the public site, and a log line cannot be taken back. |
+| `../scripts/validate_ats_boards.py` | Reads every working file and the log and reports anything malformed (columns, values, duplicates, a `yes` that is not earned, a stale overview). Runs at every close; run it yourself after any change. `validate_ats_boards.py <data dir>` checks a copy or a private folder of the same shape. |
 | `../scripts/ats_common.py` | The one definition of the columns and vocabularies, shared by the scripts. |
 | `../scripts/test_ats_boards.py` | Offline tests for all of these (`python3 -m unittest` from `framework/scripts/`; no network). Run them after changing any of them. |
 | `../scripts/ats_probe.py` | Step two: the writer of a VERDICT (the hand-recorded exception is under "Rules" below) (`yes`, `partial`, `blocked`, `needs-browser`) and of the count, fetch result, date and method that go with it. Re-run it to re-verify; boards move. |
 | `data/identify_validation.csv` | A dated check of the identifier against fifty employers whose answers were known on that date: what it found, and a verdict per company. It is a record of that run; a later browser pass corrected a few of the reference answers, and the file is not rewritten. |
-| `../scripts/build_ats_index.py` | Regenerates one overview per `source` (`data/<source>.csv`) from the per-system files. `--check` reports whether they are current. |
+| `../scripts/build_ats_index.py` | Regenerates one overview per `source` (`data/<source>.csv`) from the per-system files. `--check` reports whether they are current. An optional `<data dir>` first argument rebuilds a copy or a private folder of the same shape; anything else on the command line is refused and nothing is written. |
 
 Mechanics of searching each system (endpoints, data shapes, how listings lie) live
 in the skills, addressed by system name: `../skills/ats/` and `../skills/boards/`.
@@ -54,10 +54,10 @@ Those files say how; this folder says where.
 | `board_id` | The system's own id: Workday tenant, Oracle site code (a number such as `CX_1001`, or the site's own name such as `careers`), Eightfold domain, Taleo portal, BrassRing partner id, Paradox account, Phenom tenant. Blank where the system needs none. <!-- leak-scan: allow --> |
 | `site` | Workday site name (the path segment after the tenant); BrassRing site id. Blank where the system has no second id. |
 | `front_end` | Host of the employer's marketing careers site when it differs from `host`. Many large employers put a front end (Radancy, Jibe, Phenom, a search widget) over a vendor's applicant system; `host` is always the system an API is probed against, never the front end. Phenom can be either: when the applicant system behind a Phenom site is known (even if Apply appears to stay on the Phenom site), that system is `host` and Phenom is `front_end`, because the system behind is what a script can search; when it is not known, the Phenom board itself goes in `host`. |
-| `board_status` | Is the board still there? `live` (a search last answered on `status_on`), `unverified` (never seen answering), or `retired` (someone saw it gone; the row is kept, marked, with its verdict cleared, never deleted). |
+| `board_status` | Is the board still there? `live` (a search last answered on `status_on`, or someone saw a retired board working again on that date), `unverified` (never seen answering, or the probe's last search got a real non-answer: the probe sets this, with no date, when a `live` board answers `blocked`, `needs-browser` or `unknown`; a timeout, a 5xx or a certificate that would not verify changes nothing), or `retired` (someone saw it gone; the row is kept, marked, with its verdict cleared, never deleted). |
 | `status_on` | The date of that status. |
-| `identified_on`, `identified_by` | When and how the board was matched to the employer (`script: careers page`, `a posting's Apply link read in a browser`, `vendor-scoped web search`, …). The probe never touches them; only a correction or a move rewrites them, and the log keeps what they were. |
-| `confirmed_on`, `confirmed_by` | When and how someone checked the board really is this employer's. Blank when nobody has. |
+| `identified_on`, `identified_by` | When and how the board was matched to the employer (`script: careers page`, `a posting's Apply link read in a browser`, `vendor-scoped web search`, …). The probe never touches them. Only a move rewrites them (the new board was identified anew). A correction keeps them, because how the employer's board was found is still how it was found; it changes the ids and the log keeps what they were. |
+| `confirmed_on`, `confirmed_by` | When and how someone checked the board really is this employer's. Blank when nobody has. A correction and a move both clear them: the confirmation was of the ids the row had before. |
 | `browserless` | Can a script search it? See below. |
 | `verdict_source` | Who wrote that verdict: `probe`, or `recorded` (a person or a browser pass saw the board refuse a script, or chose not to probe it). The probe leaves `recorded` rows alone. Blank when there is no verdict yet. |
 | `open_jobs` | Total postings the board reported to an EMPTY query on the check date. Never a keyword count. Some APIs stop counting at a round number (the probe notes it in `method`), so a total equal to that number is a floor. |
@@ -115,8 +115,9 @@ exists, not yet probed), **`unknown`** (system not identified, no adapter yet, o
 - **A name in this folder is exempt from the employer-name leak scan, and only that**
   (`scripts/leak_scan.py`, `NAME_EXEMPT_DIRS`). Figures, addresses, phone numbers and
   person names are still checked here.
-- **Verdicts are the probe's.** Do not hand-edit `browserless`, `open_jobs`, `job_fetch_ok`,
-  `last_checked` or `method`; fix the adapter or the identifiers and re-run the probe. The
+- **Verdicts are the probe's.** Do not hand-edit `browserless`, `verdict_source`, `open_jobs`,
+  `job_fetch_ok`, `last_checked` or `method` (or any other column: every column has a script
+  that writes it); fix the adapter or the identifiers and re-run the probe. The
   identifier seeds `untested` or `unknown` and the way a row was identified, never a
   verdict. The overview is regenerated, never edited. One exception is written into the
   row itself: where a person or a browser pass saw a board refuse or mis-answer a script, or its
@@ -145,9 +146,22 @@ sweeps `board_status = live`. A moved row carries the new board, `unverified`, w
 cleared (the old verdict was about the old board), and the log line keeps the old host and ids.
 Before retiring a board, make sure it is gone and not just having a bad minute: a 404 or a
 redirect to the vendor's own site is gone; a timeout or a 5xx is not. An employer with several
-boards on one system needs `--host` or `--site` to say which. `--detail` is
+boards on one system needs `--host`, `--board-id` or `--site` to say which. `--detail` is
 a fact about the public site: never a search term, and nothing about who was searching or why.
-`ats_mark.py ... live` undoes a retirement when the board is seen working again.
+`ats_mark.py ... live` undoes a retirement when the board is seen working again, and only
+that: it is refused on a board that is not `retired`. The revived row's verdict starts over
+(`untested` where the probe has an adapter), so re-run the probe with `--only "Company Name"`
+to earn its `yes` back. A verdict cannot be `recorded` on a retired board; bring it back with
+`live` first. `ats_probe.py ... --only "Company Name" --force` also probes a retired board: if
+a search answers, the board is revived and the log says so; if not, nothing is written and the
+row stays retired.
+
+A board that merely stops answering is not retired by anything automatic. When the probe gets a
+real non-answer from a `live` board (a refusal, a 404, a response that needs a browser) it
+writes that verdict and sets `board_status` back to `unverified`; whether the board is gone is
+for a person or a sweep to see and mark. And a mark made while a probe run is in flight wins:
+the probe re-reads each row before writing and leaves alone one that was retired, recorded by
+hand or given other ids in the meantime.
 
 ## Identifying a board: follow the Apply link
 
@@ -232,12 +246,21 @@ python3 framework/scripts/ats_mark.py framework/ats_boards/data/ats icims "Compa
 # the row was never this employer's board at all (the only action that deletes a row; it is logged)
 python3 framework/scripts/ats_mark.py framework/ats_boards/data/ats icims "Company Name" removed \
         --detail "the portal belongs to a different company of a similar name"
+python3 framework/scripts/build_ats_index.py
+python3 framework/scripts/validate_ats_boards.py
 ```
 
-A new system's file is created on first use. Identification that failed after the three steps
-is filed under `unidentified` with what was tried in `--detail`; an employer with no central
-board under `none`. **One row per board:** an employer with two systems, or two sites on one
-system, has a row for each.
+A new system's file is created on first use (the folder itself must already exist and hold
+only working files; `ats_mark.py` takes `data/ats`, the other two take `data`). Identification
+that failed after the three steps is filed under `unidentified` with what was tried in
+`--detail`; when the employer is later placed, by `filed` or by the identifier, that waiting
+row is taken out and the log gets a `superseded` line for it. An employer with no central
+board goes under `none`. **One row per board:** an employer with two systems, or two sites on
+one system, has a row for each. A filing is refused, with nothing written, when the company
+name is not one clean line, a host is not a bare host name, `--careers-url` is not an http(s)
+URL, the employer is already listed under another `--source`, or the board is already filed
+under another employer. A correction clears the row's verdict and its confirmation (both were
+about the wrong ids) and keeps how the board was identified.
 
 **When a system gets an adapter.** Add the adapter to `ats_probe.py` and its required ids to
 `ADAPTER_IDS` in `ats_common.py` (the probe refuses to start if the two disagree), add fixture
@@ -253,7 +276,8 @@ equals a round cap (2,000 for Workday) is a floor.
 
 ## Reading a system's file: how to search it
 
-To sweep a system, read its file and keep the rows with `browserless = yes`. One row
+To sweep a system, read its file and keep the rows with `browserless = yes` (every such row
+is also `board_status = live`; the validator holds the two together). One row
 is one board; a company with several sites (a second Workday site, for example)
 has one row per site. The probe's own requests are the working recipe, with an
 EMPTY query so the total is the whole inventory:
@@ -274,7 +298,7 @@ Every system other than those four has no adapter yet (`successfactors`, `icims`
 `avature`, `taleo`, `smartrecruiters`, `brassring`, `paradox`, `dayforce`, `ukg`, `adp`, `lever`,
 `phenom`, `jobvite`, `ashby`, `cornerstone`, `jazzhr`, `ttcportals`, `custom`). Their rows say
 which system and board an employer uses and stay `unknown` until an adapter exists (a few
-carry a hand-recorded `blocked` or `needs-browser`, as described above). Treat those
+carry a hand-recorded verdict, as described above). Treat those
 as claims, not checks. Two things about SuccessFactors and front ends: a SuccessFactors
 `career?company=X` URL answers for any value, so the employer's own career-site host is the
 checkable surface; and `ttcportals` rows name a hosted front end whose applicant system is not
@@ -287,7 +311,8 @@ python3 framework/scripts/ats_probe.py framework/ats_boards/data/ats/*.csv
 python3 framework/scripts/ats_probe.py framework/ats_boards/data/ats/workday.csv --only "Company Name"
 python3 framework/scripts/ats_probe.py framework/ats_boards/data/ats/*.csv --only-unchecked     # just the rows never checked
 # --only-unchecked skips ANY row that has a check date, including one the probe marked `unknown`;
-# to retry such a row, clear its last_checked or run it with --only "Company Name"
+# to retry such a row, run it with --only "Company Name" (never by editing its last_checked)
+# an option the probe does not know is refused, and --only=Name works as well as --only "Name"
 python3 framework/scripts/build_ats_index.py
 python3 framework/scripts/validate_ats_boards.py        # after any change, and at every close
 ```

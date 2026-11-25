@@ -18,6 +18,10 @@ __pycache__/
 .venv/
 venv/
 
+# --- ATS board map: the writers' lock file, and the temp file a crashed write leaves ---
+framework/ats_boards/data/ats/.lock
+framework/ats_boards/data/ats/*.tmp
+
 # --- Editor/OS cruft ---
 *.swp
 *~
