@@ -18,8 +18,9 @@ A search result that carries no usable id cannot be fetched and is `partial`; a
 VALUES OF `browserless`
   yes            search AND single-posting fetch both worked on last_checked
   partial        search worked, fetch did not (the method says why)
-  blocked        the server refused the SEARCH to a script (401/403).
-                 RECORDED, NEVER WORKED AROUND: no spoofed browser, no retry storm
+  blocked        the server refused the SEARCH (401/403).
+                 RECORDED, NEVER WORKED AROUND: the request is not sent again, the user agent
+                 is not changed and nothing is retried with other headers
   needs-browser  needs browser-issued tokens, a login redirect, or JS to render
   untested       system identified, adapter exists, not yet probed
   unknown        system not identified, no adapter for it yet, or its TLS certificate
@@ -45,11 +46,28 @@ certificate that will not verify is recorded as `unknown` with the reason ONLY o
 row that has no real verdict yet; a row that already has one keeps it, because the
 cause may be this machine's trust store or a proxy, not the board.)
 
-ADAPTERS (named by the FILE, e.g. workday.csv): workday, oracle, eightfold,  # leak-scan: allow
-amazon-jobs. A file of any other system is left exactly as it is; the script
+ADAPTERS (named by the FILE, e.g. workday.csv): one per module registered in the ats_adapters
+package; the table under "Reading a system's file" in the map's README lists them, rendered
+from that package. A file of any other system is left exactly as it is; the script
 never guesses. How each system is asked and read (the requests, the parsing, the
 reporting caps) is defined once, in the ats_adapters package (one module per system), which the
 harvester and the posting fetcher share.
+
+WHEN TO RUN IT. Not before every sweep: the harvester's first search of a board is the check
+that the board still answers. The probe is for (a) proving a board the first time (a row that
+is `untested` or `unknown` gets its verdict), (b) re-checking a board after the harvester
+reported an issue with it, BEFORE anything is marked with ats_mark.py, and (c) refreshing rows
+whose last_checked is older than the harvester's --max-age-days.
+
+THE USER AGENT is a browser's, the one string every map tool sends (ats_adapters.base.UA,
+which is fetch_jds.py's). It is one user agent for the whole run: never switched, rotated or
+varied after a refusal, a CAPTCHA, a login wall or a robots rule, and a refused request is
+never sent again. Every verdict this script writes ends its `method` with "browser UA"; a
+verdict whose method lacks that marker was earned with the earlier script user agent.
+
+IDENTITY IS NOT PROVEN BY A PROBE. Where an adapter says so (a vendor whose board token can
+belong to another company), the run prints a few sample titles under the row and the method
+records how many were shown: a person compares them with the employer. Nothing here can.
 
 WHAT THIS SCRIPT WRITES. Only a row's verdict columns (browserless, verdict_source = probe,
 open_jobs, job_fetch_ok, last_checked, method) and the board status that follows from them:
@@ -65,11 +83,16 @@ inventory and does not depend on anyone's search; no personal term can end up in
 a public file through this script.
 
 Usage:
-  ats_probe.py <file.csv> [<file.csv> ...] [--only "Company"] [--dry-run] [--delay 1.5]
+  ats_probe.py <file.csv> [<file.csv> ...] [--only "Company" [--host H] [--board-id B] [--site S]]
+               [--force] [--only-unchecked] [--dry-run] [--delay 1.5]
   ats_probe.py framework/ats_boards/data/ats/*.csv
   ats_probe.py -h | --help
 
-  --only     probe one company (case-insensitive exact name); --only=Name works too
+  --only     probe one company (case-insensitive exact name; --only=Name works too): EVERY
+             board that employer has in the file(s). A name no row carries is an error (exit
+             2), never a silent nothing
+  --host / --board-id / --site   with --only, when the employer has more than one board on
+             that system: keep the row(s) with these ids (the selectors ats_mark.py takes)
   --force    with --only, probe a row even though its verdict was recorded by hand or its
              board is marked retired
   --only-unchecked  probe only rows never checked (blank last_checked), so a batch of
@@ -99,7 +122,8 @@ import ats_common as common  # noqa: E402
 OWNED = common.VERDICT + ("board_status", "status_on")
 MIN_DELAY = 1.0
 HAND_RECORDED = "recorded "      # a method that begins so was written by a person or a browser pass, not by this script
-# The requests, the parsing and the caps live in the ats_adapters package, shared with the harvester.
+# The requests, the parsing and the caps live in the ats_adapters package, shared with the harvester
+# and the posting fetcher.
 # `call` is a name of THIS module on purpose: every probe passes it to the adapter, so the
 # one HTTP function the probe uses can be replaced in one place (the offline tests do).
 UA, call, CAPS = adapters.UA, adapters.call, adapters.CAPS
@@ -112,6 +136,7 @@ class Result:
     def __init__(self, verdict="unknown", total="", fetched="", method="", transient=False, tls=False):
         self.verdict, self.total, self.fetched = verdict, total, fetched
         self.method, self.transient, self.tls = method, transient, tls
+        self.sample = []         # a few titles the search returned, printed for a person; never written to the map
 
 
 def search_failed(status, what):
@@ -149,12 +174,18 @@ def probe_system(ats, row, pause):
         return search_failed(page.status, a.label)
     if not page.shape_ok:
         return Result("unknown", method=f"{a.name} search returned an unexpected shape")
+    note = a.method_note(page)
+    method = a.method + (f"; {note}" if note else "")
     key = a.first_key(page)
     if not a.usable(key):
-        return fetch_result(page.total, False, a.method, note="no fetchable id in the search result")
-    time.sleep(pause)
-    post = a.fetch(row, {"fetch_key": key}, call=call)
-    return fetch_result(page.total, post.ok, a.method, post.status, "" if post.status != 200 else a.fetch_miss)
+        res = fetch_result(page.total, False, method, note="no fetchable id in the search result")
+    else:
+        time.sleep(pause)
+        post = a.fetch(row, {"fetch_key": key}, call=call)
+        res = fetch_result(page.total, post.ok, method, post.status, "" if post.status != 200 else a.fetch_miss)
+    if note:
+        res.sample = a.sample(page)
+    return res
 
 
 def probe_workday(row, pause):
@@ -174,7 +205,7 @@ def probe_amazon(row, pause):
 
 
 # One probe per registered adapter, all of them `probe_system`: a system added to the adapter
-# package is probed with nothing added here. (The four named functions above are the same call
+# package is probed with nothing added here. (The named functions above are the same call
 # under the names the tests and older notes use; a new system needs none.)
 ADAPTERS = {name: functools.partial(probe_system, name) for name in adapters.ADAPTERS}
 REQUIRED = common.ADAPTER_IDS
@@ -185,9 +216,12 @@ def hand_recorded(row):
     return row.get("verdict_source") == "recorded" or row["method"].startswith(HAND_RECORDED)
 
 
-def probe_file(path, only, dry, pause, unchecked_only=False, force=False):
+def probe_file(path, only, dry, pause, unchecked_only=False, force=False, pick=None, matched=None):
     """Probe one per-system file. The system is the FILE NAME, so a row cannot
-    disagree with the file that holds it. Returns rows probed, or -1 on a bad file."""
+    disagree with the file that holds it. Returns rows probed, or -1 on a bad file.
+    `pick` narrows --only to the rows with those ids ({column: value}); `matched`, when given,
+    is a list that gets one entry per row --only (and `pick`) selected, so the caller can tell
+    a name that matched nothing."""
     ats = path.stem
     adapter = ADAPTERS.get(ats)
     if adapter is None:
@@ -213,9 +247,16 @@ def probe_file(path, only, dry, pause, unchecked_only=False, force=False):
         if not dry:
             print(f"{path.name}: pace raised from {pause}s to this system's floor of {floor}s")
         pause = floor
+    boards_of = {}
+    for row in rows:
+        boards_of[row["company"].lower()] = boards_of.get(row["company"].lower(), 0) + 1
     for row in rows:
         if only and row["company"].lower() != only:
             continue
+        if only and any(row[col].lower() != value.lower() for col, value in (pick or {}).items()):
+            continue
+        if only and matched is not None:
+            matched.append(row["company"])
         if unchecked_only and row["last_checked"]:
             continue
         if row.get("board_status") == "retired" and not (only and force):
@@ -232,11 +273,14 @@ def probe_file(path, only, dry, pause, unchecked_only=False, force=False):
             # prove nothing; leave the row as it is and say why
             print(f"{row['company']:<28} skipped: no {', '.join(absent)} recorded")
             continue
-        if ats != "amazon-jobs" and not valid_host(row["host"]):
+        if adapters.ADAPTERS[ats].host_problem(row):
             print(f"{row['company']:<28} skipped: host {row['host']!r} is not a plain hostname")
             continue
         if dry:
-            print(f"would probe {row['company']} ({ats} {row['host']})")
+            which = ""
+            if boards_of[row["company"].lower()] > 1:       # the employer has several boards here: say which
+                which = "".join(f", {col} {row[col]}" for col in ("board_id", "site") if row[col])
+            print(f"would probe {row['company']} ({ats} {row['host']}{which})")
             continue
         try:
             res = adapter(row, pause)
@@ -255,7 +299,8 @@ def probe_file(path, only, dry, pause, unchecked_only=False, force=False):
                 time.sleep(30)   # a refusing host gets longer, not the next row at once
             time.sleep(pause)
             continue
-        method = res.method
+        # every verdict says which user agent earned it; one without this marker predates it
+        method = f"{res.method}; {adapters.UA_CLASS}"
         if res.total in CAPS.get(ats, ()):
             # these APIs stop counting at a round number, so a total equal to it
             # is a floor, not an inventory; a reader must not mistake it for one
@@ -304,6 +349,9 @@ def probe_file(path, only, dry, pause, unchecked_only=False, force=False):
             common.append_log(path.parent, entries)
         print(f"{row['company']:<28} {ats:<11} {res.verdict:<13} jobs={res.total!s:<6} "
               f"fetch={res.fetched or '-':<4} {method}", flush=True)
+        if res.sample:
+            print(f"{'':<28} sample titles, to compare with the employer by eye (a 200 is not identity): "
+                  + " | ".join(res.sample), flush=True)
         time.sleep(pause)
     return probed
 
@@ -313,7 +361,7 @@ def main(argv):
     if any(a in ("-h", "--help") for a in args):
         print(__doc__)
         return 0
-    opts = {"--only": None, "--delay": None}
+    opts = {"--only": None, "--delay": None, "--host": None, "--board-id": None, "--site": None}
     flags = {"--dry-run": False, "--only-unchecked": False, "--force": False}
     paths = []
     k = 0
@@ -345,6 +393,10 @@ def main(argv):
         print(__doc__)
         return 2
     only = opts["--only"].lower() if opts["--only"] else None
+    pick = {col: opts[name].strip() for name, col in (("--host", "host"), ("--board-id", "board_id"), ("--site", "site")) if opts[name]}
+    if pick and not only:
+        print("ats_probe: --host, --board-id and --site say WHICH board of one employer; they need --only \"<Company>\"")
+        return 2
     try:
         pause = float(opts["--delay"]) if opts["--delay"] else 1.5
     except ValueError:
@@ -353,12 +405,17 @@ def main(argv):
     if pause < MIN_DELAY:
         print(f"ats_probe: --delay below {MIN_DELAY}s is refused; these are other people's servers")
         return 2
-    total = 0
+    total, matched = 0, []
     for path in paths:
-        n = probe_file(path, only, dry, pause, unchecked_only, force)
+        n = probe_file(path, only, dry, pause, unchecked_only, force, pick, matched)
         if n < 0:
             return 2
         total += n
+    if only and not matched:
+        ids = "".join(f" with {col} {value!r}" for col, value in pick.items())
+        print(f"ats_probe: no row named {opts['--only']!r}{ids} in {', '.join(str(p) for p in paths)}; nothing was probed "
+              "(the name is matched exactly, any case: check it against the working file)")
+        return 2
     if not dry:
         print(f"ats_probe: probed {total} row(s) across {len(paths)} file(s)")
     return 0

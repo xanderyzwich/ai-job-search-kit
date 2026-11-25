@@ -45,13 +45,13 @@ import time                      # noqa: F401  (re-exported: the scripts' tests 
 import urllib.request            # noqa: F401  (re-exported for the same reason)
 
 from . import base
-from .base import (HOST_RE, IP_RE, MAX_429, RETRY_AFTER_MAX, UA, UNPROVEN, WAIT_429,  # noqa: F401
-                   Adapter, Page, Posting, _SameHost, ask_politely, call, fill, is_transient, jload,
-                   retry_after, seg, text, valid_host)
+from .base import (HOST_RE, IP_RE, LOCAL, MAX_429, RETRY_AFTER_MAX, UA, UA_CLASS, UNPROVEN, WAIT_429,  # noqa: F401
+                   WHOLE_BOARD, Adapter, Page, Posting, _SameHost, ask_politely, call, fill, is_transient,
+                   jload, retry_after, seg, text, valid_host)
 
 # THE REGISTRY. One module per system, in the order the README's tables list them; a new
 # system adds its module's name here and nowhere else in code.
-SYSTEM_MODULES = ("workday", "oracle", "eightfold", "amazon_jobs")  # leak-scan: allow
+SYSTEM_MODULES = ("workday", "oracle", "eightfold", "amazon_jobs", "greenhouse")  # leak-scan: allow
 
 ADAPTERS = {}
 for _module in SYSTEM_MODULES:
@@ -84,11 +84,14 @@ def readme_capability_row(system):
     size = str(c["page_size"]) + (f" (up to {c['page_size_max']})" if c["page_size_max"] != c["page_size"] else "")
     cap = f"{c['count_cap']:,}" if c["count_cap"] else "none recorded"
     paging = f"`{c['paging']}`" if c["paging"] != UNPROVEN else UNPROVEN
+    if c["paging"] == WHOLE_BOARD:
+        size, paging = "the whole board", "none: one request returns every listing"
     if c["max_offset"]:
         paging += f" (rows stop at {c['max_offset']:,})"
     pace = f"{c['min_delay']}s, " + ("the spacing its skill records" if c["min_delay_source"] == "skill" else "the tools' default floor")
     desc = f"`{c['description']}`" if c["description"] != UNPROVEN else UNPROVEN
-    return f"| `{system}` | {c['keyword']} | {c['location_filter']} | {size} | {cap} | {paging} | {pace} | {desc} |"
+    keyword = "local: none on the server, terms are matched against titles after one pull" if c["keyword"] == LOCAL else c["keyword"]
+    return f"| `{system}` | {keyword} | {c['location_filter']} | {size} | {cap} | {paging} | {pace} | {desc} |"
 
 
 def readme_system_row(system):

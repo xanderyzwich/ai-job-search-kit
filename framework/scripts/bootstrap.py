@@ -28,7 +28,10 @@ DIRS = [
     # private file of the same name is created on demand, from
     # templates/skill_surface.md, only when the search has something of its own
     # to say about that surface (an OVERLAY). The directories exist so the shape
-    # is visible before the first one is written.
+    # is visible before the first one is written. Which folder an overlay sits
+    # in (normally the like-named one; one written before its framework skill
+    # changed folder stays valid where it is) is stated once, in CONTRACT.md's
+    # layout block.
     "skills/communications", "skills/boards", "skills/ats",
     # data/contacts and data/assessments start EMPTY for the same reason as
     # boards/ and ats/: one file per person, one per assessment platform,
@@ -53,9 +56,9 @@ DIRS = [
     # data/answers/ is deliberately NOT created here: it is optional and holds
     # contact details, so it appears only when the owner starts using it.
     # data/ats_boards/ is deliberately NOT created here either: it is optional
-    # (CONTRACT.md), its terms file is one person's search and has no template,
-    # and ats_harvest.py creates board_notes.csv with its header on the first
-    # real sweep of the board map.
+    # (CONTRACT.md), its terms and vocabulary files are one person's search and
+    # have no template, and ats_harvest.py creates board_notes.csv with its
+    # header on the first real sweep of the board map.
     "scripts", "feedback", "resume", "temp",
 ]
 

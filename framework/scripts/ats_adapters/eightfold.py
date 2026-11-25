@@ -15,7 +15,9 @@ class Eightfold(Adapter):
     name, label = "eightfold", "eightfold pcsx"
     method = "eightfold pcsx search + position_details"
     fetch_miss = "fetch did not parse as a posting"
-    key_field, key_default = "id", None
+    key_field, key_default, key_example = "id", None, "77"
+    probe_request = ("https://{host}/api/pcsx/search?domain={board_id}&query=&start=0", None)
+    min_delay_evidence = "2.5s spacing"
     search_doc = ("GET", "https://{host}/api/pcsx/search?domain={board_id}&query={query}&start={offset}", "",
                   "page with `start`")
     fetch_doc = "https://{host}/api/pcsx/position_details?position_id={id}&domain={board_id}"

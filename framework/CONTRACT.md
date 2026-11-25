@@ -37,7 +37,14 @@ private/
 │                            /ats; a private file of the same name is an
 │                            OVERLAY holding only this search's filters,
 │                            results and decisions, and its header points at
-│                            the framework file —
+│                            the framework file. WHERE AN OVERLAY SITS (the
+│                            one statement of this rule): normally the
+│                            like-named subfolder (skills/boards or
+│                            skills/ats), but an overlay written before its
+│                            framework skill changed folder stays valid where
+│                            it is, in EITHER of the two, and the framework
+│                            file's "Overlay:" line names both places. The
+│                            pair is matched on the file NAME —
 │                            resume/lane strategy, search criteria, outreach and
 │                            screen-call patterns (a communications/ subdirectory
 │                            is a reasonable grouping), any domain-specific
@@ -110,7 +117,7 @@ reference it was meant to explain.
 
 | `private/data/sweeps/` | Procedurally generated search output — the sweep-effort ledger `sweeps.csv` and its archive, and any per-sweep stack-rank file. **The tracker is the durable per-sweep record**: every vetted role is a row carrying its `sweep_id`, its rank and its flags, so a stack rank can be re-rendered from it and a per-sweep rank file is optional. **Apply queues are DEPRECATED (2026-11-16)**: they belonged to the apply-agent flow, which is retired because it was slower and costlier than the owner applying himself; existing queue files are kept as history. **Separated because it grows without bound**: a data layer where forty generated files bury ten live-state ones is one nobody browses, and browsing it from a phone is how the search gets checked in the evening. |
 | `private/data/probe_logs/` | One file per board or ATS holding the dated PROBE HISTORY behind that surface's skill: measurements, withdrawn claims, how each rule was found. A board or ATS overlay under `skills/` points here with a `Measurements: data/probe_logs/<name>.md.` line. **It exists because a skill holds learnings, not history**; the skill states the current rule and this file keeps the account. Loaded by nothing; read only to learn how a rule was found. |
-| `private/data/ats_boards/` | **Optional.** What this search brings to a sweep of the public ATS board map (`framework/ats_boards/`), which holds only where a board is: `board_notes.csv` (one row per board swept: this search's own terms and location filter for it, its quirks, and when it was last swept; schema below), `terms.txt` (the default search terms, one per line, `#` comments; the owner writes it by hand from the instance's query-construction skill, there is no template and no script creates it), employer pick lists the owner wrote, and, when wanted, boards of employers outside the published lists in the same shape as the public map (an `ats/` folder of per-system files and its `log/`). `framework/scripts/ats_harvest.py` reads the notes (its `--list` and `--oldest N` read each board's `last_swept` from them, to list or to choose the boards swept longest ago), the terms and whichever pick list it is given (`--employers`), creates `board_notes.csv` on its first real run, and writes back only the sweep stamps; it and `framework/scripts/ats_fetch_postings.py` refuse to read or write any of this, or a sweep's results, at a path in the public repository. `bootstrap.py` does not create this folder: it is optional and appears when the owner first sweeps the map. |
+| `private/data/ats_boards/` | **Optional.** What this search brings to a sweep of the public ATS board map (`framework/ats_boards/`), which holds only where a board is: `board_notes.csv` (one row per board swept or tried: this search's own terms and location filter for it, its quirks, when it was last swept, when it was last tried and how that ended, and when its vocabulary was read; schema below), `terms.txt` (the default search terms, one per line, `#` comments; the owner writes it by hand from the instance's query-construction skill, there is no template and no script creates it), `vocab.txt` (single vocabulary words for the harvester's `--vocab` pass, one per line, `#` comments: the words a board's titles are checked for on its first sweep; written by hand like the terms, and the public scripts hold none), employer pick lists the owner wrote, and, when wanted, boards of employers outside the published lists in the same shape as the public map (an `ats/` folder of per-system files and its `log/`). `framework/scripts/ats_harvest.py` reads the notes on EVERY run, named or by rule (this file by default, `--notes <file>` for another, `--no-notes` for none; its `--list` and `--oldest N` read each board's dates from them, to list or to choose the boards whose turn was longest ago), the terms, the vocabulary words and whichever pick list it is given (`--employers`), creates `board_notes.csv` on its first real run, upgrades a file whose header predates the newer columns, and writes back only the stamps; it and `framework/scripts/ats_fetch_postings.py` refuse to read or write any of this, or a sweep's results, at a path in the public repository. `bootstrap.py` does not create this folder: it is optional and appears when the owner first sweeps the map. |
 | `private/data/analysis/` | Dated one-off studies — comp analyses, lane explorations, runway math, interview-day records, proposals. Written once and referenced later; a history archive for a skill may be appended to under a new dated heading, but a finished study is not rewritten. Same reason for the split as `sweeps/`, different lifecycle: these accumulate by decision rather than by process. |
 | `private/data/README.md` | GENERATED by `framework/scripts/build_data_index.py`, which lifts every description in it from THIS FILE's rows rather than restating them — one place defines a directory's purpose. It also **checks conformance**: anything on disk with no row here is reported as undocumented, and anything with a row but no file is reported as missing. Describes the layout only; `ls` answers what is inside. |
 | `private/data/companies/*.md` | One glanceable brief per company with a live thread: contacts and relationship state, open roles and their gates, gaps to name proactively, next actions. Built to be read mid-phone-call. **A `## Scheduled` block holds every live commitment and deadline for the thread, one parsed line each** (`- <WHEN> | <KIND> | <WHO> | <NOTE>`, where `<WHEN>` may be `TBD` for a stage that exists but has no date) — an interview loop spans several people, so the loop lives here rather than on any one contact record. Live items only: a held stage leaves the block, a cancelled one is removed and the reason goes in the log. |
@@ -429,7 +436,8 @@ systematically discards the cleanest matches in the file.
 
 ```
 company, system, host, board_id, site, terms, location_filter, quirks,
-last_swept, sweep_id, listings_seen, listings_kept, updated_on
+last_swept, sweep_id, listings_seen, listings_kept,
+last_attempted, last_outcome, vocab_on, updated_on
 ```
 
 One row per board, **keyed like a row of the public map**: `company`, `system`
@@ -448,24 +456,59 @@ a proven server-side location parameter (each system's `capabilities` in the
 board for this search (a term that floods, a title vocabulary); a fact about the
 public site that would help anyone belongs in the system's framework skill instead.
 
-**Who writes what.** `framework/scripts/ats_harvest.py` READS `terms` and
-`location_filter`, and `last_swept` and `listings_seen` when it lists the candidates
-(`--list`) or chooses boards by rule (`--oldest N`: the boards swept longest ago,
-where no row or a blank `last_swept` means never swept); both match a row on the whole
-key above, never on `company` alone, and both default to this file. And, in a real run, STAMPS each board as soon as that board has
-answered: `last_swept`, `listings_seen` (distinct listings the board returned, before
-any drop), `updated_on`, and `sweep_id`, which is set to the run's `--sweep-id` or to
-BLANK when the run was given none, so a row never shows a new date beside an older
-sweep's id. The same stamp BLANKS `listings_kept`, because the figure there described
-the sweep before. It adds the row when the board has none. Each stamp is made under a
-lock on the folder (a `.lock` file there, which the instance's `.gitignore` should
-cover along with `*.tmp`): the file is read again, only that board's row is changed,
-and it is written through a temp file, so an edit made while a run is in flight, by a
-person or by a harvest of another system, is kept. It never touches `terms`,
-`location_filter` or `quirks`, and it refuses a file with a ragged row. `terms`,
+**`last_attempted`** is the date a run last ASKED this board for anything, and
+**`last_outcome`** is how that ended, one of four words:
+
+| `last_outcome` | means | what `--oldest` does next |
+|---|---|---|
+| `answered` | a search answered | the board goes to the back of the order |
+| `failed` | a timeout, a 5xx, a certificate that would not verify, or a 429 stop: nothing durable was learned | eligible again when its turn comes round |
+| `refused` | a 401 or 403 | NOT chosen again until the probe has re-checked the board |
+| `gone` | the board did not answer as that system's board: 404 or 410, a redirect elsewhere, another status that is not transient, or a response that is not the system's | NOT chosen again until the probe has re-checked the board |
+
+"Re-checked" means the public map row's `last_checked` is a LATER date than
+`last_attempted` (whole days: a probe on the day of the attempt does not count). A run
+that names the employer is not held back. **`vocab_on`** is the date the board's
+vocabulary was read by the harvester's `--vocab` pass; blank means never.
+
+**Who writes what.** `framework/scripts/ats_harvest.py` READS this file on every
+run, named or by rule, unless `--no-notes` is given: `terms` and `location_filter`
+for each board it searches, and `last_swept`, `listings_seen`, `last_attempted` and
+`last_outcome` when it lists the candidates (`--list`) or chooses boards by rule
+(`--oldest N`). A board's turn in that order is the later of `last_swept` and
+`last_attempted` (an answered attempt that was not a sweep, which is a vocabulary
+pass, takes no turn); no row, a blank date, or a value that is not a date means never,
+and a value that is not a date is warned about. Both match a row on the whole key
+above, never on `company` alone. The path is this file by default and `--notes <file>`
+gives another; either is refused when it resolves inside the public repository.
+
+In a real run it STAMPS **every board it tried**, as soon as that board is done:
+`last_attempted`, `last_outcome` and `updated_on`, whatever the board did. When the
+board answered a harvest it also stamps `last_swept`, `listings_seen` (distinct
+listings the board returned, before any drop; for a system with no keyword search,
+the listings that matched a term) and `sweep_id`, which is set to the run's
+`--sweep-id` or to BLANK when the run was given none, so a row never shows a new date
+beside an older sweep's id; the same stamp BLANKS `listings_kept`, because the figure
+there described the sweep before. A board that did not answer keeps its `last_swept`,
+`sweep_id`, `listings_seen` and `listings_kept` as they were. A vocabulary pass
+(`--vocab`) stamps `vocab_on` when the board answered, and the attempt, and never
+`last_swept`. A board that was not asked at all (its host was stopped earlier in the
+run) is not stamped. It adds the row when the board has none. A dry run stamps
+nothing and says where a real run will.
+
+Each stamp is made under a lock on the folder (a `.lock` file there, which the
+instance's `.gitignore` should cover along with `*.tmp`): the file is read again, only
+that board's row is changed, and it is written through a temp file, so an edit made
+while a run is in flight, by a person or by a harvest of another system, is kept. It
+never touches `terms`, `location_filter` or `quirks`, and it refuses a file with a
+ragged row. **A file whose header predates `last_attempted`, `last_outcome` and
+`vocab_on`** is read as if those columns were blank and is upgraded by the first stamp,
+under the same lock, every row and cell kept (`upgrade_notes` in the script does the
+same on its own). A file that lacks any of the other columns is refused. `terms`,
 `location_filter`, `quirks` and `listings_kept` (how many of those listings survived to
 a tracker row, known only after dedup and scoring; it belongs to the sweep named in
-`sweep_id`) are written by a person or the coordinating session.
+`sweep_id`) are written by a person or the coordinating session; the vocabulary pass
+writes a report for them to read and never writes `terms`.
 
 ---
 

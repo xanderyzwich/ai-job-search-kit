@@ -14,7 +14,9 @@ class RecruitingCloud(Adapter):
     name, label = "oracle", "oracle"  # leak-scan: allow
     method = "oracle hcmRestApi findReqs + ById"  # leak-scan: allow
     fetch_miss = "fetch returned no posting"
-    key_field, key_default = "Id", None
+    key_field, key_default, key_example = "Id", None, "77"
+    probe_request = ("https://{host}/hcmRestApi/resources/latest/recruitingCEJobRequisitions?onlyData=true&"
+                     "expand=requisitionList.secondaryLocations&finder=findReqs;siteNumber={board_id},limit=1", None)
     search_doc = ("GET", "https://{host}/hcmRestApi/resources/latest/recruitingCEJobRequisitions?onlyData=true&"
                          "expand=requisitionList.secondaryLocations&"
                          "finder=findReqs;siteNumber={board_id},limit={limit},offset={offset},keyword={query},"

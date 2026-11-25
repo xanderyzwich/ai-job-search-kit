@@ -3,7 +3,7 @@
 **Load when:** a sweep, harvest or scoring agent reads a Greenhouse board for discovery, JD harvest or req counts (public boards API, embed frontend).
 Addressed by name, not by routing. Application filling is retired; the owner applies themselves.
 
-**Known boards:** `framework/ats_boards/data/ats/greenhouse.csv` lists large employers identified on this system (identified, not yet verified by a probe; skip any row whose `board_status` is `retired`).
+**Known boards:** `framework/ats_boards/data/ats/greenhouse.csv` lists large employers identified on this system, each with the verdict and date `framework/scripts/ats_probe.py` last wrote (a row still `unknown` with no check date has not been probed yet); sweep the rows with `browserless = yes` and `board_status = live`, and skip any row whose `board_status` is `retired`. `framework/scripts/ats_harvest.py` does that sweep for the employers the owner picks (method: `framework/skills/ats-board-sweep.md`), through the adapter module `framework/scripts/ats_adapters/greenhouse.py`, which encodes ONLY the two boards-API calls under "Boards API" below: the whole-board list and the single posting. It has no keyword search to send (terms are matched against titles after one pull), it reads no description (this file names no field that carries one, so the posting fetcher hands the public URLs to `fetch_jds.py`), and every board is asked on the one shared API host. A probe's 200 is not identity (see "Token collision" below): compare the sample titles the probe prints with the employer.
 
 **Overlay:** if the instance has `skills/ats/greenhouse.md`, read it too — it holds that search's filters, verdicts (for example "do not sweep") and results.
 

@@ -12,7 +12,9 @@ class Workday(Adapter):
     name, label = "workday", "workday"
     method = "workday cxs POST search + GET posting"
     fetch_miss = "fetch did not parse as a posting"
-    key_field, key_default = "externalPath", ""
+    key_field, key_default, key_example = "externalPath", "", "/job/x_1"
+    probe_request = ("https://{host}/wday/cxs/{board_id}/{site}/jobs",
+                     b'{"appliedFacets": {}, "limit": 1, "offset": 0, "searchText": ""}')
     search_doc = ("POST", "https://{host}/wday/cxs/{board_id}/{site}/jobs",
                   '{"appliedFacets":{},"limit":{limit},"offset":{offset},"searchText":"{query}"}', "page with `offset`")
     fetch_doc = "https://{host}/wday/cxs/{board_id}/{site}{externalPath}"

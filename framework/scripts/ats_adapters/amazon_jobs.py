@@ -15,7 +15,9 @@ class AmazonJobs(Adapter):
     name, label = "amazon-jobs", "amazon-jobs"
     method = "amazon-jobs search.json + posting page"
     fetch_miss = "fetch landed on a different page"
-    key_field, key_default = "job_path", ""
+    key_field, key_default, key_example = "job_path", "", "/en/jobs/1/x"
+    probe_request = ("https://{host}/en/search.json?base_query=&result_limit=1", None)
+    api_host = "www.amazon.jobs"     # one fixed site: a row needs no `host`, and one that has one is asked there
     search_doc = ("GET", "https://{host}/en/search.json?base_query={query}&result_limit={limit}", "",
                   "first page only: no paging parameter is proven")
     fetch_doc = "https://{host}{job_path}"
@@ -25,7 +27,7 @@ class AmazonJobs(Adapter):
                     "min_delay_source": "default", "description": UNPROVEN}
 
     def host(self, row):
-        return row["host"] or "www.amazon.jobs"
+        return row["host"] or self.api_host
 
     def request(self, row, query="", offset=0, limit=None):
         # offset is not sent: no paging parameter is established for this system (CAPABILITIES)

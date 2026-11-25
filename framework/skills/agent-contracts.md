@@ -111,8 +111,10 @@ step, which no script does.
 { "written": ["temp/<sweep_id>/<id>.txt"], "failed_urls": [], "error": "" }
 ```
 For those same boards `framework/scripts/ats_fetch_postings.py` is the fetch: the
-cache folder it fills is `written`, and its `fetch_failures.jsonl` is
-`failed_urls`.
+files it lists in `private/temp/<sweep_id>/fetch_index.json` (each a JSON file in the cache folder, with
+the description in `desc`) are `written`, and its `fetch_failures.jsonl` is
+`failed_urls`, each entry carrying its `kind` (`gone`, `unfetchable`,
+`retryable`) and what to do about it.
 
 Acquire raw text. **Never use a summarising fetch tool for anything that will be
 scored** — a summary erases requirement counts and the signals that expose an

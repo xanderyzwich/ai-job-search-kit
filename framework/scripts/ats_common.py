@@ -78,18 +78,22 @@ PHONE = re.compile(r"(?:\(\d{3}\)\s*|\b\d{3}[.\-\s])\d{3}[.\-\s]\d{4}\b")
 MONEY = re.compile(r"[$\u20ac\u00a3]\s?\d")            # a currency sign and a digit: a pay figure, never a board fact
 # An AUTHOR speaking, not an employer's tagline quoted from its site ("Join our team", "We are
 # hiring", "We need you"). So: I or we followed by a past-tense verb (or one of a few present
-# ones an author uses), and my/our followed by something only a searcher owns. Three shapes
-# that are facts about a site and not an author are let through: text inside quotation marks
-# (a nav label such as 'My applications', an empty-state line such as "We found 0 jobs"), a
-# numeral after a label word ("Phase I completed"), and a host that begins `me.` or `me-`
-# ("redirects to me.example.com"). The address, phone and currency checks still read the
-# quoted text.
+# ones an author uses), and my/our followed by something only a searcher owns. Two shapes
+# that are facts about a site and not an author are let through: a numeral after a label word
+# ("Phase I completed"), and a host that begins `me.` or `me-` ("redirects to me.example.com").
+# QUOTED TEXT IS CHECKED LIKE ANY OTHER: wrapping a sentence in quotation marks does not make
+# it the site's, so a label such as 'My applications' is refused too. Describe such a label
+# in other words ("the applications tab"). If a real fact about a site trips a pattern, narrow
+# THAT pattern here; never exempt a kind of punctuation.
 _NOT_PAST = r"(?!(?:need|feed|seed|speed|succeed|exceed|proceed|breed|bleed|heed|embed)\b)"
 _PAST = _NOT_PAST + r"[a-z]+ed|saw|found|got|went|sent|wrote|took|read|ran|heard|knew|thought|believe|think|could|did"
 _LABELS = ("Phase", "Part", "Class", "Type", "Level", "Tier", "Stage", "Grade", "Series", "Section", "Title", "Group",
            "Volume", "Chapter", "Category", "Schedule", "Appendix", "Article", "Step", "Zone")
 _NOT_NUMERAL = "".join(rf"(?<!{w} )" for w in _LABELS)      # "Phase I", "Level I": a Roman numeral, not a speaker
-QUOTED = re.compile(r'"[^"\n]*"|\u201c[^\u201d\n]*\u201d|\u2018[^\u2019\n]*\u2019|(?<!\w)\'[^\'\n]*\'(?!\w)')
+# Quotation MARKS are taken out before the first-person check (the words inside stay and are
+# checked), so a verb cannot hide behind them: "I 'applied' here" reads as "I applied here".
+# An apostrophe inside a word (I've, recruiters') is not a quotation mark and is kept.
+QUOTE_MARKS = re.compile(r'["\u201c\u201d\u2018]|(?<!\w)[\'\u2019]|[\'\u2019](?!\w)')
 FIRST_PERSON = re.compile(_NOT_NUMERAL + r"\bI (?:" + _PAST + r"|was|am|have|had|will|would|can|made)\b|\bI'(?:ve|m|d|ll)\b"
                           r"|\b[Ww]e (?:" + _PAST + r"|were)\b"
                           r"|\b[Mm]y (?:earlier|own|note|notes|search|job search|sweep|tracker|application|applications|row|rows|"
@@ -108,7 +112,8 @@ def personal(text, kind="text"):
 
     A NET, NOT PROOF. It catches the shapes that are cheap to recognise (an address, a phone
     number, a currency amount, an author speaking in the first person); it cannot recognise a
-    person's name, a search term or a private fact written in the third person. The rule is
+    person's name, a search term or a private fact written in the third person. Text inside
+    quotation marks is checked exactly like text outside them. The rule is
     still the writer's: one fact about the public site. The log is append-only, so a line this
     lets through cannot be taken back."""
     if EMAIL.search(text):
@@ -117,8 +122,7 @@ def personal(text, kind="text"):
         return "a phone number"
     if MONEY.search(text):
         return "a currency amount"
-    # a quotation is the site's words; what surrounds it is the writer's
-    if FIRST_PERSON.search(QUOTED.sub("quoted", text)):
+    if FIRST_PERSON.search(QUOTE_MARKS.sub("", text)):        # quoted text is checked like any other
         return "first-person text"
     return ""
 

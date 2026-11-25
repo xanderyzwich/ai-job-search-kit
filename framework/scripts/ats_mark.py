@@ -40,7 +40,9 @@ Options:
   --detail  what was seen, as one fact about the public site (required). No addresses, no
             phone numbers, no pay figures, no first person, no search terms, nothing about
             who was looking. The tool refuses the shapes it can recognise; that is a net, not
-            the rule, and the log it writes to is never edited
+            the rule, and the log it writes to is never edited. QUOTED TEXT IS CHECKED LIKE
+            ANY OTHER: a label quoted from the site that reads as first person ('My
+            applications') is refused, so describe it in other words ("the applications tab")
   --by      who saw it: browser, observed (default), script
   --host / --board-id / --site   pick the row when the employer has more than one board on
             that system

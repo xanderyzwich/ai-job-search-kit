@@ -55,6 +55,11 @@ def record(system="workday", n=1, host=None, **more):
         host = host or "careers.example.com"
         rec = {"board_id": "example.com", "site": "", "job_id": f"EX-{n}", "fetch_key": str(7000 + n),
                "url": f"https://{host}/careers/job/{7000 + n}", "api_url": f"https://{host}/api/pcsx/position_details?position_id={7000 + n}"}
+    elif system == "greenhouse":
+        host = host or "job-boards.example-vendor.test"
+        rec = {"board_id": "exampleholdings", "site": "", "job_id": str(4000 + n), "fetch_key": str(4000 + n),
+               "url": f"https://{host}/exampleholdings/jobs/{4000 + n}",
+               "api_url": f"https://boards-api.greenhouse.io/v1/boards/exampleholdings/jobs/{4000 + n}"}
     else:
         host = host or "www.amazon.jobs"
         rec = {"board_id": "", "site": "", "job_id": str(n), "fetch_key": f"/en/jobs/{n}/x",
@@ -99,6 +104,9 @@ class Fixture(unittest.TestCase):
     def cached(self, rec):
         return json.loads((self.cache / jds.cache_name(rec["url"])).read_text())
 
+    def index(self):
+        return json.loads((self.sweep / "fetch_index.json").read_text())
+
     def failed(self):
         return [json.loads(line) for line in self.failures.read_text().splitlines()]
 
@@ -107,8 +115,17 @@ class Fixture(unittest.TestCase):
 
 
 class WhatIsWritten(Fixture):
+    def test_every_system_that_claims_a_description_has_an_answer_here_and_none_that_does_not(self):
+        # derived from the registry: a system that gains a `description` and no fixture below fails here,
+        # so its description field cannot go untested
+        claims = {name for name, cap in adapters.CAPABILITIES.items() if cap["description"] != adapters.UNPROVEN}
+        self.assertEqual(set(ANSWERS), claims)
+        for name in adapters.ADAPTERS:
+            self.assertEqual(record(name)["system"], name)                    # and every registered system has a record shape
+
     def test_each_systems_description_is_read_from_the_field_its_skill_establishes(self):
-        recs = [record("workday"), record("oracle"), record("eightfold")]  # leak-scan: allow
+        recs = [record(name) for name in ANSWERS]
+        self.assertEqual([r["system"] for r in recs], ["workday", "oracle", "eightfold"])  # leak-scan: allow
         self.write(*recs)
 
         def respond(url):
@@ -130,6 +147,10 @@ class WhatIsWritten(Fixture):
         self.assertEqual(third["desc"], "<div>An example developer role.</div>")
         self.assertEqual(self.failed(), [])
         self.assertEqual([p.name for p in self.sweep.rglob("*.tmp")], [])
+        # the name actually used for every posting is in the run's output
+        self.assertEqual(self.index(), [{"url": r["url"], "job_id": r["job_id"], "company": "Example Holdings",
+                                         "file": jds.cache_name(r["url"]), "status": "new"} for r in recs])
+        self.assertFalse((self.sweep / "fallback_urls.json").exists())
 
     def test_the_cache_is_named_and_shaped_as_fetch_jds_writes_it(self):
         rec = record("workday")
@@ -146,16 +167,58 @@ class WhatIsWritten(Fixture):
         self.assertEqual(list(got)[:6], ["url", "title", "org", "desc", "salary", "posted"])
         self.assertIsInstance(got["desc"], str)
 
-    def test_a_description_field_nobody_established_is_not_fetched_and_cannot_pass_the_gate(self):
-        self.assertEqual(adapters.CAPABILITIES["amazon-jobs"]["description"], adapters.UNPROVEN)
-        self.write(record("amazon-jobs", 1), record("amazon-jobs", 2))
+    def test_a_description_field_nobody_established_is_not_fetched_and_is_handed_on_by_name(self):
+        unproven = [name for name, cap in adapters.CAPABILITIES.items() if cap["description"] == adapters.UNPROVEN]
+        self.assertGreaterEqual(len(unproven), 2)
+        for system in unproven:
+            self.calls.clear()
+            recs = [record(system, 1), record(system, 2)]
+            self.write(*recs)
+            dry = self.go("--dry-run")[1]
+            self.assertIn("2 unfetchable (not counted against the rate)", dry)
+            rc, out = self.go()
+            # nothing is asked, nothing is cached, and the run does NOT say "safe to score": it says nothing was fetched
+            self.assertEqual((rc, self.calls, list(self.cache.iterdir())), (0, [], []), system)
+            self.assertIn("COMPLETE, WITH NOTHING FETCHED -- none of the selected postings can be fetched by this script.", out)
+            self.assertNotIn("safe to score", out)
+            self.assertNotIn("un it again", out)                              # running again cannot change it
+            self.assertIn(f"{system}: where its posting carries the description is unproven", out)
+            self.assertIn("UNFETCHABLE, not counted against the rate.", out)
+            for r in recs:                                                    # listed by name
+                self.assertIn(f"    Example Holdings | Example Engineer | {r['url']}", out)
+            self.assertEqual([(x["kind"], x["system"], "is unproven" in x["attempts"][0], "public page" in x["what_to_do"]) for x in self.failed()],
+                             [("unfetchable", system, True, True)] * 2)
+            # the hand-off: a plain JSON list of the public URLs, which fetch_jds.py takes as it is
+            fallback = self.sweep / "fallback_urls.json"
+            self.assertEqual(json.loads(fallback.read_text()), [r["url"] for r in recs])
+            self.assertIn("python3 framework/scripts/fetch_jds.py private/temp/sweep/fallback_urls.json --cache private/temp/sweep/jd_cache "
+                          "--failures private/temp/sweep/fallback_failures.jsonl", out)      # as typed from the repository root
+            raw = json.load(open(fallback, encoding="utf-8"))                 # the two lines fetch_jds.py reads its input with
+            self.assertEqual(list(raw) if isinstance(raw, (list, dict)) else [], [r["url"] for r in recs])
+            self.assertIsNone(adapters.ADAPTERS[system].describe({"anything": 1}))
+        # mixed with postings that CAN be fetched: those decide the gate, and the list is still written
+        self.calls.clear()
+        self.write(record("workday", 1), record("workday", 2), record(unproven[0], 3))
         rc, out = self.go()
-        self.assertEqual((rc, self.calls), (1, []))
-        self.assertIn("NOT COMPLETE", out)
-        self.assertIn("amazon-jobs: where its posting carries the description is unproven", out)
-        self.assertEqual(list(self.cache.iterdir()), [])
-        self.assertIn("is unproven", self.failed()[0]["attempts"][0])
-        self.assertIsNone(adapters.ADAPTERS["amazon-jobs"].describe({"anything": 1}))
+        self.assertEqual((rc, len(self.calls)), (0, 2))
+        self.assertIn("fetched 2/2 (100.0%)", out)
+        self.assertIn("COMPLETE -- safe to score. 2 description(s) in the cache. Listed above and NOT in the cache; 1 unfetchable.", out)
+        self.assertEqual(json.loads((self.sweep / "fallback_urls.json").read_text()), [record(unproven[0], 3)["url"]])
+        # once fetch_jds.py has read one of them from its public page INTO THE SAME CACHE (named and shaped as it
+        # writes: the url inside is the record's), the fetcher's next run counts it as cached and indexes its file
+        later = record(unproven[0], 3)
+        (self.cache / jds.cache_name(later["url"])).write_text(json.dumps(
+            {"url": later["url"], "title": "Example", "org": "Example Holdings", "desc": "<p>from the public page</p>", "salary": None, "posted": None}))
+        self.calls.clear()
+        rc, out = self.go()
+        self.assertEqual((rc, self.calls), (0, []))
+        self.assertIn("fetched 3/3 (100.0%)", out)
+        self.assertEqual([(i["file"], i["status"]) for i in self.index()][-1], (jds.cache_name(later["url"]), "cached"))
+        self.assertFalse((self.sweep / "fallback_urls.json").exists())
+        # and a later run with none of them removes the old list, so it cannot describe a newer run
+        self.write(record("workday", 1))
+        self.go()
+        self.assertFalse((self.sweep / "fallback_urls.json").exists())
 
     def test_a_posting_with_no_description_is_a_failure_never_an_empty_file(self):
         self.write(record(n=1), record(n=2), record(n=3), record(n=4))
@@ -174,9 +237,30 @@ class OnlyAndResume(Fixture):
         only = self.sweep / "survivors.txt"
         only.write_text(f"# after dedup against the tracker\n{recs[0]['url']}\nR-3\n\nnot-in-the-harvest\n")
         rc, out = self.go("--only", str(only))
-        self.assertEqual((rc, self.calls), (0, [recs[0]["api_url"], recs[2]["api_url"]]))
+        # the entry that matches nothing COUNTS AGAINST the gate: 2 of 3, not 2 of 2
+        self.assertEqual((rc, self.calls), (1, [recs[0]["api_url"], recs[2]["api_url"]]))
         self.assertIn("2 posting(s) selected", out)
         self.assertIn("--only names 'not-in-the-harvest', which no record in the harvest has", out)
+        self.assertIn("fetched 2/3 (66.7%)", out)
+        self.assertIn("NOT COMPLETE: 66.7% is below the required 95%", out)
+        self.assertIn("UNMATCHED, COUNTED against the rate.", out)
+        self.assertIn("1 --only entry matched no record: running again will not change that; fix the list.", out)
+        self.assertNotIn("run it again to resume", out)                       # nothing here is retryable
+        self.assertEqual([(x["kind"], x["job_id"]) for x in self.failed()], [("unmatched", "not-in-the-harvest")])
+        # a survivors list that matches almost nothing cannot pass as complete
+        only.write_text("\n".join([recs[1]["url"]] + [f"https://example.wd5.myworkdayjobs.com/Careers/job/typo-{i}" for i in range(9)]))
+        self.calls.clear()
+        rc, out = self.go("--only", str(only))
+        self.assertEqual((rc, len(self.calls)), (1, 1))
+        self.assertIn("fetched 1/10 (10.0%)", out)
+        self.assertEqual(len([x for x in self.failed() if x["kind"] == "unmatched" and x["url"].endswith("typo-8")]), 1)
+        # and one that matches nothing at all is not "nothing to fetch": it is a failed gate, with the entries on file
+        only.write_text("https://example.wd5.myworkdayjobs.com/Careers/job/typo\n")
+        self.calls.clear()
+        rc, out = self.go("--only", str(only))
+        self.assertEqual((rc, self.calls, len(self.failed())), (1, [], 1))
+        for r in recs[:3]:
+            (self.cache / jds.cache_name(r["url"])).unlink()
         only.write_text(json.dumps([recs[3]["api_url"], {"job_id": "R-5"}]))
         self.calls.clear()
         self.go("--only", str(only))
@@ -203,6 +287,28 @@ class OnlyAndResume(Fixture):
         self.assertIn("already-cached=3", out)
         self.assertEqual(self.failed(), [])                       # rewritten by every run: an old failure does not linger
 
+    def test_a_limited_run_ends_partial_never_complete(self):
+        self.write(*[record(n=n) for n in range(1, 6)])
+        dry = self.go("--limit", "2", "--dry-run")[1]
+        self.assertIn("--limit 2: the first 2 of 5 selected; the other 3 are not attempted", dry)
+        rc, out = self.go("--limit", "2")
+        self.assertEqual((rc, len(self.calls)), (0, 2))
+        self.assertIn("PARTIAL -- 2 description(s) in the cache for the first 2 of 5 selected; the other 3 were not attempted (--limit).", out)
+        self.assertNotIn("COMPLETE", out)
+        self.assertNotIn("safe to score", out)
+        self.assertTrue(out.strip().splitlines()[-1].startswith("PARTIAL -- "))
+        # a limit that cuts nothing is not partial, and a limited run that fails its own rate is NOT COMPLETE
+        self.calls.clear()
+        rc, out = self.go("--limit", "5")
+        self.assertEqual((rc, len(self.calls)), (0, 3))
+        self.assertIn("COMPLETE -- safe to score. 5 description(s) in the cache.", out)
+        for p in self.cache.iterdir():
+            p.unlink()
+        rc, out = self.go("--limit", "2", respond=lambda url: (503, "", url))
+        self.assertEqual(rc, 1)
+        self.assertIn("NOT COMPLETE", out)
+        self.assertNotIn("PARTIAL", out)
+
     def test_limit_and_a_bad_harvest(self):
         self.write(*[record(n=n) for n in range(1, 6)])
         self.go("--limit", "2")
@@ -216,11 +322,93 @@ class OnlyAndResume(Fixture):
         rc, out = self.go()
         self.assertEqual(rc, 2)
         self.assertIn("nothing to fetch", out)
-        self.write(record(n=11), {"company": "Example Holdings", "system": "greenhouse", "url": "https://example.com/j/1"},
+        self.write(record(n=11), {"company": "Example Holdings", "system": "lever", "url": "https://example.com/j/1"},
                    {**record(n=12), "fetch_key": ""}, {**record(n=13), "host": "10.0.0.1"}, {"company": "Example Holdings", "system": "workday"})
         rc, out = self.go()
         self.assertEqual((rc, len(self.calls)), (1, 1))           # only the one whole record is asked for
         self.assertEqual(len(self.failed()), 4)
+        self.assertEqual({x["kind"] for x in self.failed()}, {"retryable"})
+        # a value of the wrong TYPE in a hand-edited harvest is a counted failure too, never a traceback
+        self.calls.clear()
+        odd = [{**record(n=21), "system": ["workday"]}, {**record(n=22), "host": 7}, {**record(n=23), "board_id": None},
+               {**record(n=24), "fetch_key": 5}, {**record(n=25), "url": {"a": 1}, "api_url": None}, {**record(n=26), "system": None}]
+        self.write(record(n=20), *odd)
+        rc, out = self.go()
+        self.assertEqual((rc, len(self.calls)), (1, 1))
+        self.assertEqual((len(self.failed()), {x["kind"] for x in self.failed()}), (6, {"retryable"}))
+        self.assertFalse([u for u in self.calls if "None" in u])              # a null id is never sent as the text None
+
+    def test_a_cache_name_shared_by_two_postings_never_loses_or_swaps_one(self):
+        # two employers, one long posting path: the name is the END of the url, so the host is cut off and the names are equal
+        tail = "/job/Example-City-Exampleland/Example-Engineer-in-a-long-named-team-at-a-long-named-place_R-0012345"
+        a = {**record(n=1), "host": "first.wd1.myworkdayjobs.com", "company": "Example Holdings", "fetch_key": tail,
+             "url": "https://first.wd1.myworkdayjobs.com/Careers" + tail, "api_url": "https://first.wd1.myworkdayjobs.com/wday/cxs/example/Careers" + tail}
+        b = {**record(n=1), "host": "second.wd1.myworkdayjobs.com", "company": "Second Example", "fetch_key": tail,
+             "url": "https://second.wd1.myworkdayjobs.com/Careers" + tail, "api_url": "https://second.wd1.myworkdayjobs.com/wday/cxs/example/Careers" + tail}
+        self.assertEqual(jds.cache_name(a["url"]), jds.cache_name(b["url"]))
+        self.write(a, b)
+
+        def respond(url):
+            who = "first" if "first.wd1" in url else "second"
+            return 200, json.dumps({"jobPostingInfo": {"jobDescription": f"<p>the {who} employer's posting</p>"}}), url
+        rc, out = self.go(respond=respond)
+        self.assertEqual((rc, len(self.calls)), (0, 2))
+        files = {p.name: json.loads(p.read_text()) for p in self.cache.iterdir()}
+        self.assertEqual(len(files), 2)                                       # two postings, two files
+        self.assertEqual({v["url"]: v["desc"] for v in files.values()},
+                         {a["url"]: "<p>the first employer's posting</p>", b["url"]: "<p>the second employer's posting</p>"})
+        plain = jds.cache_name(a["url"])
+        other = next(n for n in files if n != plain)
+        self.assertEqual((files[plain]["org"], files[other]["org"]), ("Example Holdings", "Second Example"))
+        self.assertRegex(other, "^" + plain[:-5] + "_[0-9a-f]{10}[.]json$")   # the same name plus a short hash of the whole url
+        self.assertIn(f"cache name taken by another posting: {b['url']} is written as {other}", out)
+        self.assertEqual([(i["company"], i["file"], i["status"]) for i in self.index()],
+                         [("Example Holdings", plain, "new"), ("Second Example", other, "new")])
+        # a re-run: each is a hit on ITS OWN file (the url inside is compared), and nothing is asked
+        self.calls.clear()
+        rc, out = self.go(respond=respond)
+        self.assertEqual((rc, self.calls), (0, []))
+        self.assertIn("already-cached=2", out)
+        self.assertEqual([(i["file"], i["status"]) for i in self.index()], [(plain, "cached"), (other, "cached")])
+        # across runs: only the first employer's file is there; the second is NOT "already cached" under its name
+        (self.cache / other).unlink()
+        only = self.sweep / "only.txt"
+        only.write_text(b["url"] + "\n")
+        rc, out = self.go("--only", str(only), respond=respond)
+        self.assertEqual((rc, self.calls), (0, [b["api_url"]]))
+        self.assertEqual(json.loads((self.cache / plain).read_text())["url"], a["url"])            # never overwritten
+        self.assertEqual(json.loads((self.cache / other).read_text())["url"], b["url"])
+        # a file under the name that does not say whose it is (hand-made, or cut short) is nobody's hit and is not overwritten
+        (self.cache / other).unlink()
+        (self.cache / plain).write_text("not json")
+        self.calls.clear()
+        rc, out = self.go(respond=respond)
+        self.assertEqual(len(self.calls), 2)
+        self.assertEqual((self.cache / plain).read_text(), "not json")
+        self.assertEqual(len(list(self.cache.iterdir())), 3)
+
+    def test_a_file_that_appears_under_the_name_during_the_run_is_not_overwritten(self):
+        rec = record(n=1)
+        self.write(rec)
+        path = self.cache / jds.cache_name(rec["url"])
+
+        def respond(url):                                         # while the posting is being asked, another one lands on its name
+            path.write_text(json.dumps({"url": "https://elsewhere.example.com/Careers/another", "desc": "another posting"}))
+            return 200, json.dumps(WD), url
+        rc, out = self.go(respond=respond)
+        self.assertEqual(rc, 1)
+        self.assertEqual(json.loads(path.read_text())["desc"], "another posting")
+        self.assertIn("came to hold another posting during the run", self.failed()[0]["attempts"][-1])
+        self.assertEqual(self.index(), [])
+
+    def test_a_record_that_appears_twice_is_fetched_once(self):
+        self.write(record(n=1), record(n=2), record(n=1), {**record(n=2), "query": "second query"})
+        dry = self.go("--dry-run")[1]
+        self.assertIn("2 posting(s) selected: 2 to fetch", dry)
+        self.assertIn("2 record(s) repeat a url already selected: each posting is fetched once", dry)
+        rc, out = self.go()
+        self.assertEqual((rc, len(self.calls)), (0, 2))
+        self.assertIn("fetched 2/2 (100.0%)", out)
 
     def test_an_interrupted_harvest_is_named(self):
         self.write(record())
@@ -323,44 +511,108 @@ class Politeness(Fixture):
         answers = iter([(503, "", "u"), (200, json.dumps(WD), "u"), (503, "", "u")])
         self.go(respond=lambda url: next(answers, None) or (200, json.dumps(WD), url))
         self.assertEqual(len(self.calls), 4)                      # a good answer in between: not two in a row
+        # and so is ANY answer that is not transient: a closed posting between two bad minutes is not "two in a row"
+        for p in self.cache.iterdir():
+            p.unlink()
+        self.calls.clear()
+        answers = iter([(503, "", "u"), (404, "", "u"), (503, "", "u")])
+        self.go(respond=lambda url: next(answers, None) or (200, json.dumps(WD), url))
+        self.assertEqual(len(self.calls), 4)
+        self.assertEqual([x["kind"] for x in self.failed()], ["retryable", "gone", "retryable"])
+
+    def test_an_adapter_that_raises_costs_one_posting_not_the_run(self):
+        self.write(record(n=1), record(n=2), record(n=3))
+        a = adapters.ADAPTERS["workday"]
+        real = type(a).fetch
+        seen = []
+
+        def fetch_that_raises_once(row, listing, call=None):
+            seen.append(listing["fetch_key"])
+            if len(seen) == 1:
+                raise KeyError("an odd response")
+            return real(a, row, listing, call=call)
+        a.fetch = fetch_that_raises_once
+        self.addCleanup(delattr, a, "fetch")
+        rc, out = self.go("--require-rate", "0.5")
+        self.assertEqual((rc, len(seen), len(self.calls)), (0, 3, 2))          # the run went on to the other two
+        self.assertEqual([(x["attempts"], x["kind"]) for x in self.failed()], [(["adapter error KeyError"], "retryable")])
+        self.assertEqual(len(list(self.cache.iterdir())), 2)
 
     def test_a_gone_posting_and_a_redirect_elsewhere_are_failures_and_cost_nothing_more(self):
-        self.write(record(n=1), record(n=2), record(n=3))
-        answers = iter([(404, "", "u"), (302, "", "https://other.vendor.example/x"), (200, json.dumps(WD), "https://other.vendor.example/y")])
+        self.write(record(n=1), record(n=2), record(n=3), record(n=4))
+        answers = iter([(404, "", "u"), (302, "", "https://other.vendor.example/x"), (200, json.dumps(WD), "https://other.vendor.example/y"),
+                        (200, json.dumps(WD), "http://example.wd5.myworkdayjobs.com/y")])       # the last: https down to plain http
         rc, out = self.go(respond=lambda url: next(answers))
-        self.assertEqual((rc, len(self.calls), list(self.cache.iterdir())), (1, 3, []))
+        self.assertEqual((rc, len(self.calls), list(self.cache.iterdir())), (1, 4, []))
         self.assertEqual([f["attempts"] for f in self.failed()],
-                         [["HTTP404"]] + [["redirected to other.vendor.example; not followed"]] * 2)
+                         [["HTTP404"]] + [["redirected to other.vendor.example; not followed"]] * 2
+                         + [["redirected to plain http on the same host; not followed"]])
+        self.assertEqual([f["kind"] for f in self.failed()], ["gone", "retryable", "retryable", "retryable"])
 
-    def test_the_request_carries_an_identifying_agent_one_try_and_no_cross_host_redirect(self):
-        self.assertIn("ai-job-search-kit-ats-fetch", fetch.UA)
-        self.assertNotIn("Mozilla", fetch.UA)
+    def test_the_request_is_one_try_with_the_one_user_agent_and_no_cross_host_redirect(self):
+        self.assertFalse(hasattr(fetch, "UA"))                    # no user agent of its own: the package's one is sent
+        self.assertEqual(adapters.UA, jds.UA)                     # which is the one fetch_jds.py sends, defined once
         seen = {}
         again = load("ats_fetch_postings")
 
-        def fake(url, body, accept, tries, ua, info, same_host):
-            seen.update(tries=tries, ua=ua, same_host=same_host, info=info is again.ASKED)
+        def fake(url, body, accept, tries, info, same_host, **more):
+            seen.update(tries=tries, more=more, same_host=same_host, info=info is again.ASKED)
             return 200, "{}", url
         real, adapters.call = adapters.call, fake
         try:
             again.call("https://h.example.com/x")
         finally:
             adapters.call = real
-        self.assertEqual(seen, {"tries": 1, "ua": fetch.UA, "same_host": True, "info": True})
+        self.assertEqual(seen, {"tries": 1, "more": {}, "same_host": True, "info": True})
+
+    def test_a_refused_fetch_is_asked_once_and_nothing_goes_back_to_that_host(self):
+        self.write(record(n=1), record(n=2), record(n=3))
+        self.go(respond=lambda url: (403, "", url))
+        self.assertEqual(len(self.calls), 1)
 
 
 class TheGateTheBoundaryAndTheCommandLine(Fixture):
     def test_below_the_required_rate_is_not_complete(self):
         self.write(*[record(n=n) for n in range(1, 11)])
         def respond(url):
-            return (404, "", url) if url.endswith("R-4") else (200, json.dumps(WD), url)
+            return (503, "", url) if url.endswith("R-4") else (200, json.dumps(WD), url)
         rc, out = self.go(respond=respond)
         self.assertEqual(rc, 1)
         self.assertIn("NOT COMPLETE: 90.0% is below the required 95%", out)
         self.assertIn("FAILURE MODES", out)
+        self.assertIn("1 failure(s) may pass on another try: run it again to resume from the cache.", out)
         rc, out = self.go("--require-rate", "0.9", respond=respond)
         self.assertEqual(rc, 0)
         self.assertIn("COMPLETE -- safe to score.", out)
+
+    def test_a_closed_posting_is_gone_listed_by_name_and_not_held_against_the_rate(self):
+        recs = [record(n=n) for n in range(1, 11)]
+        self.write(*recs)
+        def respond(url):
+            return (404 if url.endswith("R-4") else 410, "", url) if url.endswith(("R-4", "R-7")) else (200, json.dumps(WD), url)
+        rc, out = self.go(respond=respond)
+        # 8 of the 8 that are still there: the two closed ones can never be fetched, and running again changes nothing
+        self.assertEqual((rc, len(self.calls)), (0, 10))
+        self.assertIn("fetched 8/8 (100.0%)", out)
+        self.assertIn("gone=2 unfetchable=0 (neither counted against the rate)", out)
+        self.assertIn("GONE, not counted against the rate. The posting closed (HTTP 404 or 410): drop each from the survivors list and "
+                      "count it as closed (2):", out)
+        for r in (recs[3], recs[6]):
+            self.assertIn(f"    Example Holdings | Example Engineer | {r['url']}", out)
+        self.assertIn("COMPLETE -- safe to score. 8 description(s) in the cache. Listed above and NOT in the cache; 2 gone.", out)
+        self.assertNotIn("un it again", out)
+        self.assertNotIn("FAILURE MODES", out)                    # nothing counted against the rate failed
+        self.assertEqual([(x["kind"], x["attempts"], "drop it from the survivors list" in x["what_to_do"]) for x in self.failed()],
+                         [("gone", ["HTTP404"], True), ("gone", ["HTTP410"], True)])
+        # a second run asks only for those two again and says the same thing: the gate is not stuck
+        self.calls.clear()
+        rc, out = self.go(respond=respond)
+        self.assertEqual((rc, len(self.calls)), (0, 2))
+        # gone postings do not rescue a run whose OTHER postings failed: 7 of 8 is below the rate
+        (self.cache / jds.cache_name(recs[0]["url"])).unlink()
+        rc, out = self.go(respond=lambda url: (503, "", url) if url.endswith("R-1") else respond(url))
+        self.assertEqual(rc, 1)
+        self.assertIn("NOT COMPLETE: 87.5% is below the required 95%", out)
 
     def test_paths_inside_the_public_repository_are_refused(self):
         self.write(record())
@@ -374,6 +626,14 @@ class TheGateTheBoundaryAndTheCommandLine(Fixture):
             self.assertIn("PUBLIC", out, args)
         self.assertEqual(list((self.root / "framework").iterdir()), [])
         self.assertFalse(self.cache.exists())
+        # the harvest file ITSELF, when every other path is private: a real file in the public half is not read
+        inside.write_text(json.dumps([record()]))
+        rc, out = self.go("--failures", str(self.failures), harvest=inside)
+        self.assertEqual((rc, self.calls), (2, []))
+        self.assertIn(f"refusing the harvest file {inside}", out)
+        self.assertEqual((self.cache.exists(), self.failures.exists(), [p.name for p in (self.root / "framework").iterdir()]),
+                         (False, False, ["harvest.json"]))
+        inside.unlink()
 
     def test_a_dry_run_makes_no_request_and_writes_nothing(self):
         self.write(record(n=1), record(n=2), record("eightfold", 3))

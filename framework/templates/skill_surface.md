@@ -4,7 +4,10 @@
 board, or applying through this vendor. One or two lines, never more than
 three.>
 
-**Addressed BY NAME** (`skills/<boards|ats>/<slug>.md`), not by routing.
+**Addressed BY NAME** (`skills/<boards|ats>/<slug>.md`), not by routing. Which of the two
+folders an overlay sits in, and why one written before its framework skill changed folder
+may stay where it is, is stated once: `framework/CONTRACT.md`, the `skills/` entry of the
+layout block.
 
 > **Two files, one name.** If `framework/skills/<boards|ats>/<slug>.md` exists,
 > THAT file holds the mechanics (endpoints, data shapes, how listings lie, what
