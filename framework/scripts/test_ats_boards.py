@@ -384,6 +384,22 @@ class SourcesAndUncheckedRows(unittest.TestCase):
             probe.probe_file(path, None, False, 1.0, True)
         self.assertTrue(seen and all("b.example.com" in u for u in seen), seen)
 
+    def test_a_hand_recorded_row_is_not_probed_unless_forced(self):
+        d = tempfile.mkdtemp()
+        path = Path(d) / "workday.csv"
+        row = {"source": "s", "board_id": "t", "site": "s", "company": "Said No", "host": "a.example.com",
+               "browserless": "blocked", "last_checked": "2026-11-24", "method": "recorded 2026-11-24 from the browser pass, not by the probe"}
+        self.write(path, [row])
+        seen = []
+        probe.call = lambda url, *a, **k: (seen.append(url) or (503, "", url))
+        with contextlib.redirect_stdout(io.StringIO()):
+            probe.probe_file(path, None, False, 1.0)
+            probe.probe_file(path, "said no", False, 1.0)
+        self.assertEqual(seen, [])
+        with contextlib.redirect_stdout(io.StringIO()):
+            probe.probe_file(path, "said no", False, 1.0, False, True)
+        self.assertTrue(seen)
+
     def test_one_overview_is_written_per_source(self):
         d = Path(tempfile.mkdtemp())
         (d / "ats").mkdir()

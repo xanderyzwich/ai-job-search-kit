@@ -4,6 +4,8 @@
 the rendered page is useless to a text fetch and the JSON endpoint below is not.
 Application filling is retired; reading and harvesting is unaffected.
 
+**Known boards:** `framework/ats_boards/data/ats/ashby.csv` lists large employers identified on this system (identified, not yet verified by a probe).
+
 **Overlay:** if the instance has `skills/ats/ashby.md`, read it too — it holds that search's filters, verdicts (for example "do not sweep") and results.
 
 ---

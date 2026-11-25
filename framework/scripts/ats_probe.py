@@ -26,6 +26,11 @@ VALUES OF `browserless`
                  verification never disabled), or the probe otherwise could not complete
   n/a            no central board exists
 
+HAND-RECORDED ROWS ARE LEFT ALONE. A row whose `method` begins "recorded " carries a verdict
+a person or a browser pass wrote (a board that refused a script, or one deliberately not
+probed). This script skips it, so a board that already said no is not asked again; only
+`--only "<company>" --force` probes such a row.
+
 A TRANSIENT FAILURE CHANGES NOTHING. A network error, a 5xx, a 429 that outlasted
 the backoff, or an adapter crash on an odd response says nothing about whether the
 board is searchable, so the row keeps its earlier verdict and date and the run
@@ -48,6 +53,7 @@ Usage:
   ats_probe.py framework/ats_boards/data/ats/*.csv
 
   --only     probe one company (case-insensitive exact name)
+  --force    with --only, probe a row even though its verdict was recorded by hand
   --only-unchecked  probe only rows never checked (blank last_checked), so a batch of
                     new rows does not re-contact boards that already have a verdict
   --dry-run  print what would be probed, write nothing
@@ -73,6 +79,7 @@ from pathlib import Path
 UA = "ai-job-search-kit-ats-probe/1.0 (anonymous read-only board check; see the project README)"
 OWNED = ("browserless", "open_jobs", "job_fetch_ok", "last_checked", "method")
 MIN_DELAY = 1.0
+HAND_RECORDED = "recorded "      # a method that begins so was written by a person or a browser pass, not by this script
 HOST_RE = re.compile(r"^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$")
 IP_RE = re.compile(r"^\d+(\.\d+){3}$")
 
@@ -268,7 +275,7 @@ def write_rows(path, fields, rows):
     os.replace(tmp, path)
 
 
-def probe_file(path, only, dry, pause, unchecked_only=False):
+def probe_file(path, only, dry, pause, unchecked_only=False, force=False):
     """Probe one per-system file. The system is the FILE NAME, so a row cannot
     disagree with the file that holds it. Returns rows probed, or -1 on a bad file."""
     ats = path.stem
@@ -291,6 +298,11 @@ def probe_file(path, only, dry, pause, unchecked_only=False):
         if only and row["company"].lower() != only:
             continue
         if unchecked_only and row["last_checked"]:
+            continue
+        if row["method"].startswith(HAND_RECORDED) and not (only and force):
+            # a person or a browser pass recorded that this board refused a script, or chose
+            # not to probe it; the probe is not sent back unless that one row is forced
+            print(f"{row['company']:<28} skipped: recorded by hand ({row['browserless']}); use --only with --force to probe it")
             continue
         absent = [k for k in REQUIRED[ats] if not row[k]]
         if absent:
@@ -347,6 +359,7 @@ def main(argv):
             del args[j:j + 2]
     dry = "--dry-run" in args
     unchecked_only = "--only-unchecked" in args
+    force = "--force" in args
     paths = [Path(a) for a in args if not a.startswith("-")]
     if not paths:
         print(__doc__)
@@ -362,7 +375,7 @@ def main(argv):
         return 2
     total = 0
     for path in paths:
-        n = probe_file(path, only, dry, pause, unchecked_only)
+        n = probe_file(path, only, dry, pause, unchecked_only, force)
         if n < 0:
             return 2
         total += n

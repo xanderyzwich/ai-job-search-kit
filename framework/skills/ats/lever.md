@@ -3,6 +3,8 @@
 **Load when:** reading a `jobs.lever.co/<slug>` board for discovery, JD harvest or req counts.
 Application filling is retired; the owner applies themselves.
 
+**Known boards:** `framework/ats_boards/data/ats/lever.csv` lists large employers identified on this system (identified, not yet verified by a probe).
+
 **Overlay:** if the instance has `skills/ats/lever.md`, read it too — it holds that search's filters, verdicts (for example "do not sweep") and results.
 
 ---

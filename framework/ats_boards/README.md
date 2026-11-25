@@ -31,8 +31,8 @@ Every row needs a `source`; a row with a blank one is left out of every overview
 | `data/ats/<system>.csv` | One file per job-board system (`workday.csv`, `eightfold.csv`, …). **These are what a sweep reads and the probe writes.** Everything in one file is the same system, so pulling every board of that system is reading one file. |
 | `../scripts/ats_identify.py` | Step one: identifies which system each employer in a list runs, in parallel, and files new rows with no verdict (`browserless` is seeded `untested` where a probe adapter exists, else `unknown`). |
 | `../scripts/test_ats_boards.py` | Offline tests for both scripts (`python3 -m unittest` from `framework/scripts/`; no network). Run them after changing either script. |
-| `../scripts/ats_probe.py` | Step two: the only writer of a VERDICT (`yes`, `partial`, `blocked`, `needs-browser`) and of the count, fetch result, date and method that go with it. Re-run it to re-verify; boards move. |
-| `data/identify_validation.csv` | A dated check of the identifier against fifty employers whose answers were already known: what it found, and a verdict per company. |
+| `../scripts/ats_probe.py` | Step two: the writer of a VERDICT (the hand-recorded exception is under "Rules" below) (`yes`, `partial`, `blocked`, `needs-browser`) and of the count, fetch result, date and method that go with it. Re-run it to re-verify; boards move. |
+| `data/identify_validation.csv` | A dated check of the identifier against fifty employers whose answers were known on that date: what it found, and a verdict per company. It is a record of that run; a later browser pass corrected a few of the reference answers, and the file is not rewritten. |
 | `../scripts/build_ats_index.py` | Regenerates one overview per `source` (`data/<source>.csv`) from the per-system files. `--check` reports whether they are current. |
 
 Mechanics of searching each system (endpoints, data shapes, how listings lie) live
@@ -49,7 +49,7 @@ Those files say how; this folder says where.
 | `host` | Host the API answers on. |
 | `board_id` | The system's own id: Workday tenant, Oracle site code (a number such as `CX_1001`, or the site's own name such as `careers`), Eightfold domain, Taleo portal, BrassRing partner id, Paradox account, Phenom tenant. Blank where the system needs none. <!-- leak-scan: allow --> |
 | `site` | Workday site name (the path segment after the tenant); BrassRing site id. Blank where the system has no second id. |
-| `front_end` | Host of the employer's marketing careers site when it differs from `host`. Many large employers put a front end (Radancy, Jibe, Phenom, a search widget) over a vendor's applicant system; `host` is always the system an API is probed against, never the front end. Phenom can be either: when Apply stays inside the Phenom-hosted board, that board is the system and goes in `host`; when Apply hands off to another system, that system is `host` and Phenom is `front_end`. |
+| `front_end` | Host of the employer's marketing careers site when it differs from `host`. Many large employers put a front end (Radancy, Jibe, Phenom, a search widget) over a vendor's applicant system; `host` is always the system an API is probed against, never the front end. Phenom can be either: when the applicant system behind a Phenom site is known (even if Apply appears to stay on the Phenom site), that system is `host` and Phenom is `front_end`, because the system behind is what a script can search; when it is not known, the Phenom board itself goes in `host`. |
 | `browserless` | See below. |
 | `open_jobs` | Total postings the board reported to an EMPTY query on the check date. Never a keyword count. Some APIs stop counting at a round number (the probe notes it in `method`), so a total equal to that number is a floor. |
 | `job_fetch_ok` | `yes` / `no`: whether one real posting from the search result could be fetched. |
@@ -104,10 +104,12 @@ exists, not yet probed), **`unknown`** (system not identified, no adapter yet, o
   `last_checked` or `method`; fix the adapter or the identifiers and re-run the probe. The
   identifier seeds `untested` or `unknown` and the way a row was identified, never a
   verdict. The overview is regenerated, never edited. One exception is written into the
-  row itself: where a browser pass saw a board refuse or mis-answer a script, the row
-  carries that as `blocked` or `needs-browser` with a `method` that begins "recorded ...
-  from the browser pass, not by the probe", so the probe is not sent back to a board that
-  already said no.
+  row itself: where a browser pass saw a board refuse or mis-answer a script, or its
+  `robots.txt` disallows scripts, the row carries `blocked`, `needs-browser` or `unknown`
+  with the date it was recorded and a `method` that begins "recorded ... not by the probe".
+  The probe skips every such row (only `--only "<company>" --force` probes one), so a board
+  that already said no is not asked again. Older rows whose `method` begins "page
+  fingerprint" carry a verdict read off a page by hand in the same way.
 
 ## Identifying a board: follow the Apply link
 
@@ -214,7 +216,8 @@ needs narrower queries (facets, locations) to see.
 Every system other than those four has no adapter yet (`successfactors`, `icims`, `greenhouse`,
 `avature`, `taleo`, `smartrecruiters`, `brassring`, `paradox`, `dayforce`, `ukg`, `adp`, `lever`,
 `phenom`, `jobvite`, `ashby`, `cornerstone`, `jazzhr`, `ttcportals`, `custom`). Their rows say
-which system and board an employer uses and stay `unknown` until an adapter exists. Treat those
+which system and board an employer uses and stay `unknown` until an adapter exists (a few
+carry a hand-recorded `blocked` or `needs-browser`, as described above). Treat those
 as claims, not checks. Two things about SuccessFactors and front ends: a SuccessFactors
 `career?company=X` URL answers for any value, so the employer's own career-site host is the
 checkable surface; and `ttcportals` rows name a hosted front end whose applicant system is not
