@@ -103,7 +103,11 @@ exists, not yet probed), **`unknown`** (system not identified, no adapter yet, o
 - **Verdicts are the probe's.** Do not hand-edit `browserless`, `open_jobs`, `job_fetch_ok`,
   `last_checked` or `method`; fix the adapter or the identifiers and re-run the probe. The
   identifier seeds `untested` or `unknown` and the way a row was identified, never a
-  verdict. The overview is regenerated, never edited.
+  verdict. The overview is regenerated, never edited. One exception is written into the
+  row itself: where a browser pass saw a board refuse or mis-answer a script, the row
+  carries that as `blocked` or `needs-browser` with a `method` that begins "recorded ...
+  from the browser pass, not by the probe", so the probe is not sent back to a board that
+  already said no.
 
 ## Identifying a board: follow the Apply link
 
@@ -116,7 +120,11 @@ first, stopping at the first that names a system:
 2. **The sitemap, then one real posting:** read `robots.txt` for a sitemap, open one
    job URL, and read where its Apply link goes. The host names the system.
 3. **A browser:** run a generic search, open a posting, click Apply (no sign-in, no
-   submission) and read the host. This is the only route for script-rendered sites and
+   submission) and read the host. Cheaper evidence that also held up on a few hundred
+   employers: a web search scoped to a vendor's domain for the employer's name, then one
+   request to that vendor's own public API to see the board is live and names the employer;
+   and the DNS alias of the careers hostname, which often names the vendor outright. A
+   row's `notes` say which kind of evidence it rests on. This is the only route for script-rendered sites and
    for the ones that refuse a script. It took under thirty minutes in total for nine employers (a few minutes each),
    cheap enough to run on whatever the first two leave, though a script is still the
    better first pass over a long list.
@@ -160,6 +168,10 @@ homepage; give such an employer's careers page in a `careers_url` column.
 
 Identification is step one; `ats_probe.py` proving a board is searchable is a separate, later step.
 
+A Workday host does not always carry a pod number (`<tenant>.myworkdayjobs.com` exists), so
+use a row's `host` as written and never rebuild it from the tenant; and a Workday board that
+redirects to the vendor's community site is no longer served, whatever a search engine lists.
+
 Two traps. A **requisition-id prefix can reveal a split** that one posting hides (one
 employer sends US roles to one system and international roles to another, told apart
 by the id), so open a US posting specifically and record one row per system. And a
@@ -199,9 +211,14 @@ and stop on a refusal. Some APIs stop counting at a round number (Workday at 2,0
 Amazon at 10,000), so a total equal to that is a floor, and the rest of the board
 needs narrower queries (facets, locations) to see.
 
-Systems with no adapter yet (`taleo`, `icims`, `successfactors`, `avature`, `brassring`,
-`paradox`, `phenom`, `custom`, and `unidentified`) keep the values recorded by hand when the row was added, with their
-date, until an adapter exists. Treat those as claims, not checks.
+Every system other than those four has no adapter yet (`successfactors`, `icims`, `greenhouse`,
+`avature`, `taleo`, `smartrecruiters`, `brassring`, `paradox`, `dayforce`, `ukg`, `adp`, `lever`,
+`phenom`, `jobvite`, `ashby`, `cornerstone`, `jazzhr`, `ttcportals`, `custom`). Their rows say
+which system and board an employer uses and stay `unknown` until an adapter exists. Treat those
+as claims, not checks. Two things about SuccessFactors and front ends: a SuccessFactors
+`career?company=X` URL answers for any value, so the employer's own career-site host is the
+checkable surface; and `ttcportals` rows name a hosted front end whose applicant system is not
+identified.
 
 ## Probe and rebuild
 
