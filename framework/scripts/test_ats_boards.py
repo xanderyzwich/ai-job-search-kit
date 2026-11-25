@@ -23,12 +23,14 @@ def load(name):
     spec = importlib.util.spec_from_file_location(name, HERE / f"{name}.py")
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
-    mod.time.sleep = lambda s: None
+    if hasattr(mod, "time"):
+        mod.time.sleep = lambda s: None
     return mod
 
 
 ident = load("ats_identify")
 probe = load("ats_probe")
+indexer = load("build_ats_index")
 
 
 def rows(path):
@@ -339,6 +341,49 @@ class RoundFourRegressions(unittest.TestCase):
         with contextlib.redirect_stdout(buf):
             rc = ident.main(["x", d + "/l.csv", "--out", out, "--merge", d + "/odd", "--source", "s"])
         self.assertEqual(rc, 2)
+
+
+class SourcesAndUncheckedRows(unittest.TestCase):
+    FIELDS = ["company", "source", "careers_url", "host", "board_id", "site", "front_end", "browserless",
+              "open_jobs", "job_fetch_ok", "last_checked", "method", "notes"]
+
+    def write(self, path, rows):
+        with open(path, "w", newline="") as fh:
+            w = csv.DictWriter(fh, fieldnames=self.FIELDS, lineterminator="\r\n")
+            w.writeheader()
+            for r in rows:
+                w.writerow({**{k: "" for k in self.FIELDS}, **r})
+
+    def test_probe_only_unchecked_leaves_checked_rows_alone(self):
+        d = tempfile.mkdtemp()
+        path = Path(d) / "workday.csv"
+        base = {"source": "s", "board_id": "t", "site": "s"}
+        self.write(path, [{**base, "company": "Done", "host": "a.example.com", "browserless": "yes", "last_checked": "2026-11-01"},
+                          {**base, "company": "New", "host": "b.example.com", "browserless": "untested"}])
+        seen = []
+        probe.call = lambda url, *a, **k: (seen.append(url) or (503, "", url))
+        with contextlib.redirect_stdout(io.StringIO()):
+            probe.probe_file(path, None, False, 1.0, True)
+        self.assertTrue(seen and all("b.example.com" in u for u in seen), seen)
+
+    def test_one_overview_is_written_per_source(self):
+        d = Path(tempfile.mkdtemp())
+        (d / "ats").mkdir()
+        self.write(d / "ats" / "workday.csv", [{"company": "A", "source": "list_one"}, {"company": "B", "source": "list_two"}])
+        self.write(d / "ats" / "lever.csv", [{"company": "C", "source": "list_two"}])
+        old = indexer.DATA
+        indexer.DATA = d
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(indexer.main(["x"]), 0)
+                self.assertEqual(indexer.main(["x", "--check"]), 0)
+            self.assertEqual(sorted(p.name for p in d.glob("*.csv")), ["list_one.csv", "list_two.csv"])
+            self.assertEqual([r["company"] for r in rows(d / "list_two.csv")], ["B", "C"])
+            (d / "list_one.csv").write_text("tampered")
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(indexer.main(["x", "--check"]), 1)
+        finally:
+            indexer.DATA = old
 
 
 if __name__ == "__main__":

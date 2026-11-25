@@ -11,7 +11,7 @@ skipped.
 
 ## Start here: the overview
 
-**[`data/fortune_500.csv`](data/fortune_500.csv)** is the list in one file: every
+**[`data/fortune_500.csv`](data/fortune_500.csv)** is the list in one file (a second source, `data/sp500.csv`, follows the same shape): every
 company in it, the system it runs, whether it is searchable without a browser, the
 job count the board reported, the date that was last checked, and how. Open it in a
 spreadsheet and sort or filter any way you like (`browserless = yes` is "a script can
@@ -41,7 +41,7 @@ Those files say how; this folder says where.
 | Column | Meaning |
 |---|---|
 | `company` | Employer name as the list gives it. |
-| `source` | The list the row came from (`fortune_500`). Other published lists can join later. |
+| `source` | The published list the row came from: `fortune_500` (the largest employers by revenue) or `sp500` (the S&P 500 constituents). Each source has its own overview file. |
 | `careers_url` | The public careers page. |
 | `host` | Host the API answers on. |
 | `board_id` | The system's own id: Workday tenant, Oracle site number, Eightfold domain, Taleo portal, BrassRing partner id, Paradox account, Phenom tenant. Blank where the system needs none. <!-- leak-scan: allow --> |
@@ -76,9 +76,11 @@ exists, not yet probed), **`unknown`** (system not identified, no adapter yet, o
   registry. An instance may keep its own smaller boards in a private folder of
   the same shape (one file per system, the same columns); nothing reads such a folder
   automatically yet.
-- **Names only from the list.** Company names, no rank numbers, no list text. Source
-  for the names: the Wikipedia page "List of largest companies in the United States
-  by revenue" (CC BY-SA). The identifiers and results are the project's own.
+- **Names only from the list.** Company names, no rank numbers, no list text. Sources for
+  the names, both Wikipedia pages under CC BY-SA: "List of largest companies in the United
+  States by revenue" (`fortune_500`, the first hundred) and "List of S&P 500 companies"
+  (`sp500`, used because no openly licensed list of the Fortune 500 beyond the first hundred
+  was found). The identifiers and results are the project's own.
 - **Be a polite client.** The probe sends an identifying user agent, waits between
   requests, backs off on 429, and records a 403 as `blocked`. It does not spoof a
   browser or retry around a refusal.
@@ -187,6 +189,7 @@ date, until an adapter exists. Treat those as claims, not checks.
 ```bash
 python3 framework/scripts/ats_probe.py framework/ats_boards/data/ats/*.csv
 python3 framework/scripts/ats_probe.py framework/ats_boards/data/ats/workday.csv --only "Company Name"
+python3 framework/scripts/ats_probe.py framework/ats_boards/data/ats/*.csv --only-unchecked     # just the rows never checked
 python3 framework/scripts/build_ats_index.py
 ```
 

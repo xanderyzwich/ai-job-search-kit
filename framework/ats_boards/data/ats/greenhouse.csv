@@ -1,0 +1,3 @@
+company,source,careers_url,host,board_id,site,front_end,browserless,open_jobs,job_fetch_ok,last_checked,method,notes
+Hasbro,sp500,,boards.greenhouse.io,hasbro,,,unknown,,,,"identified 2026-11-24 by script, homepage link: https://job-boards.greenhouse.io/hasbro",
+Verisign,sp500,https://www.verisign.com/careers/,boards.greenhouse.io,verisign,,www.verisign.com,unknown,,,,"identified 2026-11-24 by script, jobs page: https://job-boards.greenhouse.io/verisign",

@@ -1,0 +1,2 @@
+company,source,careers_url,host,board_id,site,front_end,browserless,open_jobs,job_fetch_ok,last_checked,method,notes
+Skydance,sp500,https://www.skydance.com/careers,jobs.lever.co,skydance,,www.skydance.com,unknown,,,,"identified 2026-11-24 by script, careers page: https://jobs.lever.co/skydance",

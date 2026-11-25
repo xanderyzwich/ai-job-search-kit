@@ -48,6 +48,8 @@ Usage:
   ats_probe.py framework/ats_boards/data/ats/*.csv
 
   --only     probe one company (case-insensitive exact name)
+  --only-unchecked  probe only rows never checked (blank last_checked), so a batch of
+                    new rows does not re-contact boards that already have a verdict
   --dry-run  print what would be probed, write nothing
   --delay    seconds between requests (default 1.5, floor 1.0). Be slow: these
              are other people's servers.
@@ -266,7 +268,7 @@ def write_rows(path, fields, rows):
     os.replace(tmp, path)
 
 
-def probe_file(path, only, dry, pause):
+def probe_file(path, only, dry, pause, unchecked_only=False):
     """Probe one per-system file. The system is the FILE NAME, so a row cannot
     disagree with the file that holds it. Returns rows probed, or -1 on a bad file."""
     ats = path.stem
@@ -287,6 +289,8 @@ def probe_file(path, only, dry, pause):
     probed = 0
     for row in rows:
         if only and row["company"].lower() != only:
+            continue
+        if unchecked_only and row["last_checked"]:
             continue
         absent = [k for k in REQUIRED[ats] if not row[k]]
         if absent:
@@ -342,6 +346,7 @@ def main(argv):
             opts[k] = args[j + 1]
             del args[j:j + 2]
     dry = "--dry-run" in args
+    unchecked_only = "--only-unchecked" in args
     paths = [Path(a) for a in args if not a.startswith("-")]
     if not paths:
         print(__doc__)
@@ -357,7 +362,7 @@ def main(argv):
         return 2
     total = 0
     for path in paths:
-        n = probe_file(path, only, dry, pause)
+        n = probe_file(path, only, dry, pause, unchecked_only)
         if n < 0:
             return 2
         total += n

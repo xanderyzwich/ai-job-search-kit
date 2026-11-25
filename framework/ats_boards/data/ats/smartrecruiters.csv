@@ -1,0 +1,5 @@
+company,source,careers_url,host,board_id,site,front_end,browserless,open_jobs,job_fetch_ok,last_checked,method,notes
+Avery Dennison,sp500,https://www.averydennison.com/en/home/careers/search-jobs.html,jobs.smartrecruiters.com,AveryDennison,,www.averydennison.com,unknown,,,,"identified 2026-11-24 by script, careers page: https://careers.smartrecruiters.com/AveryDennison",
+Domino's,sp500,https://jobs.dominos.com/us/,jobs.smartrecruiters.com,Dominos,,jobs.dominos.com,unknown,,,,"identified 2026-11-24 by script, jobs page: https://jobs.smartrecruiters.com/Dominos",
+Public Storage,sp500,https://www.publicstoragejobs.com/,jobs.smartrecruiters.com,PublicStorage,,www.publicstoragejobs.com,unknown,,,,"identified 2026-11-24 by script, job page Apply link: https://jobs.smartrecruiters.com/PublicStorage",
+Wabtec,sp500,https://careers.wabtec.com/,jobs.smartrecruiters.com,my-applications,,careers.wabtec.com,unknown,,,,"identified 2026-11-24 by script, careers page: https://jobs.smartrecruiters.com/my-applications","Found by a link or redirect; the tenant name does not match the employer, confirm."

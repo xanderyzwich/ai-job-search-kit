@@ -1,5 +1,15 @@
 company,source,careers_url,host,board_id,site,front_end,browserless,open_jobs,job_fetch_ok,last_checked,method,notes
 Boeing,fortune_500,https://jobs.boeing.com/,boeing.avature.net,,,,unknown,,,,"identified 2026-11-24 by script, careers page: https://boeing.avature.net",Employer links more than one system; one row per system. Check which applies to the roles wanted.
+Charles River Laboratories,sp500,https://careers.criver.com,crl.avature.net,,,,unknown,,,,"identified 2026-11-24 by script, careers page: https://crl.avature.net","Employer links more than one system; one row per system. Check which applies to the roles wanted. Found by a link or redirect; the tenant name does not match the employer, confirm."
 General Motors,fortune_500,https://search-careers.gm.com,generalmotors.avature.net,,,,unknown,,,2026-11-23,page fingerprint (2026-11-23): page links generalmotors.avature.net; search URL guess 404,Search URL pattern not confirmed.
+Intuit,sp500,https://jobs.intuit.com/,intuit.avature.net,,,jobs.intuit.com,unknown,,,,"identified 2026-11-24 by script, job page Apply link: https://intuit.avature.net",
+Jack Henry & Associates,sp500,https://careers.jackhenry.com/,jackhenry.avature.net,,,careers.jackhenry.com,unknown,,,,"identified 2026-11-24 by script, careers page: https://jackhenry.avature.net",
+Jacobs Solutions,sp500,https://www.jacobs.com/careers-jacobs,jacobs.avature.net,,,www.jacobs.com,unknown,,,,"identified 2026-11-24 by script, careers page: https://jacobs.avature.net",
 MetLife,fortune_500,https://www.metlifecareers.com/en_US/ml,metlife.avature.net,,,www.metlifecareers.com,unknown,,,,"identified 2026-11-24 by script, careers page: https://metlife.avature.net",
+Mettler Toledo,sp500,https://careers.mt.com/en_US/careers,mt.avature.net,,,careers.mt.com,unknown,,,,"identified 2026-11-24 by script, careers page: https://mt.avature.net","Found by a link or redirect; the tenant name does not match the employer, confirm."
 Nike,fortune_500,https://careers.nike.com/,nikeats.avature.net,,,careers.nike.com,unknown,,,,"identified 2026-11-24 by script, careers page: https://nikeats.avature.net",
+Otis Worldwide,sp500,https://www.otis.com/en/us/careers,otis.avature.net,,,,unknown,,,,"identified 2026-11-24 by script, careers page: https://otis.avature.net",Employer links more than one system; one row per system. Check which applies to the roles wanted.
+Ross Stores,sp500,https://jobs.rossstores.com/,ross.avature.net,,,jobs.rossstores.com,unknown,,,,"identified 2026-11-24 by script, careers page: https://ross.avature.net",
+ServiceNow,sp500,https://careers.servicenow.com/,servicenow.avature.net,,,careers.servicenow.com,unknown,,,,"identified 2026-11-24 by script, careers page: https://servicenow.avature.net",
+Smurfit Westrock,sp500,https://www.smurfitwestrock.com/careers,westrockta.avature.net,,,www.smurfitwestrock.com,unknown,,,,"identified 2026-11-24 by script, careers page: https://westrockta.avature.net",
+Synopsys,sp500,https://careers.synopsys.com/,synopsys.avature.net,,,careers.synopsys.com,unknown,,,,"identified 2026-11-24 by script, careers page: https://synopsys.avature.net",
