@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Offline tests for the ATS adapters and the sweep harvester (ats_adapters.py, ats_harvest.py); run with `python3 -m unittest`, no network.
+"""Offline tests for the ATS adapters and the sweep harvester (the ats_adapters package, ats_harvest.py); run with `python3 -m unittest`, no network.
 
 Every test replaces the one HTTP function with a stub, so nothing here contacts a server.
 The employers are fictional and the search terms are neutral on purpose: this file is public.
@@ -18,6 +18,7 @@ import json
 import os
 import re
 import ssl
+import sys
 import tempfile
 import urllib.error
 import unittest
@@ -296,10 +297,13 @@ class TheWire(unittest.TestCase):
         adapters.call("https://h.example.com/x")
         self.assertEqual(sent[0][3], {"timeout": 30})         # no `context`: the default, verifying one
         self.assertNotIn("ssl", vars(adapters))
-        for script in ("ats_adapters", "ats_harvest", "ats_fetch_postings", "ats_probe"):
-            source = (HERE / f"{script}.py").read_text(encoding="utf-8")
-            self.assertIsNone(re.search(r"import ssl|_create_unverified|CERT_NONE|check_hostname\s*=\s*False", source), script)
-        https = [h for h in adapters._SAME_HOST.handlers if type(h).__name__ == "HTTPSHandler"]
+        self.assertNotIn("ssl", vars(adapters.base))
+        sources = sorted((HERE / "ats_adapters").glob("*.py")) + [HERE / f"{s}.py" for s in ("ats_harvest", "ats_fetch_postings", "ats_probe")]
+        self.assertGreaterEqual(len(sources), 9)                 # the package's modules are really being read
+        for script in sources:
+            source = script.read_text(encoding="utf-8")
+            self.assertIsNone(re.search(r"import ssl|_create_unverified|CERT_NONE|check_hostname\s*=\s*False", source), script.name)
+        https = [h for h in adapters.base._SAME_HOST.handlers if type(h).__name__ == "HTTPSHandler"]
         self.assertEqual(len(https), 1)
         context = getattr(https[0], "_context", None)
         if context is not None:
@@ -310,8 +314,8 @@ class TheWire(unittest.TestCase):
             def open(self, req, **kw):
                 seen.append(kw)
                 return FakeResponse()
-        real, adapters._SAME_HOST = adapters._SAME_HOST, Opener()
-        self.addCleanup(setattr, adapters, "_SAME_HOST", real)
+        real, adapters.base._SAME_HOST = adapters.base._SAME_HOST, Opener()
+        self.addCleanup(setattr, adapters.base, "_SAME_HOST", real)
         self.assertEqual(adapters.call("https://h.example.com/x", same_host=True)[0], 200)
         self.assertEqual(seen, [{"timeout": 30}])
 
@@ -359,8 +363,8 @@ class TheWire(unittest.TestCase):
         class Opener:
             def open(inner, req, **kw):
                 raise self.err(302, {"Location": "https://other.example.com/moved"})
-        real, adapters._SAME_HOST = adapters._SAME_HOST, Opener()
-        self.addCleanup(setattr, adapters, "_SAME_HOST", real)
+        real, adapters.base._SAME_HOST = adapters.base._SAME_HOST, Opener()
+        self.addCleanup(setattr, adapters.base, "_SAME_HOST", real)
         self.assertEqual(adapters.call("https://h.example.com/x", same_host=True),
                          (302, "", "https://other.example.com/moved"))
 
@@ -402,7 +406,7 @@ class TheWire(unittest.TestCase):
 
 
 class OneDefinition(unittest.TestCase):
-    """The caps, the request table and the capability table exist once, in ats_adapters.py."""
+    """The caps, the request table and the capability table exist once, in the ats_adapters package."""
     readme = (HERE.parent / "ats_boards" / "README.md").read_text(encoding="utf-8")
 
     def test_the_probe_uses_the_adapters_caps_and_systems(self):
@@ -441,8 +445,64 @@ class OneDefinition(unittest.TestCase):
             self.assertEqual(cap["min_delay_source"], "skill" if name == "eightfold" else "default", name)
             if cap["min_delay_source"] == "default":
                 self.assertEqual(cap["min_delay"], harvest.MIN_DELAY, name)
-        self.assertIn("2.5s spacing", (HERE.parent / "skills" / "boards" / "eightfold.md").read_text(encoding="utf-8"))
+        self.assertIn("2.5s spacing", (HERE.parent / "skills" / "ats" / "eightfold.md").read_text(encoding="utf-8"))
         self.assertEqual(adapters.CAPABILITIES["amazon-jobs"]["description"], adapters.UNPROVEN)
+
+
+class OneModulePerSystem(unittest.TestCase):
+    """The adapter package: a system is one module, registered once, and everything else is read from it."""
+    package = HERE / "ats_adapters"
+    readme = (HERE.parent / "ats_boards" / "README.md").read_text(encoding="utf-8")
+
+    def test_every_module_in_the_package_is_registered_and_nothing_else_is(self):
+        on_disk = {p.stem for p in self.package.glob("*.py")} - {"__init__", "base"}
+        self.assertEqual(on_disk, set(adapters.SYSTEM_MODULES))            # a module nobody registered is dead code
+        self.assertEqual(len(adapters.SYSTEM_MODULES), len(set(adapters.SYSTEM_MODULES)))
+        self.assertEqual(len(adapters.ADAPTERS), len(adapters.SYSTEM_MODULES))
+        for module in adapters.SYSTEM_MODULES:
+            a = sys.modules[f"ats_adapters.{module}"].ADAPTER
+            self.assertIs(adapters.ADAPTERS[a.name], a, module)
+            self.assertIsInstance(a, adapters.Adapter, module)
+            self.assertEqual(type(a).__module__, f"ats_adapters.{module}", module)   # the class lives in its own module
+            self.assertRegex(a.name, r"^[a-z0-9][a-z0-9-]*$", module)                 # the working file's name
+
+    def test_every_registered_system_declares_its_capabilities_and_its_ids(self):
+        keys = {"keyword", "location_filter", "page_size", "page_size_max", "count_cap", "paging", "max_offset",
+                "min_delay", "min_delay_source", "description"}
+        for name, a in adapters.ADAPTERS.items():
+            self.assertIs(adapters.CAPABILITIES[name], a.capabilities, name)   # one dict, so the harvester and the adapter agree
+            self.assertIs(a.cap, a.capabilities, name)
+            self.assertEqual(set(a.capabilities), keys, name)
+            self.assertLessEqual(set(a.ids), {"host", "board_id", "site"}, name)
+            self.assertEqual(adapters.ADAPTER_IDS[name], tuple(a.ids), name)
+        # the ids are declared in the package and READ by ats_common: one object, and what it always held
+        self.assertIs(common.ADAPTER_IDS, adapters.ADAPTER_IDS)
+        self.assertEqual(common.ADAPTER_IDS, {"workday": ("host", "board_id", "site"), "oracle": ("host", "board_id"),  # leak-scan: allow
+                                              "eightfold": ("host", "board_id"), "amazon-jobs": ()})
+        self.assertEqual(list(adapters.ADAPTERS), ["workday", "oracle", "eightfold", "amazon-jobs"])  # leak-scan: allow
+        self.assertEqual(set(probe.ADAPTERS), set(adapters.ADAPTERS))        # the probe needs no wrapper per system
+
+    def test_the_package_never_imports_the_module_that_reads_it(self):
+        for path in sorted(self.package.glob("*.py")):
+            self.assertIsNone(re.search(r"^\s*(?:import|from)\s+ats_common\b", path.read_text(encoding="utf-8"), re.M), path.name)
+
+    def test_every_registered_system_has_its_readme_rows_its_module_and_its_skill(self):
+        for name, a in adapters.ADAPTERS.items():
+            for row in (adapters.readme_request_row(name), adapters.readme_capability_row(name), adapters.readme_system_row(name)):
+                self.assertIn(row, self.readme, name)
+            module = type(a).__module__.rsplit(".", 1)[-1]
+            self.assertIn(f"](../scripts/ats_adapters/{module}.py)", adapters.readme_system_row(name), name)
+            self.assertTrue((self.package / f"{module}.py").is_file(), name)
+            if a.skill:                                          # a skill that is named must be there, in the one folder
+                self.assertTrue((HERE.parent / "skills" / "ats" / a.skill).is_file(), name)
+                self.assertIn(f"](../skills/ats/{a.skill})", adapters.readme_system_row(name), name)
+            else:
+                self.assertIn("none written yet", adapters.readme_system_row(name), name)
+        self.assertEqual({a.skill for a in adapters.ADAPTERS.values()},
+                         {"workday-cross-tenant.md", "oracle-recruiting-cloud.md", "eightfold.md", ""})  # leak-scan: allow
+        # no per-vendor skill is left in the folder for job boards
+        self.assertFalse([p.name for p in (HERE.parent / "skills" / "boards").glob("*.md") if p.name in
+                          {a.skill for a in adapters.ADAPTERS.values()}])
 
 
 class WhichRowsAreSearched(Fixture):
@@ -1288,6 +1348,238 @@ class TheBoundaryAndTheCommandLine(Fixture):
     def test_name_equals_value_works(self):
         rc, _ = self.go("--company=Example Holdings", "--max-pages=1", "--delay=2", respond=wd_paged(1))
         self.assertEqual((rc, self.report()["max_pages"]), (0, 1))
+
+
+class ChoosingByLastSweep(Fixture):
+    """--list sorted by last sweep, --oldest N and --source: the owner choosing by rule, never every row."""
+    LIVE = dict(source="list_one", board_id="t", site="Careers", browserless="yes", verdict_source="probe",
+                job_fetch_ok="yes", board_status="live", status_on=TODAY, last_checked=TODAY)
+
+    def add_rows(self, *rows):
+        fields, old = common.read_rows(self.data / "ats" / "workday.csv")
+        common.write_rows(self.data / "ats" / "workday.csv", old + [common.blank_row(**{**self.LIVE, **r}) for r in rows])
+
+    def note(self, company, host, board_id="t", site="Careers", system="workday", **more):
+        return {**{f: "" for f in harvest.NOTES_FIELDS}, "company": company, "system": system, "host": host,
+                "board_id": board_id, "site": site, **more}
+
+    def run_list(self, *args):
+        harvest.call = lambda *a, **k: self.calls.append(a) or (503, "", "u")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            rc = harvest.main(["x", "workday", "--list", "--data", str(self.data), *args])
+        return rc, out.getvalue()
+
+    def chosen(self, out):
+        return re.findall(r"^    \d+\. (.+?) \(.*\): last swept (\S+)$", out, re.M)
+
+    def default_notes(self):
+        return self.priv / "data" / "ats_boards" / "board_notes.csv"
+
+    def test_never_swept_comes_first_then_the_oldest_and_ties_go_by_name(self):
+        self.add_rows({"company": "Gamma Example", "host": "gamma.wd1.myworkdayjobs.com"},
+                      {"company": "Beta Example", "host": "beta.wd1.myworkdayjobs.com"},
+                      {"company": "Alpha Example", "host": "alpha.wd1.myworkdayjobs.com"})
+        harvest.write_notes(self.notes, harvest.NOTES_FIELDS, [
+            self.note("Second Example", "second.wd1.myworkdayjobs.com", board_id="second", last_swept="2026-01-05", listings_seen="12"),
+            self.note("Gamma Example", "gamma.wd1.myworkdayjobs.com", last_swept="2026-01-02", listings_seen="4"),
+            self.note("Beta Example", "beta.wd1.myworkdayjobs.com", last_swept="2026-01-02", listings_seen="7"),
+            self.note("Alpha Example", "alpha.wd1.myworkdayjobs.com", last_swept="", listings_seen="99", terms="example query"),  # a row, never swept
+            # the same ids under ANOTHER system say nothing about this one
+            self.note("Example Holdings", "example.wd5.myworkdayjobs.com", board_id="example", system="eightfold", last_swept="2026-01-09")])
+        before = snapshot(self.root)
+        rc, out = self.go("--oldest", "3", "--notes", str(self.notes), "--dry-run", respond=wd_paged(3))
+        self.assertEqual((rc, self.calls, snapshot(self.root)), (0, [], before))
+        # no notes row and a blank last_swept are both NEVER, and never sorts by name; then the oldest date
+        self.assertEqual(self.chosen(out), [("Alpha Example", "never"), ("Example Holdings", "never"), ("Beta Example", "2026-01-02")])
+        self.assertIn("chosen by rule, --oldest 3:", out)
+        self.assertIn("would search Beta Example", out)
+        self.assertNotIn("would search Gamma Example", out)
+        rc, out = self.go("--oldest", "5", "--notes", str(self.notes), "--dry-run")
+        self.assertEqual([c for c, _ in self.chosen(out)],
+                         ["Alpha Example", "Example Holdings", "Beta Example", "Gamma Example", "Second Example"])
+        # --list is the same order, with each board's own figures, and the stale row in its place (never swept)
+        rc, out = self.run_list("--notes", str(self.notes))
+        lines = [l.strip() for l in out.splitlines() if " | " in l][1:]
+        self.assertEqual([l.split(" | ")[2] for l in lines], ["Alpha Example", "Example Holdings", "Excluded Example Group", "Old Check Co",
+                                                             "Beta Example", "Gamma Example", "Second Example"])
+        self.assertEqual([l.split(" | ")[:2] for l in lines][-3:], [["2026-01-02", "7"], ["2026-01-02", "4"], ["2026-01-05", "12"]])
+        self.assertEqual(lines[0].split(" | ")[:2], ["never", ""])           # a figure beside no sweep date describes nothing
+        self.assertEqual((rc, self.calls, snapshot(self.root)), (0, [], before))
+
+    def test_a_date_that_is_not_a_date_is_never(self):
+        harvest.write_notes(self.notes, harvest.NOTES_FIELDS, [
+            self.note("Example Holdings", "example.wd5.myworkdayjobs.com", board_id="example", last_swept="2026-01-05"),
+            self.note("Second Example", "second.wd1.myworkdayjobs.com", board_id="second", last_swept="last week")])
+        rc, out = self.go("--oldest", "1", "--notes", str(self.notes), "--dry-run")
+        self.assertEqual(self.chosen(out), [("Second Example", "never")])
+
+    def test_the_count_is_required_and_bounded_and_the_rule_excludes_naming(self):
+        for bad in (["--oldest"], ["--oldest", "--dry-run"], ["--oldest="], ["--oldest", "0"], ["--oldest", "51"], ["--oldest", "-1"],
+                    ["--oldest", "2.5"], ["--oldest", "all"], ["--oldest", "3", "--oldest", "4"]):
+            rc, out = self.go(*bad, "--notes", str(self.notes), respond=wd_paged(1))
+            self.assertEqual((rc, self.calls), (2, []), bad)
+            self.assertFalse(self.out.exists(), bad)
+        self.assertIn("--oldest needs a value", self.go("--oldest", "--dry-run")[1])           # no default: a bare --oldest is refused
+        self.assertIn("from 1 to 50", self.go("--oldest", "51")[1])
+        employers = self.priv / "employers.txt"
+        employers.write_text("Example Holdings\n")
+        for naming in (["--company", "Example Holdings"], ["--employers", str(employers)]):
+            rc, out = self.go("--oldest", "2", *naming, respond=wd_paged(1))
+            self.assertEqual((rc, self.calls), (2, []), naming)
+            self.assertIn("not both", out)
+        self.assertEqual(self.go("--oldest", "50", "--notes", str(self.notes), "--dry-run")[0], 0)   # the top of the range is allowed
+        self.assertEqual(self.go("--oldest", "1", "--notes", str(self.notes), "--dry-run")[0], 0)
+        self.assertEqual(self.run_list("--oldest", "2")[0], 2)                                       # --list lists; it does not choose
+        self.assertEqual(self.calls, [])
+
+    def test_an_excluded_employer_is_left_out_before_counting(self):
+        # by name the three fresh boards are Example Holdings, Excluded Example Group, Second Example
+        rc, out = self.go("--oldest", "2", "--notes", str(self.notes), "--dry-run")
+        self.assertEqual([c for c, _ in self.chosen(out)], ["Example Holdings", "Second Example"])
+        self.assertIn("2 could have been chosen, 1 excluded employer(s) left out before counting", out)
+        self.assertNotIn("would search Excluded Example Group", out)
+        rc, out = self.go("--oldest", "2", "--notes", str(self.notes), respond=wd_paged(3))
+        rep = self.report()
+        self.assertEqual([e["company"] for e in rep["employers"]], ["Example Holdings", "Second Example"])
+        self.assertEqual((rep["selection"]["excluded_before_counting"], rep["totals"]["excluded_employers"]), (1, 1))
+        self.assertFalse([u for u, _ in self.calls if "excluded." in u])
+        # without the rule in the profile the same board takes its place in the count
+        self.profile.write_text("role_criteria:\n  level_avoid_words: [Apprentice]\n")
+        self.out = self.priv / "out2"
+        self.notes.unlink()
+        rc, out = self.go("--oldest", "2", "--notes", str(self.notes), "--dry-run")
+        self.assertEqual([c for c, _ in self.chosen(out)], ["Example Holdings", "Excluded Example Group"])
+
+    def test_a_stale_board_is_not_chosen_and_the_plan_says_how_to_refresh_it(self):
+        rc, out = self.go("--oldest", "4", "--notes", str(self.notes), "--dry-run")
+        self.assertEqual([c for c, _ in self.chosen(out)], ["Example Holdings", "Second Example"])
+        self.assertIn("(only 2 could be chosen)", out)
+        self.assertIn("NOT CONSIDERED: 1 searchable board(s) whose last_checked is past --max-age-days 30", out)
+        self.assertIn(f"python3 framework/scripts/ats_probe.py {self.data}/ats/workday.csv ", out)
+        self.assertIn(f"would have been chosen first: Old Check Co (last swept never): python3 framework/scripts/ats_probe.py "
+                      f"{self.data}/ats/workday.csv --only 'Old Check Co'", out)
+        self.assertNotIn("would search Old Check Co", out)
+        self.assertEqual(self.calls, [])
+        # a stale board that would NOT have been chosen anyway is counted and not named
+        harvest.write_notes(self.notes, harvest.NOTES_FIELDS, [self.note("Old Check Co", "old.wd1.myworkdayjobs.com", last_swept="2026-01-05")])
+        rc, out = self.go("--oldest", "1", "--notes", str(self.notes), "--dry-run")
+        self.assertIn("NOT CONSIDERED: 1 searchable board(s)", out)
+        self.assertNotIn("would have been chosen first", out)
+        # a longer limit lets it in, and then nothing is left out
+        rc, out = self.go("--oldest", "4", "--notes", str(self.notes), "--max-age-days", "365", "--dry-run")
+        self.assertEqual([c for c, _ in self.chosen(out)], ["Example Holdings", "Second Example", "Old Check Co"])
+        self.assertNotIn("NOT CONSIDERED", out)
+        # a board a script may not search is never a candidate, whatever its dates
+        for name in ("Refusing Co", "Partial Co", "Retired Works"):
+            self.assertNotIn(name, out)
+
+    def test_a_source_narrows_the_list_and_the_rule_and_an_unknown_one_is_refused(self):
+        self.add_rows({"company": "Other List Co", "host": "other.wd1.myworkdayjobs.com", "source": "list_two"},
+                      {"company": "Another Listed Co", "host": "another.wd1.myworkdayjobs.com", "source": "list_two"})
+        rc, out = self.go("--oldest", "5", "--source", "list_two", "--notes", str(self.notes), "--dry-run")
+        self.assertEqual([c for c, _ in self.chosen(out)], ["Another Listed Co", "Other List Co"])
+        self.assertIn("--oldest 5 --source list_two", out)
+        rc, out = self.run_list("--source", "list_two")
+        self.assertEqual((rc, out.count(".myworkdayjobs.com")), (0, 2))
+        self.assertIn("source list_two", out)
+        self.assertNotIn("Example Holdings", out)
+        for run in (lambda: self.go("--oldest", "2", "--source", "list_nine", respond=wd_paged(1)), lambda: self.run_list("--source", "list_nine")):
+            rc, out = run()
+            self.assertEqual((rc, self.calls), (2, []))
+            self.assertIn("'list_nine'", out)
+            self.assertIn("are: list_one, list_two", out)
+        rc, out = self.go("--company", "Example Holdings", "--source", "list_one", respond=wd_paged(1))   # a named run has no use for it
+        self.assertEqual((rc, self.calls), (2, []))
+        self.assertFalse(self.out.exists())
+
+    def test_two_boards_of_one_employer_on_one_system_are_kept_apart(self):
+        self.add_rows({"company": "Example Holdings", "host": "example.wd5.myworkdayjobs.com", "board_id": "example", "site": "Campus"})
+        harvest.write_notes(self.notes, harvest.NOTES_FIELDS, [
+            self.note("Example Holdings", "example.wd5.myworkdayjobs.com", board_id="example", site="Careers",
+                      last_swept="2026-01-05", listings_seen="5", quirks="the first board"),
+            self.note("Second Example", "second.wd1.myworkdayjobs.com", board_id="second", last_swept="2026-01-06")])
+        rc, out = self.run_list("--notes", str(self.notes))
+        self.assertIn("never |  | Example Holdings | example.wd5.myworkdayjobs.com | Campus", out)
+        self.assertIn("2026-01-05 | 5 | Example Holdings | example.wd5.myworkdayjobs.com | Careers", out)
+        # matched on company alone, the swept board's date would have hidden the one never swept
+        rc, out = self.go("--oldest", "1", "--notes", str(self.notes), respond=wd_paged(2))
+        self.assertEqual(rc, 0)
+        self.assertIn("1. Example Holdings (example.wd5.myworkdayjobs.com, site Campus): last swept never", out)
+        self.assertTrue(self.calls and all("/example/Campus/" in u for u, _ in self.calls), self.calls)   # the employer's other board was not pulled in
+        self.assertEqual([(e["company"], e["site"]) for e in self.report()["employers"]], [("Example Holdings", "Campus")])
+        by_site = {r["site"]: r for r in csv_rows(self.notes) if r["company"] == "Example Holdings"}
+        self.assertEqual((by_site["Careers"]["last_swept"], by_site["Careers"]["listings_seen"], by_site["Careers"]["quirks"]),
+                         ("2026-01-05", "5", "the first board"))
+        self.assertEqual((by_site["Campus"]["last_swept"], by_site["Campus"]["listings_seen"]), (TODAY, "2"))
+        self.assertEqual(self.report()["selection"]["chosen"], [{"company": "Example Holdings", "host": "example.wd5.myworkdayjobs.com",
+                                                                 "board_id": "example", "site": "Campus", "last_swept": ""}])
+
+    def test_list_works_with_no_notes_file_and_asks_nobody(self):
+        before = snapshot(self.root)
+        self.assertFalse(self.default_notes().exists())
+        for args in ((), ("--notes", str(self.notes))):
+            rc, out = self.run_list(*args)
+            self.assertEqual((rc, self.calls, snapshot(self.root)), (0, [], before), args)
+            self.assertIn("no such file yet: every board is never-swept", out)
+            lines = [l.strip() for l in out.splitlines() if " | " in l][1:]
+            self.assertEqual(len(lines), 4)
+            self.assertTrue(all(l.startswith("never |  | ") for l in lines), lines)
+            self.assertEqual([l.split(" | ")[2] for l in lines], sorted(l.split(" | ")[2] for l in lines))
+        # the notes of --list are one person's search too: not read from a public path
+        rc, out = self.run_list("--notes", str(self.root / "framework" / "ats_boards" / "notes.csv"))
+        self.assertEqual(rc, 2)
+        self.assertIn("PUBLIC", out)
+
+    def test_the_choice_is_printed_before_any_request_and_the_ceiling_holds(self):
+        printed_first = []
+
+        def respond(url, body):
+            printed_first.append("chosen by rule, --oldest 2" in sys.stdout.getvalue() and "2. Second Example" in sys.stdout.getvalue())
+            return wd_paged(10 ** 6)(url, body)
+        dry = self.go("--oldest", "2", "--max-pages", "3", "--dry-run", respond=respond)[1]
+        self.assertEqual((self.calls, printed_first, self.default_notes().exists()), ([], [], False))
+        rc, out = self.go("--oldest", "2", "--max-pages", "3", respond=respond)
+        self.assertEqual(rc, 0)
+        self.assertTrue(printed_first and all(printed_first))
+        self.assertEqual(self.chosen(dry), self.chosen(out))             # the dry run showed what the real run then did
+        ceiling = int(re.search(r"at most (\d+) request\(s\) in all", out).group(1))
+        self.assertIn(f"at most {ceiling} request(s) in all", dry)
+        self.assertEqual((ceiling, self.report()["request_ceiling"]), (14, 14))    # 2 boards x (2 terms x 3 pages + the one re-ask)
+        self.assertLessEqual(len(self.calls), ceiling)
+        self.assertEqual(len(self.calls), self.report()["totals"]["requests"])
+
+    def test_the_rule_moves_on_because_each_board_that_answers_is_stamped(self):
+        # no --notes: the rule reads and stamps the instance's own notes file, under private/
+        rc, out = self.go("--oldest", "1", "--sweep-id", "workday-map-2026-01-05", respond=wd_paged(3))
+        self.assertEqual([c for c, _ in self.chosen(out)], ["Example Holdings"])
+        self.assertIn("each board that answers is stamped there", out)
+        self.assertEqual([(r["company"], r["last_swept"], r["sweep_id"]) for r in csv_rows(self.default_notes())],
+                         [("Example Holdings", TODAY, "workday-map-2026-01-05")])
+        self.out = self.priv / "out2"
+        rc, out = self.go("--oldest", "1", respond=wd_paged(3))
+        self.assertEqual(self.chosen(out), [("Second Example", "never")])
+        self.out = self.priv / "out3"
+        rc, out = self.go("--oldest", "2", "--dry-run")
+        self.assertEqual(self.chosen(out), [("Example Holdings", TODAY), ("Second Example", TODAY)])
+        # a board that did not answer is not stamped, so it is still first next time
+        self.default_notes().unlink()
+        self.out = self.priv / "out4"
+        self.go("--oldest", "1", respond=lambda url, body: (503, "", url))
+        self.assertFalse(self.default_notes().exists())
+        # and a run that NAMES its employers still touches no notes unless it is given some
+        self.out = self.priv / "out5"
+        self.go("--company", "Example Holdings", respond=wd_paged(1))
+        self.assertFalse(self.default_notes().exists())
+
+    def test_nothing_to_choose_exits_2_and_writes_nothing(self):
+        self.add_rows({"company": "Other List Co", "host": "other.wd1.myworkdayjobs.com", "source": "list_two", "last_checked": OLD})
+        rc, out = self.go("--oldest", "3", "--source", "list_two", respond=wd_paged(1))
+        self.assertEqual((rc, self.calls), (2, []))
+        self.assertIn("the rule chose no board a script may search today", out)
+        self.assertIn("would have been chosen first: Other List Co", out)
+        self.assertFalse(self.out.exists())
+        self.assertFalse(self.default_notes().exists())
 
 
 if __name__ == "__main__":

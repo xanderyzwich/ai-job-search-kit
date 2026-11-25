@@ -1,13 +1,13 @@
-# Skill: Board — Workday cross-tenant search and tenant CXS API
+# Skill: ATS — Workday (cross-tenant search and the tenant CXS API)
 
 **Load when:** running a company-independent Workday search, or reading and
 sweeping any Workday tenant's listings (`*.myworkdayjobs.com`).
 
-**Overlay:** if the instance has `skills/boards/workday-cross-tenant.md`, read it too — it holds that search's filters, verdicts (for example "do not sweep") and results.
+**Overlay:** if the instance has a `workday-cross-tenant.md` under its `skills/ats/`, or at `skills/boards/workday-cross-tenant.md` (where an overlay written before this file moved out of `boards/` still lives), read it too — it holds that search's filters, verdicts (for example "do not sweep") and results.
 
-**Known tenants:** `framework/ats_boards/data/ats/workday.csv` lists large employers' Workday host, tenant and site with whether each answered an anonymous search and posting fetch, and the date checked; sweep the rows with `browserless = yes` and `board_status = live`. `framework/scripts/ats_harvest.py` does that sweep for the employers the owner picks (method: `framework/skills/ats-board-sweep.md`); what this API is known to do is `CAPABILITIES` in `framework/scripts/ats_adapters.py`, and a capability first seen to work is recorded in this file before it is changed there.
+**Known tenants:** `framework/ats_boards/data/ats/workday.csv` lists large employers' Workday host, tenant and site with whether each answered an anonymous search and posting fetch, and the date checked; sweep the rows with `browserless = yes` and `board_status = live`. `framework/scripts/ats_harvest.py` does that sweep for the employers the owner picks (method: `framework/skills/ats-board-sweep.md`); what this API is known to do is the `capabilities` entry in this system's adapter module, `framework/scripts/ats_adapters/workday.py`, and a capability first seen to work is recorded in this file before it is changed there.
 
-**Addressed BY NAME** (`skills/boards/workday-cross-tenant.md`), not by routing. Browser mechanics live in `search-apply-ritual.md`.
+**Addressed BY NAME** (`framework/skills/ats/workday-cross-tenant.md`), not by routing. Browser mechanics live in `search-apply-ritual.md`.
 
 ---
 

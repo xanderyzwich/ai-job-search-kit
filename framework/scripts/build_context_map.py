@@ -105,8 +105,14 @@ def scan_scripts(*script_dirs):
     for d in script_dirs:
         if not d.exists():
             continue
-        for f in sorted(d.glob("*.py")):
-            if f.name.startswith("_"):
+        # A PACKAGE (a folder with an __init__.py) is one entry, headed by that
+        # file's first docstring line: `*.py` alone never saw it, so splitting a
+        # module into a package would have dropped it from this index silently.
+        # Its modules are not listed; the package's docstring says what is inside.
+        packages = [(q, q / "__init__.py") for q in d.iterdir()
+                    if q.is_dir() and not q.name.startswith(("_", ".")) and (q / "__init__.py").is_file()]
+        for f, shown in sorted([(f, f) for f in d.glob("*.py")] + [(init, q) for q, init in packages]):
+            if shown.name.startswith("_"):
                 continue
             doc = ""
             try:
@@ -116,7 +122,8 @@ def scan_scripts(*script_dirs):
                 doc = doc[0].strip() if doc else ""
             except Exception:
                 doc = ""
-            found.setdefault(f.name, (str(f.relative_to(ROOT)), doc))
+            rel = str(shown.relative_to(ROOT)) + ("/" if shown.is_dir() else "")
+            found.setdefault(shown.name, (rel, doc))
     return [v for _, v in sorted(found.items())]
 
 

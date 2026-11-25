@@ -5,23 +5,36 @@ The map (framework/ats_boards/data/ats/<system>.csv) says WHERE a large employer
 and whether a script can search it. This script does ONE step of the sweep pipeline for those
 boards, the listing harvest (step 3): it reads the PUBLIC map for where to search, PRIVATE
 files for what to search for and whose boards, and writes what it finds to a PRIVATE folder.
-It does not probe (step 2 is ats_probe.py --only on the picked employers, on the day), does
+It does not probe (step 2 is ats_probe.py --only on the picked boards, on the day), does
 not dedup against the tracker, does not fetch postings (ats_fetch_postings.py does, from this
 script's harvest.json), and does not score, write tracker rows or touch the sweep ledger
 (framework/skills/ats-board-sweep.md is the method end to end).
 
 Usage:
-  ats_harvest.py <system> --out <dir> --terms <file> (--employers <file> | --company "<Name>" ...)
+  ats_harvest.py <system> --out <dir> --terms <file> (--employers <file> | --company "<Name>" ... | --oldest N [--source <name>])
                  [--notes <file>] [--sweep-id <id>] [--data <data dir>] [--profile <file>]
                  [--max-pages N] [--max-age-days N] [--delay S] [--dry-run]
-  ats_harvest.py <system> --out <dir> --all (--employers <file> | --company "<Name>" ...) [...]
-  ats_harvest.py <system> --list [--data <data dir>] [--max-age-days N]
+  ats_harvest.py <system> --out <dir> --all (--employers <file> | --company "<Name>" ... | --oldest N) [...]
+  ats_harvest.py <system> --list [--notes <file>] [--source <name>] [--data <data dir>] [--max-age-days N]
   ats_harvest.py -h | --help
 
   <system>        a system the map has an adapter for (the working file's name)
   --list          print the rows of that system a script can search today (browserless = yes,
-                  board_status = live), with the date each was last checked, and stop: the
-                  candidates to show the owner. No request is made and nothing is written
+                  board_status = live) and stop: the candidates to show the owner. Each row
+                  carries the instance's own `last_swept` and `listings_seen` for that board,
+                  read from the notes file, and the rows are sorted the board swept longest ago
+                  first, with the NEVER-SWEPT ones (no notes row, or a blank `last_swept`) first
+                  of all. A notes file that does not exist yet means every board is never-swept.
+                  No request is made and nothing is written
+  --oldest        how many boards to choose BY RULE instead of by name: the N searchable boards
+                  of the system (browserless = yes, board_status = live, checked within
+                  --max-age-days) with the oldest `last_swept`, never-swept first, ties broken by
+                  company name so the same files always choose the same boards. N is required
+                  (there is no default) and is a whole number from 1 to 50. Not combined with
+                  --company or --employers. See CHOOSING BY RULE below
+  --source        keep only rows whose `source` column in the map is this name (one published
+                  list, for example); with --list or --oldest only. A name no row of the system
+                  carries is refused, with the sources that are present
   --out           folder for harvest.json, harvest_dropped.json and harvest_report.json. A
                   folder that already holds a harvest.json is refused: one run, one folder
                   (so one folder per system: private/temp/<sweep_id>/)
@@ -29,7 +42,11 @@ Usage:
                   Required unless --all. A term file with no terms is refused
   --employers     text file, one company name per line (as the map spells it, any case); # comments
   --company       one company name; may be given several times, and together with --employers
-  --notes         the instance's board notes (CSV, schema in framework/CONTRACT.md). A board's
+  --notes         the instance's board notes (CSV, schema in framework/CONTRACT.md), keyed like
+                  the map: company, system, host, board_id, site (so an employer's two boards
+                  on one system are two rows). With --list and --oldest it defaults to
+                  private/data/ats_boards/board_notes.csv; a run that NAMES its employers reads
+                  and stamps notes only when --notes is given. A board's
                   `terms` there replace the --terms file for that board, and its
                   `location_filter` keeps only listings whose location text holds one of its
                   |-separated pieces. After each board that answered, the script stamps that
@@ -58,6 +75,19 @@ skipped with the reason and what to do next (the exact ats_probe.py command wher
 is the answer, "leave it" where the board refused a script). A name the map does not hold for
 this system is reported, never guessed at. The OWNER picks the employers: there is no "every
 row" option. A run with nothing to search exits 2 and writes nothing, so --out stays usable.
+
+CHOOSING BY RULE (--oldest N). This is still the owner choosing: the owner sets the rule and
+the number, and the script applies them where a session would otherwise have to pick names.
+It is NOT an every-row option: N is required, has no default and stops at 50, and one run is
+one system. Excluded employers (constraints.excluded_employers) are left out BEFORE the N are
+counted, so they never use up a place. A searchable board whose check is older than
+--max-age-days is not chosen: the plan counts those and prints the probe command that
+refreshes them (and names the ones that would have been chosen first). THE DRY-RUN PLAN IS THE
+CONFIRMATION STEP: it prints exactly which boards the rule chose and each one's last sweep
+date, and a real run prints the same list again before its first request. Show the dry run to
+the owner before running it for real. The rule moves on by itself: a board that answers is
+stamped with today's `last_swept` in the notes file, so the next --oldest run chooses the
+ones after it.
 
 DROPS HAPPEN HERE, BEFORE ANY POSTING IS FETCHED, AND ARE COUNTED. The rules are the
 instance's, read from its profile at run time; this script names the keys, never the values:
@@ -91,7 +121,7 @@ that re-checks it and the ats_mark.py command to run if the re-check agrees; a r
 there too (the probe records that verdict itself). A timeout, a 5xx or a certificate that
 will not verify is reported and changes nothing.
 
-THE BOUNDARY. --out, --terms, --notes and --employers are refused when they point inside the
+THE BOUNDARY. --out, --terms, --notes (with --list too) and --employers are refused when they point inside the
 public repository outside private/: search terms, employer picks and results are one person's
 search and must never sit one `git add` from public.
 
@@ -108,7 +138,10 @@ keeps the boards that finished; the report says `complete: false` until the last
   harvest_report.json   per board: terms run, requests, pages, listings seen, duplicates,
                         drops, kept, floors, anything that stopped it; plus `skipped`,
                         `not_in_map`, `board_issues`, `complete` and totals. `screened` in the
-                        totals is the number the sweep ledger wants (listings seen, before drops)
+                        totals is the number the sweep ledger wants (listings seen, before drops).
+                        `selection` says how the boards were chosen: `named`, or `oldest` with
+                        the count, the source, each board chosen and its last sweep date, and
+                        how many were left out as excluded or as past --max-age-days
 """
 import csv
 import json
@@ -134,7 +167,7 @@ DEFAULT_PAGES = 5
 PAGE_LIMIT = 50                  # the hard limit on --max-pages, with or without --all
 DEFAULT_MAX_AGE = 30
 MAX_DELAY = 3600                 # a pause longer than this is a typo (and time.sleep refuses an infinite one)
-WAIT_429 = adapters.WAIT_429     # the 429 manners are defined once, in ats_adapters.ask_politely
+WAIT_429 = adapters.WAIT_429     # the 429 manners are defined once, in ats_adapters (base.ask_politely)
 TERM_MAX = 120
 NOTES_FIELDS = ["company", "system", "host", "board_id", "site", "terms", "location_filter", "quirks",
                 "last_swept", "sweep_id", "listings_seen", "listings_kept", "updated_on"]
@@ -146,7 +179,9 @@ RECORD_FIELDS = CONTRACT_FIELDS + ("system", "host", "board_id", "site", "title"
 ASKED = {}                       # what the last request's 429 asked for (`retry_after`), filled by ats_adapters.call
 SWEEP_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,79}")
 VALUE_OPTS = ("--out", "--terms", "--employers", "--notes", "--sweep-id", "--data", "--profile",
-              "--max-pages", "--max-age-days", "--delay")
+              "--max-pages", "--max-age-days", "--delay", "--oldest", "--source")
+LIST_OPTS = ("--data", "--max-age-days", "--notes", "--source")      # all that --list takes
+OLDEST_MAX = 50                  # the most boards --oldest may choose in one run
 GUARDED = ("--out", "--terms", "--notes", "--employers")
 
 
@@ -255,6 +290,28 @@ def read_notes(path):
 
 def notes_key(row, system=None):
     return (norm(row["company"]), system or norm(row.get("system")), norm(row["host"]), norm(row["board_id"]), norm(row["site"]))
+
+
+def default_notes():
+    """Where an instance keeps its board notes (framework/CONTRACT.md), for the two modes that
+    read `last_swept` without being told a path: --list and --oldest. Measured from
+    ats_common.REPO_ROOT, so a test's stand-in repository is what a test reads and writes."""
+    return common.REPO_ROOT / "private" / "data" / "ats_boards" / "board_notes.csv"
+
+
+def swept_on(note):
+    """The date a notes row says its board was last swept, or None for NEVER: no row, a blank
+    `last_swept`, or a value that is not a date."""
+    try:
+        return date.fromisoformat(((note or {}).get("last_swept") or "").strip())
+    except ValueError:
+        return None
+
+
+def sweep_order(row, last):
+    """Sort key: never-swept first, then the oldest sweep; ties by company name, then by the
+    board's own ids, so the same files always give the same order."""
+    return (last is not None, last or date.min, norm(row["company"]), norm(row["host"]), norm(row["board_id"]), norm(row["site"]))
 
 
 def write_notes(path, fields, rows, bom=False):
@@ -373,9 +430,76 @@ def next_step(row, csv_path):
     return "probe it (one board, one check), then run the dry run again", probe
 
 
-def make_plan(system, csv_path, names, default_terms, notes_rows, excluded, max_age, pull_all, max_pages):
+def searchable_rows(system, csv_path, source=None):
+    """The rows of one system a script can search (browserless = yes, board_status = live),
+    kept to one `source` when one is given. An unknown source is refused with the ones present."""
+    fields, rows = common.read_rows(csv_path)
+    lacking = [c for c in ("company", "host", "board_id", "site", "browserless", "board_status", "last_checked") if c not in fields]
+    if lacking:
+        raise Refused(f"{csv_path} lacks column(s) {lacking}")
+    if source:
+        present = sorted({r.get("source", "") for r in rows if r.get("source")})
+        if source not in present:
+            raise Refused(f"no row of {system} has source {source!r}; the sources in {shown(csv_path)} are: {', '.join(present) or '(none)'}")
+        rows = [r for r in rows if r.get("source") == source]
+    return [r for r in rows if r["browserless"] == "yes" and r["board_status"] == "live"]
+
+
+def row_problem(system, row, csv_path, max_age, today):
+    """Why a row whose status and verdict allow a search is still not searched:
+    (kind, reason, next step, re-check command), kind being 'ids', 'host' or 'stale'; or
+    ('', '', '', '') when it can be. Also returns the age of its check in days (None when unusable)."""
+    try:
+        age = (today - date.fromisoformat(row["last_checked"])).days
+    except (TypeError, ValueError):
+        age = None
+    absent = [k for k in common.ADAPTER_IDS[system] if not row[k]]
+    if absent:
+        return ("ids", f"no {', '.join(absent)} recorded",
+                "the row's ids are incomplete: correct them with ats_mark.py (corrected), then probe it", ""), age
+    if system != "amazon-jobs" and not adapters.valid_host(row["host"]):
+        return ("host", "host is not a plain hostname",
+                "the row's host is wrong: correct it with ats_mark.py (corrected), then probe it", ""), age
+    if age is None or age > max_age or age < 0:
+        how = "has no usable date" if age is None or age < 0 else f"is {age} days old"
+        return ("stale", f"last_checked {how} (limit {max_age})", "re-verify it first, then run the dry run again",
+                probe_command(csv_path, row["company"])), age
+    return ("", "", "", ""), age
+
+
+def select_oldest(system, csv_path, notes_rows, excluded, max_age, count, source=None):
+    """The `count` searchable boards of one system swept longest ago, never-swept first, ties by
+    company name. Excluded employers are left out BEFORE counting. A searchable row whose check
+    is past --max-age-days (or whose ids are unusable) is not chosen; it is counted. Nothing
+    here makes a request. Returns a dict: chosen [(row, last swept or None)], excluded [rows],
+    stale [(row, last)], unusable [rows], pool (rows that could have been chosen)."""
+    notes = {notes_key(n): n for n in notes_rows if norm(n.get("system")) == system}
+    excluded_rx, today = word_rx(excluded), date.today()
+    out = {"chosen": [], "excluded": [], "stale": [], "unusable": [], "pool": 0}
+    ready = []
+    for row in searchable_rows(system, csv_path, source):
+        if excluded_rx and excluded_rx.search(row["company"]):
+            out["excluded"].append(row)
+            continue
+        last = swept_on(notes.get(notes_key(row, system)))
+        (kind, _, _, _), _ = row_problem(system, row, csv_path, max_age, today)
+        if kind == "stale":
+            out["stale"].append((row, last))
+        elif kind:
+            out["unusable"].append(row)
+        else:
+            ready.append((row, last))
+    ready.sort(key=lambda pair: sweep_order(*pair))
+    out["stale"].sort(key=lambda pair: sweep_order(*pair))
+    out["pool"], out["chosen"] = len(ready), ready[:count]
+    return out
+
+
+def make_plan(system, csv_path, names, default_terms, notes_rows, excluded, max_age, pull_all, max_pages, picked=None):
     """Sort the named employers into boards to search, rows skipped (with why and what next),
-    and names the map does not hold. Nothing here makes a request."""
+    and names the map does not hold. `picked`, when given, is the rows --oldest chose: each is
+    planned as ONE board (an employer's other boards on the system are not pulled in with it)
+    and `names` is not read. Nothing here makes a request."""
     fields, rows = common.read_rows(csv_path)
     lacking = [c for c in ("company", "host", "board_id", "site", "browserless", "board_status", "last_checked") if c not in fields]
     if lacking:
@@ -389,61 +513,53 @@ def make_plan(system, csv_path, names, default_terms, notes_rows, excluded, max_
     pages = 1 if cap["paging"] == adapters.UNPROVEN else max_pages    # an unproven paging parameter is never sent
     today = date.today()
     targets, skipped, not_in_map, seen = [], [], [], set()
-    for name in names:
-        if norm(name) in seen:
+    work = []                                    # (row, how many boards its employer has on this system)
+    if picked is not None:
+        work = [(row, len(by_name.get(norm(row["company"]), []))) for row in picked]
+    else:
+        for name in names:
+            if norm(name) in seen:
+                continue
+            seen.add(norm(name))
+            hits = by_name.get(norm(name))
+            if not hits:
+                not_in_map.append(name)
+                continue
+            work += [(row, len(hits)) for row in hits]
+    for row, boards in work:
+        def skip(reason, next_="", recheck="", **more):
+            entry = {"company": row["company"], "host": row["host"], "reason": reason, "next": next_, **more}
+            if recheck:
+                entry["recheck"] = recheck
+            skipped.append(entry)
+        if excluded_rx and excluded_rx.search(row["company"]):
+            skip("excluded employer (constraints.excluded_employers in the profile)", excluded=True)
             continue
-        seen.add(norm(name))
-        hits = by_name.get(norm(name))
-        if not hits:
-            not_in_map.append(name)
+        if row["board_status"] != "live":
+            skip(f"board_status is {row['board_status'] or 'blank'}, not live (browserless is {row['browserless'] or 'blank'})",
+                 *next_step(row, csv_path))
             continue
-        for row in hits:
-            def skip(reason, next_="", recheck="", **more):
-                entry = {"company": row["company"], "host": row["host"], "reason": reason, "next": next_, **more}
-                if recheck:
-                    entry["recheck"] = recheck
-                skipped.append(entry)
-            if excluded_rx and excluded_rx.search(row["company"]):
-                skip("excluded employer (constraints.excluded_employers in the profile)", excluded=True)
-                continue
-            if row["board_status"] != "live":
-                skip(f"board_status is {row['board_status'] or 'blank'}, not live (browserless is {row['browserless'] or 'blank'})",
-                     *next_step(row, csv_path))
-                continue
-            if row["browserless"] != "yes":
-                skip(f"browserless is {row['browserless'] or 'blank'}, not yes", *next_step(row, csv_path))
-                continue
-            absent = [k for k in common.ADAPTER_IDS[system] if not row[k]]
-            if absent:
-                skip(f"no {', '.join(absent)} recorded",
-                     "the row's ids are incomplete: correct them with ats_mark.py (corrected), then probe it")
-                continue
-            if system != "amazon-jobs" and not adapters.valid_host(row["host"]):
-                skip("host is not a plain hostname",
-                     "the row's host is wrong: correct it with ats_mark.py (corrected), then probe it")
-                continue
-            try:
-                age = (today - date.fromisoformat(row["last_checked"])).days
-            except (TypeError, ValueError):
-                age = None
-            if age is None or age > max_age or age < 0:
-                how = "has no usable date" if age is None or age < 0 else f"is {age} days old"
-                skip(f"last_checked {how} (limit {max_age})", "re-verify it first, then run the dry run again",
-                     probe_command(csv_path, row["company"]))
-                continue
-            note = notes.get(notes_key(row, system), {})
-            own = [t.strip() for t in (note.get("terms") or "").split("|") if t.strip()]
-            if own:
-                check_terms(own, adapter, f"the notes row for {row['company']}")
-            queries = [""] if pull_all else (list(dict.fromkeys(own)) or list(default_terms))
-            if not queries:
-                raise Refused(f"no search terms for {row['company']}: the terms file is empty and its notes row has none. "
-                              "An empty search is the whole board; ask for that with --all")
-            where = [w.strip() for w in (note.get("location_filter") or "").split("|") if w.strip()]
-            targets.append({"row": row, "queries": queries, "own_terms": bool(own) and not pull_all,
-                            "location_filter": where, "several": len(hits) > 1, "age": age, "pages": pages,
-                            # every page once, plus the ONE re-ask a board can cost (ats_adapters.ask_politely)
-                            "most": len(queries) * pages + 1})
+        if row["browserless"] != "yes":
+            skip(f"browserless is {row['browserless'] or 'blank'}, not yes", *next_step(row, csv_path))
+            continue
+        (kind, reason, next_, recheck), age = row_problem(system, row, csv_path, max_age, today)
+        if kind:
+            skip(reason, next_, recheck)
+            continue
+        note = notes.get(notes_key(row, system), {})
+        own = [t.strip() for t in (note.get("terms") or "").split("|") if t.strip()]
+        if own:
+            check_terms(own, adapter, f"the notes row for {row['company']}")
+        queries = [""] if pull_all else (list(dict.fromkeys(own)) or list(default_terms))
+        if not queries:
+            raise Refused(f"no search terms for {row['company']}: the terms file is empty and its notes row has none. "
+                          "An empty search is the whole board; ask for that with --all")
+        where = [w.strip() for w in (note.get("location_filter") or "").split("|") if w.strip()]
+        targets.append({"row": row, "queries": queries, "own_terms": bool(own) and not pull_all,
+                        "location_filter": where, "several": boards > 1, "age": age, "pages": pages,
+                        "last_swept": swept_on(note),
+                        # every page once, plus the ONE re-ask a board can cost (ats_adapters.ask_politely)
+                        "most": len(queries) * pages + 1})
     return targets, skipped, not_in_map
 
 
@@ -636,23 +752,31 @@ def write_json(path, data):
     os.replace(tmp, path)
 
 
-def list_candidates(system, csv_path, max_age):
-    """Print the rows a script can search today: what to show the owner. No request, no write."""
-    fields, rows = common.read_rows(csv_path)
-    today, shown_n = date.today(), 0
-    print(f"ats_harvest: {system} rows a script can search (browserless = yes, board_status = live), from {shown(csv_path)}")
-    print("  company | host | site | last_checked | open_jobs")
-    for r in rows:
-        if r.get("browserless") != "yes" or r.get("board_status") != "live":
-            continue
+def list_candidates(system, csv_path, max_age, notes_path, source=None):
+    """Print the rows a script can search today, the board swept longest ago first and the
+    never-swept ones first of all: what to show the owner. No request, no write."""
+    rows = searchable_rows(system, csv_path, source)
+    there = Path(notes_path).is_file()
+    notes = {notes_key(n): n for n in read_notes(notes_path)[1] if norm(n.get("system")) == system}
+    today = date.today()
+    listed = sorted(((r, notes.get(notes_key(r, system))) for r in rows), key=lambda pair: sweep_order(pair[0], swept_on(pair[1])))
+    print(f"ats_harvest: {system} rows a script can search (browserless = yes, board_status = live), from {shown(csv_path)}"
+          + (f", source {source}" if source else ""))
+    print(f"  the board swept longest ago first, never-swept first of all; last_swept and listings_seen are this instance's, from {shown(notes_path)}"
+          + ("" if there else " (no such file yet: every board is never-swept)"))
+    print("  last_swept | listings_seen | company | host | site | last_checked | open_jobs")
+    for r, note in listed:
         try:
             age = (today - date.fromisoformat(r.get("last_checked", ""))).days
         except (TypeError, ValueError):
             age = None
         stale = "" if age is not None and 0 <= age <= max_age else f"   (not checked within {max_age} days: probe it before sweeping)"
-        print(f"  {r['company']} | {r.get('host', '')} | {r.get('site', '')} | {r.get('last_checked', '')} | {r.get('open_jobs', '')}{stale}")
-        shown_n += 1
-    print(f"ats_harvest: {shown_n} row(s). The owner picks; then probe the picks today (ats_probe.py --only) and run the dry run")
+        last = swept_on(note)
+        print(f"  {last.isoformat() if last else 'never'} | {(note or {}).get('listings_seen', '') if last else ''} | "
+              f"{r['company']} | {r.get('host', '')} | {r.get('site', '')} | {r.get('last_checked', '')} | {r.get('open_jobs', '')}{stale}")
+    print(f"ats_harvest: {len(listed)} row(s). The owner picks: by name (--company / --employers), or by rule with --oldest N, "
+          "which takes the N at the top of this list that were checked recently enough. Then probe the picks today "
+          "(ats_probe.py --only) and run the dry run")
     return 0
 
 
@@ -677,15 +801,36 @@ def run(argv):
     if not (math.isfinite(delay) and MIN_DELAY <= delay <= MAX_DELAY):
         raise Refused(f"--delay must be a number of seconds from {MIN_DELAY} to {MAX_DELAY}; "
                       "a faster pace is refused because these are other people's servers")
+    oldest, source = None, opts["--source"]
+    if opts["--oldest"] is not None:
+        if not re.fullmatch(r"\d{1,4}", opts["--oldest"].strip()) or not 1 <= int(opts["--oldest"]) <= OLDEST_MAX:
+            raise Refused(f"--oldest takes how many boards to choose, a whole number from 1 to {OLDEST_MAX}; there is no default "
+                          "and no every-row option")
+        oldest = int(opts["--oldest"])
     data_dir = Path(opts["--data"]) if opts["--data"] else common.DATA
     csv_path = data_dir / "ats" / f"{system}.csv"
     if flags["--list"]:
-        used = [n for n in VALUE_OPTS if opts[n] and n not in ("--data", "--max-age-days")] + [f for f in ("--dry-run", "--all") if flags[f]]
+        used = [n for n in VALUE_OPTS if opts[n] and n not in LIST_OPTS] + [f for f in ("--dry-run", "--all") if flags[f]]
         if used or companies:
-            raise Refused(f"--list only reads the map: it takes --data and --max-age-days, not {', '.join(used) or '--company'}")
+            raise Refused("--list only reads the map and the notes: it takes --data, --max-age-days, --notes and --source, "
+                          f"not {', '.join(used) or '--company'}")
+        if opts["--notes"] and common.in_public_repo(opts["--notes"]):
+            raise Refused(f"refusing --notes {opts['--notes']}: it is inside the PUBLIC repository (outside private/).\n"
+                          "  The notes are one person's search; keep them under private/.")
         if not csv_path.is_file():
             raise Refused(f"{csv_path} does not exist; --data takes the map's data folder (the one that holds ats/)")
-        return list_candidates(system, csv_path, max_age)
+        try:
+            return list_candidates(system, csv_path, max_age, opts["--notes"] or default_notes(), source)
+        except BrokenPipeError:
+            # the reader stopped reading (`--list | head`): a listing has nothing to finish, so end
+            # quietly. Only here: a real run that loses its output must not look like a clean one
+            os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+            return 0
+    if oldest and (companies or opts["--employers"]):
+        raise Refused("--oldest chooses the boards by rule (the ones swept longest ago); give it, or name the employers "
+                      "with --company / --employers, not both")
+    if source and not oldest:
+        raise Refused("--source narrows --list and --oldest to one published list; a run that names its employers has no use for it")
     if not opts["--out"]:
         raise Refused("--out <dir> is required (a folder under private/, for example private/temp/<sweep_id>)")
     for name in GUARDED:
@@ -696,8 +841,9 @@ def run(argv):
         raise Refused("--all pulls the whole board with an empty query; give it or --terms, not both")
     if not pull_all and not opts["--terms"]:
         raise Refused("--terms <file> is required (or --all, to pull whole boards with an empty query)")
-    if not companies and not opts["--employers"]:
-        raise Refused("name the employers: --employers <file> or --company \"<Name>\" (the owner picks them; there is no every-row option)")
+    if not oldest and not companies and not opts["--employers"]:
+        raise Refused("name the employers: --employers <file> or --company \"<Name>\", or choose by rule with --oldest N "
+                      "(the owner picks them; there is no every-row option)")
     if opts["--sweep-id"] and not SWEEP_ID.fullmatch(opts["--sweep-id"]):
         raise Refused("--sweep-id is letters, digits, dots, dashes and underscores")
     out_dir = Path(opts["--out"])
@@ -717,12 +863,27 @@ def run(argv):
             raise Refused(f"{opts['--terms']} holds no search terms. An empty search is the whole board; ask for that with --all")
         check_terms(terms, adapter, "the terms file")
     names = list(companies) + (read_lines(opts["--employers"], "--employers") if opts["--employers"] else [])
-    if not names:
+    if not names and not oldest:
         raise Refused("no employers were named")
-    notes_rows = read_notes(opts["--notes"])[1] if opts["--notes"] else []
+    # --oldest reads last_swept from the notes and its stamps are what move a board down the
+    # order, so it always has a notes file: the one given, or the instance's own (CONTRACT.md)
+    notes_file = opts["--notes"] or (default_notes() if oldest else None)
+    notes_rows = read_notes(notes_file)[1] if notes_file else []
     level_words, excluded, rule_notes = read_drop_rules(opts["--profile"] or ROOT / "private" / "profile.yml",
                                                         explicit=bool(opts["--profile"]))
-    targets, skipped, not_in_map = make_plan(system, csv_path, names, terms, notes_rows, excluded, max_age, pull_all, max_pages)
+    chosen = select_oldest(system, csv_path, notes_rows, excluded, max_age, oldest, source) if oldest else None
+    targets, skipped, not_in_map = make_plan(system, csv_path, names, terms, notes_rows, excluded, max_age, pull_all, max_pages,
+                                             picked=[row for row, _ in chosen["chosen"]] if oldest else None)
+    if oldest:                                   # an excluded employer was never a candidate: reported, like a named one
+        skipped += [{"company": r["company"], "host": r["host"], "next": "", "excluded": True,
+                     "reason": "excluded employer (constraints.excluded_employers in the profile)"} for r in chosen["excluded"]]
+    selection = {"rule": "named"}
+    if oldest:
+        selection = {"rule": "oldest", "count": oldest, "source": source or "", "searchable_after_exclusions": chosen["pool"],
+                     "chosen": [{"company": r["company"], "host": r["host"], "board_id": r["board_id"], "site": r["site"],
+                                 "last_swept": last.isoformat() if last else ""} for r, last in chosen["chosen"]],
+                     "excluded_before_counting": len(chosen["excluded"]), "stale_not_considered": len(chosen["stale"]),
+                     "unusable_not_considered": len(chosen["unusable"])}
     pause = max(delay, adapters.CAPABILITIES[system]["min_delay"])
     most = sum(t["most"] for t in targets)
     pages = targets[0]["pages"] if targets else max_pages
@@ -736,6 +897,29 @@ def run(argv):
     print(f"  drop rules: {len(level_words)} level word(s), {len(excluded)} excluded employer(s)")
     for n in rule_notes:
         print(f"  NOTE: {n}")
+    if oldest:
+        # the choice, printed BEFORE any request, in a dry run and in a real one alike
+        short = "" if len(chosen["chosen"]) == oldest else f" (only {len(chosen['chosen'])} could be chosen)"
+        print(f"  chosen by rule, --oldest {oldest}" + (f" --source {source}" if source else "") + f"{short}: the searchable board(s) "
+              f"swept longest ago, never-swept first, ties by company name; {chosen['pool']} could have been chosen, "
+              f"{len(chosen['excluded'])} excluded employer(s) left out before counting")
+        for k, (r, last) in enumerate(chosen["chosen"], 1):
+            print(f"    {k}. {r['company']} ({r['host']}" + (f", site {r['site']}" if r["site"] else "") + f"): last swept {last.isoformat() if last else 'never'}")
+        print(f"  notes: {shown(notes_file)} is where last_swept is read" + ("" if Path(notes_file).is_file() else " (no such file yet: every board is never-swept)")
+              + ("" if dry else "; each board that answers is stamped there"))
+        if chosen["stale"]:
+            csv_shown = shlex.quote(shown(csv_path))
+            print(f"  NOT CONSIDERED: {len(chosen['stale'])} searchable board(s) whose last_checked is past --max-age-days {max_age} "
+                  "(or has no usable date). Refresh them with the probe, then run the dry run again:")
+            print(f"      python3 framework/scripts/ats_probe.py {csv_shown}        (every row of the file; one board: add --only \"<Company>\")")
+            edge = sweep_order(*chosen["chosen"][-1]) if len(chosen["chosen"]) == oldest else None
+            ahead = [(r, last) for r, last in chosen["stale"] if edge is None or sweep_order(r, last) < edge][:oldest]
+            for r, last in ahead:
+                print(f"      would have been chosen first: {r['company']} (last swept {last.isoformat() if last else 'never'}): "
+                      f"{probe_command(csv_path, r['company'])}")
+        if chosen["unusable"]:
+            print(f"  NOT CONSIDERED: {len(chosen['unusable'])} searchable row(s) with incomplete ids or a host that is not a host name; "
+                  "correct them with ats_mark.py (corrected), then probe them")
     for t in targets:
         r = t["row"]
         what = "the whole board (--all)" if pull_all else f"{len(t['queries'])} term(s) from {'its notes row' if t['own_terms'] else 'the terms file'}"
@@ -757,7 +941,8 @@ def run(argv):
     for name in not_in_map:
         print(f"  not in the map for {system}: {name!r} (reported, not guessed; check the spelling against the working file)")
     if not targets:
-        print("ats_harvest: nothing to search: no named employer has a row a script may search today. "
+        print("ats_harvest: nothing to search: " + ("the rule chose no board" if oldest else "no named employer has a row")
+              + " a script may search today. "
               "No request was made and nothing was written" + (" (dry run)" if dry else "") + ".")
         return 2
     if dry:
@@ -779,7 +964,7 @@ def run(argv):
         report = {"system": system, "date": common.today(), "sweep_id": opts["--sweep-id"] or "",
                   "complete": complete, "boards_planned": len(targets), "boards_done": len(boards),
                   "pull": "all" if pull_all else "terms", "delay": pause, "max_pages": max_pages, "max_age_days": max_age,
-                  "request_ceiling": most, "capabilities": adapters.CAPABILITIES[system],
+                  "request_ceiling": most, "selection": selection, "capabilities": adapters.CAPABILITIES[system],
                   "drop_rules": {"level_words": len(level_words), "excluded_employers": len(excluded), "notes": rule_notes},
                   "totals": totals, "employers": [{k: v for k, v in b.items() if k != "answered"} for b in boards],
                   "skipped": [{k: v for k, v in s.items() if k != "excluded"} for s in skipped],
@@ -793,9 +978,9 @@ def run(argv):
     for t in targets:
         b = harvest_board(system, t, pause, level_rx, csv_path, records, dropped, issues, state)
         boards.append(b)
-        if opts["--notes"] and b["answered"]:           # a board that never answered was not swept
+        if notes_file and b["answered"]:                # a board that never answered was not swept
             try:
-                stamp_notes(opts["--notes"], system, b, opts["--sweep-id"])
+                stamp_notes(notes_file, system, b, opts["--sweep-id"])
                 stamped += 1
             except (Refused, OSError) as e:
                 notes_problems.append(f"{b['company']}: its notes row was not stamped ({e})")
@@ -821,7 +1006,7 @@ def run(argv):
             if i.get("or"):
                 print(f"         {i['or']}")
     print(f"  wrote {shown(out_dir / 'harvest.json')} ({len(records)}), harvest_dropped.json ({len(dropped)}), harvest_report.json"
-          + (f"; stamped {stamped} notes row(s)" if opts["--notes"] else ""))
+          + (f"; stamped {stamped} notes row(s)" if notes_file else ""))
     print("  next: dedup harvest.json against the tracker, then fetch the survivors' postings with "
           "framework/scripts/ats_fetch_postings.py (framework/skills/ats-board-sweep.md)")
     return 0

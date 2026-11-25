@@ -9,7 +9,7 @@ discoverable. Read it at session start — it's small on purpose.
 No personal data lives anywhere in `framework/`.
 
 - **`skills/`** — generic methodology, one file per concern (including
-  `communications/`, `boards/` and `ats/` — mechanics of reading each job board or ATS, addressed by name — `sweep-pipeline.md`, `match-gap-scoring.md`, `stack-rank-presentation.md` (the sweep method), and `reviews/` — the three post-change review-agent skills). Routing lives in each file's first 8 lines
+  `communications/`, `boards/` (one file per job board) and `ats/` (one file per ATS vendor, every per-system skill in the one folder) — mechanics of reading each, addressed by name — `sweep-pipeline.md`, `match-gap-scoring.md`, `stack-rank-presentation.md` (the sweep method), and `reviews/` — the three post-change review-agent skills). Routing lives in each file's first 8 lines
   (`**Load when:**` — see the header contract in
   `skills/framework-maintenance.md`). Scan alongside the private
   instance's `skills/` at task time:
@@ -23,9 +23,9 @@ No personal data lives anywhere in `framework/`.
   through the marker). A board seen gone is marked `retired`, not deleted; only `removed`, for a row that
   was never that employer's board, deletes one, and it is logged. Every change adds a line to an
   append-only log, `scripts/validate_ats_boards.py` checks the whole map at each close, and the overviews (one per published list) by `scripts/build_ats_index.py`; read its README before editing. `scripts/ats_harvest.py` sweeps the map
-  for the employers an owner picks and `scripts/ats_fetch_postings.py` fetches the postings that survive dedup
-  (both read the map's adapters and neither writes the map; how each system is asked lives once, in
-  `scripts/ats_adapters.py`), and `skills/ats-board-sweep.md` is the method. An instance may keep
+  for the employers an owner picks (by name, or by rule: `--oldest N` takes the N boards swept longest ago) and `scripts/ats_fetch_postings.py` fetches the postings that survive dedup
+  (both read the map's adapters and neither writes the map; how each system is asked lives once, in the
+  `scripts/ats_adapters/` package, one module per system), and `skills/ats-board-sweep.md` is the method. An instance may keep
   its own smaller boards privately in the same shape; nothing reads that automatically (the harvester does when given `--data`).
 - **`templates/`** — the canonical shape of every file type that has one
   (company brief, profile, experience summary, tracker schema, resume

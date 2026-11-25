@@ -349,7 +349,7 @@ def run(argv):
     unproven = sorted({r.get("system") for r in records if r.get("system") in adapters.CAPABILITIES
                        and adapters.CAPABILITIES[r["system"]]["description"] == adapters.UNPROVEN})
     for s in unproven:
-        notes.append(f"{s}: where its posting carries the description is unproven (CAPABILITIES in ats_adapters.py), so its "
+        notes.append(f"{s}: where its posting carries the description is unproven (its `capabilities` in the ats_adapters package), so its "
                      "postings are not fetched here and count as failures; read them with fetch_jds.py on each `url`, or in a browser")
     for n in notes:
         print(f"  NOTE: {n}")

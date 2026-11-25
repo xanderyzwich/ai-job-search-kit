@@ -3,7 +3,8 @@
 
 Imported by ats_identify.py, ats_probe.py, ats_harvest.py, ats_fetch_postings.py, ats_mark.py,
 build_ats_index.py and validate_ats_boards.py so the column list and the vocabularies exist in ONE place.
-Not run on its own.
+Not run on its own. It imports the ats_adapters package for one thing, `ADAPTER_IDS` (which
+systems have an adapter and the ids each needs); that package never imports this module.
 
 A ROW HAS THREE PARTS, AND EACH HAS ONE KIND OF WRITER.
   identity      company, source, careers_url, host, board_id, site, front_end,
@@ -27,8 +28,12 @@ never lost when a row is corrected, and a board that disappears leaves a record.
 import csv
 import os
 import re
+import sys
 from datetime import date
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import ats_adapters  # noqa: E402  (one way only: nothing in that package imports this module)
 
 DATA = Path(__file__).resolve().parent.parent / "ats_boards" / "data"
 # The checkout this script lives in: the root `in_public_repo` measures from. A name of this
@@ -53,9 +58,11 @@ RESERVED_SOURCES = {"identify_validation"}       # a source names an overview fi
 NOT_A_SYSTEM = {"unidentified", "custom", "none"}  # files that hold employers, not a vendor's boards
 SYSTEM_NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,29}")   # a system is a file name: nothing that could be a path
 # The systems the probe has an adapter for, and the ids each one's requests need. ONE definition:
-# the probe, the identifier, the marker and the validator all read it from here.
-ADAPTER_IDS = {"workday": ("host", "board_id", "site"), "oracle": ("host", "board_id"),  # leak-scan: allow
-               "eightfold": ("host", "board_id"), "amazon-jobs": ()}
+# the probe, the identifier, the marker, the validator and the harvester all read it from here,
+# and it is DECLARED in the adapter package, where each system's module states its own `ids`
+# beside its requests (ats_adapters/<system>.py). So a system added there is known here with
+# no second list to edit. The package never imports this module, so there is no cycle.
+ADAPTER_IDS = ats_adapters.ADAPTER_IDS
 BY = ("script", "probe", "browser", "observed")       # who saw it; never who was searching or why
 
 LOG_FIELDS = ["date", "company", "system", "host", "event", "by", "detail"]

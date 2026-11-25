@@ -48,7 +48,8 @@ cause may be this machine's trust store or a proxy, not the board.)
 ADAPTERS (named by the FILE, e.g. workday.csv): workday, oracle, eightfold,  # leak-scan: allow
 amazon-jobs. A file of any other system is left exactly as it is; the script
 never guesses. How each system is asked and read (the requests, the parsing, the
-reporting caps) is defined once, in ats_adapters.py, which the harvester shares.
+reporting caps) is defined once, in the ats_adapters package (one module per system), which the
+harvester and the posting fetcher share.
 
 WHAT THIS SCRIPT WRITES. Only a row's verdict columns (browserless, verdict_source = probe,
 open_jobs, job_fetch_ok, last_checked, method) and the board status that follows from them:
@@ -85,6 +86,7 @@ Each file is rewritten after EVERY row (temp file, then rename), so an interrupt
 or a crash keeps the work already done. CRLF, column order preserved.
 """
 import csv
+import functools
 import sys
 import time
 from datetime import date
@@ -97,7 +99,7 @@ import ats_common as common  # noqa: E402
 OWNED = common.VERDICT + ("board_status", "status_on")
 MIN_DELAY = 1.0
 HAND_RECORDED = "recorded "      # a method that begins so was written by a person or a browser pass, not by this script
-# The requests, the parsing and the caps live in ats_adapters.py, shared with the harvester.
+# The requests, the parsing and the caps live in the ats_adapters package, shared with the harvester.
 # `call` is a name of THIS module on purpose: every probe passes it to the adapter, so the
 # one HTTP function the probe uses can be replaced in one place (the offline tests do).
 UA, call, CAPS = adapters.UA, adapters.call, adapters.CAPS
@@ -171,8 +173,10 @@ def probe_amazon(row, pause):
     return probe_system("amazon-jobs", row, pause)
 
 
-ADAPTERS = {"workday": probe_workday, "oracle": probe_oracle,  # leak-scan: allow
-            "eightfold": probe_eightfold, "amazon-jobs": probe_amazon}
+# One probe per registered adapter, all of them `probe_system`: a system added to the adapter
+# package is probed with nothing added here. (The four named functions above are the same call
+# under the names the tests and older notes use; a new system needs none.)
+ADAPTERS = {name: functools.partial(probe_system, name) for name in adapters.ADAPTERS}
 REQUIRED = common.ADAPTER_IDS
 assert set(ADAPTERS) == set(REQUIRED) == set(adapters.ADAPTERS), "an adapter and its required ids must be declared together"
 
