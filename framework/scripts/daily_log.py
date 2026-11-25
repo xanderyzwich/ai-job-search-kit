@@ -882,6 +882,25 @@ def run_leak_scan():
         pass
 
 
+def run_ats_boards_check():
+    """Best-effort: validate the public ATS board map when there is one.
+
+    The map is edited by several scripts and, after a browser pass, by hand. A
+    one-off fold once deleted a verified board and truncated two hundred notes
+    without anything noticing until a reviewer recomputed it. This prints only
+    when something is wrong, so a clean map costs one quiet line of nothing."""
+    check = ROOT.parent / "framework" / "scripts" / "validate_ats_boards.py"
+    if not check.exists():
+        return
+    try:
+        r = subprocess.run([sys.executable, str(check)], capture_output=True,
+                           text=True, check=False)
+        if r.returncode != 0:
+            print("\n" + (r.stdout or "").strip())
+    except Exception:
+        return
+
+
 def cmd_close(mid_day=False):
     warn_decoy()  # before folding — this is the last moment to rescue it
     warn_stranded_log_entries()  # same moment, same class of silent loss
@@ -893,6 +912,7 @@ def cmd_close(mid_day=False):
     run_skill_lint()
     run_changelog_check()
     run_leak_scan()
+    run_ats_boards_check()
     # A record edited this session may have changed a Scheduled block, and the
     # calendar renders at open. Between a reschedule logged at midday and the
     # next open it would show the date that was just changed, stamped as if

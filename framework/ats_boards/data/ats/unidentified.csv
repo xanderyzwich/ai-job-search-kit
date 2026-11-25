@@ -1,1 +1,1 @@
-company,source,careers_url,host,board_id,site,front_end,browserless,open_jobs,job_fetch_ok,last_checked,method,notes
+company,source,careers_url,host,board_id,site,front_end,board_status,status_on,identified_on,identified_by,confirmed_on,confirmed_by,browserless,verdict_source,open_jobs,job_fetch_ok,last_checked,method,notes

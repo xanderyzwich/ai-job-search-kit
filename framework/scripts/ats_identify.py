@@ -70,12 +70,14 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import ats_common as common  # noqa: E402
+
 UA = "ai-job-search-kit-ats-identify/1.0 (anonymous read-only careers check; see the project README)"
 MAX_WORKERS = 16
 MIN_DELAY = 1.0
-FIELDS = ["company", "source", "careers_url", "host", "board_id", "site", "front_end",
-          "browserless", "open_jobs", "job_fetch_ok", "last_checked", "method", "notes"]
-RESERVED_SOURCES = {"identify_validation"}      # files in data/ that are not an overview
+FIELDS = common.FIELDS
+RESERVED_SOURCES = common.RESERVED_SOURCES
 REQUIRED_IDS = {"workday": ("board_id", "site"), "oracle": ("board_id",), "eightfold": ("board_id",)}  # leak-scan: allow
 ADAPTERS = {"workday", "oracle", "eightfold", "amazon-jobs"}  # leak-scan: allow
 CAREER_TEXT = re.compile(r"\b(careers?|jobs|join (?:us|our team)|work (?:with|for) us|employment|opportunities)\b", re.I)
@@ -570,7 +572,7 @@ def merge(results, outdir, source):
             files[f.stem] = list(csv.DictReader(fh))
     placed = {r["company"].lower() for st, rows in files.items() if st != "unidentified" for r in rows}
     unplaced = {r["company"].lower() for r in files.get("unidentified", [])}
-    added, done = 0, set()
+    added, done, logged = 0, set(), []
     for r in results:
         key = r["company"].lower()
         if key in placed or key in done or r["status"] == "error":
@@ -585,11 +587,15 @@ def merge(results, outdir, source):
         found = r["found"] if identified else [None]
         for f in found:
             system = f["ats"] if f else "unidentified"
-            row = {k: "" for k in FIELDS}
-            row.update(company=r["company"], source=source, careers_url=r["careers_url"],
-                       host=f["host"] if f else "", board_id=f["board_id"] if f else "", site=f["site"] if f else "",
-                       front_end=r["front_end"] if f and f is found[0] else "",
-                       browserless="untested" if system in ADAPTERS else "unknown")
+            row = common.blank_row(
+                company=r["company"], source=source, careers_url=r["careers_url"],
+                host=f["host"] if f else "", board_id=f["board_id"] if f else "", site=f["site"] if f else "",
+                front_end=r["front_end"] if f and f is found[0] else "",
+                identified_on=common.today() if f else "", identified_by=f"script: {f['rung']}" if f else "",
+                browserless="untested" if system in ADAPTERS else "unknown")
+            logged.append({"company": r["company"], "system": system, "host": row["host"],
+                           "event": "identified" if f else "recorded", "by": "script",
+                           "detail": (f"{f['rung']}: {f['url'][:200]}" if f else f"not placed by script ({r['status']})")})
             missing = [k for k in REQUIRED_IDS.get(system, ()) if f and not row[k]]
             if f:
                 row["method"] = trunc(f"identified {date.today().isoformat()} by script, {f['rung']}: {f['url'][:120]}", 300)
@@ -613,13 +619,8 @@ def merge(results, outdir, source):
     for system in changed:
         rows = files[system]
         rows.sort(key=lambda x: (x["company"].lower(), x.get("host", "")))
-        target = outdir / f"{system}.csv"
-        tmp = target.with_suffix(".csv.tmp")
-        with open(tmp, "w", newline="", encoding="utf-8") as fh:
-            w = csv.DictWriter(fh, fieldnames=FIELDS, extrasaction="ignore", restval="", lineterminator="\r\n")
-            w.writeheader()
-            w.writerows(rows)
-        os.replace(tmp, target)
+        common.write_rows(outdir / f"{system}.csv", rows)
+    common.append_log(outdir, logged)
     return added
 
 
@@ -691,7 +692,7 @@ def main(argv):
         for f in mdir.glob("*.csv"):
             with open(f, newline="", encoding="utf-8-sig") as fh:
                 head = next(csv.reader(fh), [])
-            if head != FIELDS:
+            if head != list(FIELDS):
                 print(f"ats_identify: {f} has a different header from the shape this script writes; fix or move it first")
                 return 2
     with open(rest[0], newline="", encoding="utf-8-sig") as fh:

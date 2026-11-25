@@ -26,7 +26,7 @@ VALUES OF `browserless`
                  verification never disabled), or the probe otherwise could not complete
   n/a            no central board exists
 
-HAND-RECORDED ROWS ARE LEFT ALONE. A row whose `method` begins "recorded " carries a verdict
+HAND-RECORDED AND RETIRED ROWS ARE LEFT ALONE. A row whose `verdict_source` is `recorded` carries a verdict
 a person or a browser pass wrote (a board that refused a script, or one deliberately not
 probed). This script skips it, so a board that already said no is not asked again; only
 `--only "<company>" --force` probes such a row.
@@ -43,6 +43,12 @@ cause may be this machine's trust store or a proxy, not the board.)
 ADAPTERS (named by the FILE, e.g. workday.csv): workday, oracle, eightfold,  # leak-scan: allow
 amazon-jobs. A file of any other system is left exactly as it is; the script
 never guesses.
+
+WHAT THIS SCRIPT WRITES. Only a row's verdict columns (browserless, verdict_source = probe,
+open_jobs, job_fetch_ok, last_checked, method) and, when a search answers, board_status =
+live with its date. It never touches how a board was identified or confirmed, never marks a
+board moved or retired (ats_mark.py does, when someone sees that), and a change of verdict
+adds one line to the append-only log, data/log/observations.csv.
 
 The query is EMPTY on purpose. A total with no search term is the board's whole
 inventory and does not depend on anyone's search; no personal term can end up in
@@ -61,8 +67,7 @@ Usage:
              are other people's servers.
 
 Each file is rewritten after EVERY row (temp file, then rename), so an interrupt
-or a crash keeps the work already done. CRLF, column order preserved. The columns
-this script owns are browserless, open_jobs, job_fetch_ok, last_checked, method.
+or a crash keeps the work already done. CRLF, column order preserved.
 """
 import csv
 import json
@@ -76,8 +81,11 @@ import urllib.request
 from datetime import date
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import ats_common as common  # noqa: E402
+
 UA = "ai-job-search-kit-ats-probe/1.0 (anonymous read-only board check; see the project README)"
-OWNED = ("browserless", "open_jobs", "job_fetch_ok", "last_checked", "method")
+OWNED = common.VERDICT + ("board_status", "status_on")
 MIN_DELAY = 1.0
 HAND_RECORDED = "recorded "      # a method that begins so was written by a person or a browser pass, not by this script
 HOST_RE = re.compile(r"^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$")
@@ -267,12 +275,11 @@ def valid_host(host):
 
 
 def write_rows(path, fields, rows):
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    with open(tmp, "w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=fields, lineterminator="\r\n")
-        w.writeheader()
-        w.writerows(rows)
-    os.replace(tmp, path)
+    common.write_rows(path, rows, fields)
+
+
+def hand_recorded(row):
+    return row.get("verdict_source") == "recorded" or row["method"].startswith(HAND_RECORDED)
 
 
 def probe_file(path, only, dry, pause, unchecked_only=False, force=False):
@@ -299,7 +306,10 @@ def probe_file(path, only, dry, pause, unchecked_only=False, force=False):
             continue
         if unchecked_only and row["last_checked"]:
             continue
-        if row["method"].startswith(HAND_RECORDED) and not (only and force):
+        if row.get("board_status") == "retired" and not (only and force):
+            print(f"{row['company']:<28} skipped: board is marked retired; use --only with --force to probe it")
+            continue
+        if hand_recorded(row) and not (only and force):
             # a person or a browser pass recorded that this board refused a script, or chose
             # not to probe it; the probe is not sent back unless that one row is forced
             print(f"{row['company']:<28} skipped: recorded by hand ({row['browserless']}); use --only with --force to probe it")
@@ -336,10 +346,17 @@ def probe_file(path, only, dry, pause, unchecked_only=False, force=False):
             # these APIs stop counting at a round number, so a total equal to it
             # is a floor, not an inventory; a reader must not mistake it for one
             method += f" (total {res.total} is the API's reporting cap; real count is higher)"
-        row.update(browserless=res.verdict, open_jobs=res.total, job_fetch_ok=res.fetched,
-                   last_checked=today, method=method)
+        before = row["browserless"]
+        row.update(browserless=res.verdict, verdict_source="probe", open_jobs=res.total,
+                   job_fetch_ok=res.fetched, last_checked=today, method=method)
+        if res.verdict in ("yes", "partial"):          # a search answered: the board is there
+            row.update(board_status="live", status_on=today)
         probed += 1
         write_rows(path, fields, rows)
+        if res.verdict != before:                      # the log records changes, not every re-check
+            common.append_log(path.parent, [{"company": row["company"], "system": ats, "host": row["host"],
+                                             "event": "probed", "by": "probe",
+                                             "detail": f"{before or 'no verdict'} -> {res.verdict}; {method}"}])
         print(f"{row['company']:<28} {ats:<11} {res.verdict:<13} jobs={res.total!s:<6} "
               f"fetch={res.fetched or '-':<4} {method}", flush=True)
         time.sleep(pause)

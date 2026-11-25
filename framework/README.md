@@ -18,7 +18,9 @@ No personal data lives anywhere in `framework/`.
   employers to the job-board system behind their careers site, with whether a
   script can search it without a browser and the date that was last checked.
   Rows are filed by `scripts/ats_identify.py`, verdicts are written by
-  `scripts/ats_probe.py` (or recorded by hand where a board refused a script, which the probe then skips), and the overviews (one per published list) by `scripts/build_ats_index.py`; read its README before editing. An instance may keep
+  `scripts/ats_probe.py` (or recorded by hand where a board refused a script, which the probe then skips), a board
+  seen gone or moved is marked by `scripts/ats_mark.py` and never deleted, every change adds a line to an
+  append-only log, `scripts/validate_ats_boards.py` checks the whole map at each close, and the overviews (one per published list) by `scripts/build_ats_index.py`; read its README before editing. An instance may keep
   its own smaller boards privately in the same shape; nothing reads that automatically yet.
 - **`templates/`** — the canonical shape of every file type that has one
   (company brief, profile, experience summary, tracker schema, resume
