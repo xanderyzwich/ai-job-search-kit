@@ -186,6 +186,24 @@ class InputsAndMerge(unittest.TestCase):
         self.assertEqual(rows(d + "/unidentified.csv"), [])
         self.assertEqual(os.path.getmtime(d + "/workday.csv"), before)
 
+    def test_the_identification_evidence_is_kept_in_notes(self):
+        d = tempfile.mkdtemp()
+        found = [{"ats": "lever", "host": "jobs.lever.co", "board_id": "q", "site": "", "rung": "careers page",
+                  "url": "https://jobs.lever.co/q", "flag": ""}]
+        ident.merge([{"company": "Qco", "status": "identified", "found": found, "careers_url": "", "front_end": "",
+                      "ats": "lever", "evidence": "", "tried": ""}], d, "s")
+        self.assertIn("Identified by script (careers page): https://jobs.lever.co/q", rows(d + "/lever.csv")[0]["notes"])
+
+    def test_a_source_name_must_be_a_safe_file_name(self):
+        lst = tempfile.mkdtemp() + "/l.csv"
+        with open(lst, "w") as fh:
+            fh.write("company,website\n")
+        for bad in ("../x", "Has Space", "identify_validation", "UPPER"):
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                rc = ident.main(["x", lst, "--out", lst + ".o", "--merge", tempfile.mkdtemp(), "--source", bad])
+            self.assertEqual(rc, 2, bad)
+
     def test_merging_into_the_public_framework_folder_is_refused(self):
         lst = tempfile.mkdtemp() + "/l.csv"
         with open(lst, "w") as fh:
@@ -379,6 +397,15 @@ class SourcesAndUncheckedRows(unittest.TestCase):
                 self.assertEqual(indexer.main(["x", "--check"]), 0)
             self.assertEqual(sorted(p.name for p in d.glob("*.csv")), ["list_one.csv", "list_two.csv"])
             self.assertEqual([r["company"] for r in rows(d / "list_two.csv")], ["B", "C"])
+            self.write(d / "ats" / "avature.csv", [{"company": "NoSource", "source": ""}])
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(indexer.main(["x", "--check"]), 1)
+            (d / "ats" / "avature.csv").unlink()
+            self.write(d / "ats" / "avature.csv", [{"company": "BadName", "source": "../evil"}])
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(indexer.main(["x"]), 2)
+            self.assertFalse((d.parent / "evil.csv").exists())
+            (d / "ats" / "avature.csv").unlink()
             (d / "list_one.csv").write_text("tampered")
             with contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(indexer.main(["x", "--check"]), 1)

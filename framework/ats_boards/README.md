@@ -9,17 +9,20 @@ Nothing here is specific to one person's search. It holds facts about public
 careers sites and nothing about who applied where, what was scored or what was
 skipped.
 
-## Start here: the overview
+## Start here: the overviews
 
-**[`data/fortune_500.csv`](data/fortune_500.csv)** is the list in one file (a second source, `data/sp500.csv`, follows the same shape): every
-company in it, the system it runs, whether it is searchable without a browser, the
-job count the board reported, the date that was last checked, and how. Open it in a
-spreadsheet and sort or filter any way you like (`browserless = yes` is "a script can
-search it and read a posting"). It is **generated**; do not edit it (see below).
+There is one overview file per published list, each a single CSV of every company in it, the
+system it runs, whether it is searchable without a browser, the job count the board reported,
+the date last checked, and how: **[`data/fortune_500.csv`](data/fortune_500.csv)** (the
+largest employers by revenue) and **[`data/sp500.csv`](data/sp500.csv)** (the S&P 500
+constituents not already in the first). Open one in a spreadsheet and sort or filter any way you
+like (`browserless = yes` is "a script can search it and read a posting"). They are
+**generated**; do not edit them (see below).
 
-**Coverage is partial and grows in steps.** It starts with the largest employers by
-revenue, in list order; a company that is missing has not been added yet, which says
-nothing about whether it is a large employer or whether its board is searchable.
+**Coverage is partial and grows in steps.** A company that is missing has not been added yet,
+which says nothing about whether it is a large employer or whether its board is searchable.
+Every row needs a `source`; a row with a blank one is left out of every overview and
+`build_ats_index.py --check` fails.
 
 ## The files that do the work
 
@@ -30,7 +33,7 @@ nothing about whether it is a large employer or whether its board is searchable.
 | `../scripts/test_ats_boards.py` | Offline tests for both scripts (`python3 -m unittest` from `framework/scripts/`; no network). Run them after changing either script. |
 | `../scripts/ats_probe.py` | Step two: the only writer of a VERDICT (`yes`, `partial`, `blocked`, `needs-browser`) and of the count, fetch result, date and method that go with it. Re-run it to re-verify; boards move. |
 | `data/identify_validation.csv` | A dated check of the identifier against fifty employers whose answers were already known: what it found, and a verdict per company. |
-| `../scripts/build_ats_index.py` | Regenerates `data/fortune_500.csv` from the per-system files. `--check` reports whether it is current. |
+| `../scripts/build_ats_index.py` | Regenerates one overview per `source` (`data/<source>.csv`) from the per-system files. `--check` reports whether they are current. |
 
 Mechanics of searching each system (endpoints, data shapes, how listings lie) live
 in the skills, addressed by system name: `../skills/ats/` and `../skills/boards/`.
@@ -44,7 +47,7 @@ Those files say how; this folder says where.
 | `source` | The published list the row came from: `fortune_500` (the largest employers by revenue) or `sp500` (the S&P 500 constituents). Each source has its own overview file. |
 | `careers_url` | The public careers page. |
 | `host` | Host the API answers on. |
-| `board_id` | The system's own id: Workday tenant, Oracle site number, Eightfold domain, Taleo portal, BrassRing partner id, Paradox account, Phenom tenant. Blank where the system needs none. <!-- leak-scan: allow --> |
+| `board_id` | The system's own id: Workday tenant, Oracle site code (a number such as `CX_1001`, or the site's own name such as `careers`), Eightfold domain, Taleo portal, BrassRing partner id, Paradox account, Phenom tenant. Blank where the system needs none. <!-- leak-scan: allow --> |
 | `site` | Workday site name (the path segment after the tenant); BrassRing site id. Blank where the system has no second id. |
 | `front_end` | Host of the employer's marketing careers site when it differs from `host`. Many large employers put a front end (Radancy, Jibe, Phenom, a search widget) over a vendor's applicant system; `host` is always the system an API is probed against, never the front end. Phenom can be either: when Apply stays inside the Phenom-hosted board, that board is the system and goes in `host`; when Apply hands off to another system, that system is `host` and Phenom is `front_end`. |
 | `browserless` | See below. |
@@ -54,10 +57,11 @@ Those files say how; this folder says where.
 | `method` | What was done, or the evidence when the row came from a page fingerprint. |
 | `notes` | Quirks worth knowing. |
 
-The overview carries `ats` (taken from the file name) in place of `source`, `host`,
+An overview carries `ats` (taken from the file name) in place of `source`, `host`,
 `board_id`, `site` and `front_end`, and keeps `method` so a capped job count reads as a floor.
-`data/ats/unidentified.csv` is where an employer goes while its system is not known yet;
-it is empty when everything listed has been placed.
+`data/ats/unidentified.csv` is where an employer goes while its system is not known yet: it
+holds the list for the browser pass (each row's `notes` say what the script tried), and a row
+leaves it when a later run or a person places the employer.
 
 `browserless` is one of: **`yes`** (search AND single-posting fetch both worked on
 `last_checked`), **`partial`** (one of the two did), **`blocked`** (the server
@@ -76,11 +80,20 @@ exists, not yet probed), **`unknown`** (system not identified, no adapter yet, o
   registry. An instance may keep its own smaller boards in a private folder of
   the same shape (one file per system, the same columns); nothing reads such a folder
   automatically yet.
-- **Names only from the list.** Company names, no rank numbers, no list text. Sources for
-  the names, both Wikipedia pages under CC BY-SA: "List of largest companies in the United
-  States by revenue" (`fortune_500`, the first hundred) and "List of S&P 500 companies"
-  (`sp500`, used because no openly licensed list of the Fortune 500 beyond the first hundred
-  was found). The identifiers and results are the project's own.
+- **Names only from the list, and where they came from.** Company names, no rank numbers, no
+  list text. Both lists are Wikipedia pages by Wikipedia contributors, licensed CC BY-SA 4.0
+  (<https://creativecommons.org/licenses/by-sa/4.0/>), fetched 2026-11-24:
+  - [List of largest companies in the United States by revenue](https://en.wikipedia.org/wiki/List_of_largest_companies_in_the_United_States_by_revenue)
+    for `fortune_500` (the first hundred only: no openly licensed Fortune list beyond that was found);
+  - [List of S&P 500 companies](https://en.wikipedia.org/wiki/List_of_S%26P_500_companies)
+    for `sp500`, which holds only the constituents NOT already in `fortune_500` (so a company
+    in both lists appears once, under `fortune_500`).
+
+  The names are filtered and extended here with the project's own identifiers, probe results
+  and notes. The company-name column stays under CC BY-SA 4.0 and keeps this attribution; the
+  rest of each row is the project's work under the repository's MIT licence. To add a source,
+  give it a short `source` name, file its rows with `ats_identify.py --source <name>`, run
+  `build_ats_index.py`, and add its page and licence to this list.
 - **Be a polite client.** The probe sends an identifying user agent, waits between
   requests, backs off on 429, and records a 403 as `blocked`. It does not spoof a
   browser or retry around a refusal.
@@ -161,6 +174,12 @@ put it in `unidentified.csv` with what was tried in `notes`. No central board at
 per employer, never two for the same system. Put the identification evidence in `notes`,
 because the probe rewrites `method` on every check.
 
+**Recipe: every board of one system from one list that a script can search.** Open the system's
+working file (for example `data/ats/workday.csv`), keep the rows with `source = sp500` (or
+`fortune_500`) and `browserless = yes`; each row carries the `host`, `board_id` and `site` the
+request needs (the overview files do not, so go to the working file). A row whose `open_jobs`
+equals a round cap (2,000 for Workday) is a floor.
+
 ## Reading a system's file: how to search it
 
 To sweep a system, read its file and keep the rows with `browserless = yes`. One row
@@ -190,6 +209,8 @@ date, until an adapter exists. Treat those as claims, not checks.
 python3 framework/scripts/ats_probe.py framework/ats_boards/data/ats/*.csv
 python3 framework/scripts/ats_probe.py framework/ats_boards/data/ats/workday.csv --only "Company Name"
 python3 framework/scripts/ats_probe.py framework/ats_boards/data/ats/*.csv --only-unchecked     # just the rows never checked
+# --only-unchecked skips ANY row that has a check date, including one the probe marked `unknown`;
+# to retry such a row, clear its last_checked or run it with --only "Company Name"
 python3 framework/scripts/build_ats_index.py
 ```
 

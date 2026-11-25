@@ -75,6 +75,7 @@ MAX_WORKERS = 16
 MIN_DELAY = 1.0
 FIELDS = ["company", "source", "careers_url", "host", "board_id", "site", "front_end",
           "browserless", "open_jobs", "job_fetch_ok", "last_checked", "method", "notes"]
+RESERVED_SOURCES = {"identify_validation"}      # files in data/ that are not an overview
 REQUIRED_IDS = {"workday": ("board_id", "site"), "oracle": ("board_id",), "eightfold": ("board_id",)}  # leak-scan: allow
 ADAPTERS = {"workday", "oracle", "eightfold", "amazon-jobs"}  # leak-scan: allow
 CAREER_TEXT = re.compile(r"\b(careers?|jobs|join (?:us|our team)|work (?:with|for) us|employment|opportunities)\b", re.I)
@@ -592,7 +593,7 @@ def merge(results, outdir, source):
             missing = [k for k in REQUIRED_IDS.get(system, ()) if f and not row[k]]
             if f:
                 row["method"] = trunc(f"identified {date.today().isoformat()} by script, {f['rung']}: {f['url'][:120]}", 300)
-                notes = []
+                notes = [f"Identified by script ({f['rung']}): {f['url'][:140]}."]
                 if f["ats"] == "eightfold":
                     notes.append("board_id is the employer's domain, taken from its website; the probe confirms it.")
                 if len(found) > 1:
@@ -674,6 +675,10 @@ def main(argv):
     if opts["--merge"]:
         if not opts["--source"]:
             print("ats_identify: --merge needs --source, the name of the list these employers came from")
+            return 2
+        if not re.fullmatch(r"[a-z0-9_]{1,40}", opts["--source"]) or opts["--source"] in RESERVED_SOURCES:
+            print("ats_identify: --source must be lowercase letters, digits and underscores (it names a file), "
+                  f"and not one of {sorted(RESERVED_SOURCES)}")
             return 2
         if in_public(opts["--merge"]) and not flags["--public-list"]:
             print("ats_identify: refusing to merge into the PUBLIC repository.\n"

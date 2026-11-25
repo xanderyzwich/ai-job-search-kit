@@ -16,10 +16,13 @@ Usage:
 """
 import csv
 import io
+import re
 import sys
 from pathlib import Path
 
 DATA = Path(__file__).resolve().parent.parent / "ats_boards" / "data"
+SOURCE_NAME = re.compile(r"[a-z0-9_]{1,40}")
+RESERVED = {"identify_validation"}           # a source is a file name: it must not collide with other files in data/
 COLUMNS = ["company", "ats", "browserless", "open_jobs", "job_fetch_ok",
            "last_checked", "method", "careers_url", "notes"]
 
@@ -27,12 +30,19 @@ COLUMNS = ["company", "ats", "browserless", "open_jobs", "job_fetch_ok",
 def build():
     """{source: (csv text, row count)} for every source present in the working files."""
     by_source = {}
+    blanks = []
+    bad = []
     for path in sorted((DATA / "ats").glob("*.csv")):
         with open(path, newline="", encoding="utf-8-sig") as fh:
             for r in csv.DictReader(fh):
                 src = r.get("source") or ""
-                if src:
+                if src and (not SOURCE_NAME.fullmatch(src) or src in RESERVED):
+                    bad.append(f"{path.stem}: {r.get('company', '?')} ({src!r})")
+                elif src:
                     by_source.setdefault(src, []).append({**{c: r.get(c, "") for c in COLUMNS}, "ats": path.stem})
+                else:
+                    blanks.append(f"{path.stem}: {r.get('company', '?')}")
+    build.blanks, build.bad = blanks, bad
     out = {}
     for src, rows in by_source.items():
         rows.sort(key=lambda r: (r["company"].lower(), r["ats"]))
@@ -47,6 +57,13 @@ def build():
 def main(argv):
     built = build()
     stale = []
+    if build.bad:
+        print("build_ats_index: invalid `source` value (lowercase letters, digits, underscores; not reserved): "
+              + "; ".join(build.bad[:5]))
+        return 2
+    if build.blanks:
+        print(f"build_ats_index: {len(build.blanks)} row(s) have no `source` and are left out of every overview: "
+              + "; ".join(build.blanks[:5]))
     for src, (text, n) in sorted(built.items()):
         target = DATA / f"{src}.csv"
         if "--check" in argv:
@@ -61,7 +78,7 @@ def main(argv):
     if stale:
         print(f"build_ats_index: out of date, rebuild: {', '.join(stale)}")
         return 1
-    return 0
+    return 1 if (build.blanks and "--check" in argv) else 0
 
 
 if __name__ == "__main__":

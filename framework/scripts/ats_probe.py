@@ -5,8 +5,8 @@ The working files (framework/ats_boards/data/ats/<system>.csv, one per job-board
 system) answer "which board does this employer run, and can a script search it
 without a browser?" This script is the only thing that fills in the answer
 columns, so a value there always has a date and a method behind it. Nothing is
-inferred from a page that merely looks right. The single overview file
-(data/fortune_500.csv) is generated from these by build_ats_index.py.
+inferred from a page that merely looks right. The overview files
+(data/<source>.csv, one per published list) are generated from these by build_ats_index.py.
 
 WHAT COUNTS AS SEARCHABLE. A board is `yes` only when BOTH worked on the day of
 the check: an anonymous search that returned a total, and a fetch of one real
@@ -276,7 +276,7 @@ def probe_file(path, only, dry, pause, unchecked_only=False):
     if adapter is None:
         print(f"{path.name}: no adapter for '{ats}', left as it is")
         return 0
-    with open(path, newline="", encoding="utf-8") as fh:
+    with open(path, newline="", encoding="utf-8-sig") as fh:
         reader = csv.DictReader(fh)
         fields = list(reader.fieldnames or [])
         rows = list(reader)
