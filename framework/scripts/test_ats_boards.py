@@ -41,6 +41,19 @@ def rows(path):
         return list(csv.DictReader(fh))
 
 
+def stand_in_repo(case):
+    """A temp folder takes the repository's place for the boundary guard (ats_common.REPO_ROOT),
+    so a test of that guard can never write into the real tree: if the guard regresses, the
+    stray files land in the temp folder. Restored when the test ends."""
+    root = Path(tempfile.mkdtemp()).resolve()
+    (root / "private").mkdir()
+    (root / "framework" / "ats_boards" / "data" / "ats").mkdir(parents=True)
+    real = common.REPO_ROOT
+    common.REPO_ROOT = root
+    case.addCleanup(setattr, common, "REPO_ROOT", real)
+    return root
+
+
 def run(name, site, pages):
     """Identify `name` against `pages` {url: (status, body)}; returns (result, urls requested)."""
     pages = dict(pages)
@@ -208,14 +221,26 @@ class InputsAndMerge(unittest.TestCase):
             self.assertEqual(rc, 2, bad)
 
     def test_merging_into_the_public_framework_folder_is_refused(self):
+        # a stand-in repository, and a list with no employer in it: were the guard to regress,
+        # nothing is contacted and nothing can reach the real map
+        root = stand_in_repo(self)
+        target = root / "framework" / "ats_boards" / "data" / "ats"
         lst = tempfile.mkdtemp() + "/l.csv"
         with open(lst, "w") as fh:
-            fh.write("company,website\nAcme,acme.example.com\n")
+            fh.write("company,website\n")
+        for merge in (target, root / "private" / ".." / "framework" / "ats_boards" / "data" / "ats"):
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                rc = ident.main(["x", lst, "--out", lst + ".out", "--merge", str(merge), "--source", "s"])
+            self.assertEqual(rc, 2)
+            self.assertIn("refusing to merge into the PUBLIC repository", buf.getvalue())
+        self.assertEqual(list(target.iterdir()), [])
+        self.assertFalse(os.path.exists(lst + ".out"))
+        # the same folder under the stand-in's private/ is accepted, so the refusal above is the guard's
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
-            rc = ident.main(["x", lst, "--out", lst + ".out", "--merge", str(HERE.parent / "ats_boards" / "data" / "ats"), "--source", "s"])
-        self.assertEqual(rc, 2)
-        self.assertIn("refusing", buf.getvalue())
+            rc = ident.main(["x", lst, "--out", lst + ".out", "--merge", str(root / "private" / "ats_boards"), "--source", "s"])
+        self.assertEqual(rc, 0, buf.getvalue())
 
 
 class ProbeNeverOverstates(unittest.TestCase):
@@ -334,7 +359,7 @@ class RoundFourRegressions(unittest.TestCase):
         self.assertIn("company", buf.getvalue())
 
     def test_results_inside_the_public_repo_are_refused_and_not_written(self):
-        root = HERE.parent.parent
+        root = stand_in_repo(self)                           # never the real tree: see stand_in_repo
         target = root / "results_should_not_exist.csv"
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
@@ -1033,7 +1058,9 @@ class MarkingABoard(unittest.TestCase):
                 raise OSError("disk full")
             return real_write(*a, **k)
 
-        def append_fails(*a, **k):
+        def append_fails(ats_dir, *a, **k):
+            with open(common.log_path(ats_dir), "ab") as fh:        # half a line lands before the failure: the
+                fh.write(b"2026-01-01,Half a line,")                # log has to be put back too, not only the rows
             raise OSError("disk full")
         try:
             common.write_rows = second_write_fails

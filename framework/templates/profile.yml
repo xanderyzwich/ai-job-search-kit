@@ -57,12 +57,14 @@ constraints:
   accept_and_continue: ""           # optional: whether accepting an offer ends the search
   lateral_ok: true                  # would you take a lateral move for the right role?
   no_relocation_to: []              # list of states/regions you won't move to, if any — leave [] if none
+  excluded_employers: []            # optional: employers you never apply to. A sweep of the board map skips them with no request made
   relocation_reason: ""             # why, if it matters (purchasing power, family, etc)
   travel: ""                        # e.g. "no recurring travel; one-time onboarding trips fine"
 
 role_criteria:
   seniority: []                     # e.g. ["Senior", "Staff", "Principal"]
-  level_avoid: ""                   # optional: level words in a title the owner will not submit to; harvest drops them before scoring
+  level_avoid: ""                   # optional: the level rule in prose (which title levels you will not submit to, and why)
+  level_avoid_words: []             # optional: the same rule as a list, and the one a harvest applies (keep the prose above in step with it). A listing whose title holds one of these words is dropped at harvest, before scoring. Quote a bare no, yes, on, off or number
   scope: ""                         # e.g. "hands-on with architectural influence, IC or PC, not pure management"
   domain: ""                        # e.g. "backend / platform / distributed systems"
   title_is_secondary_to: []         # what actually matters more than the title — e.g. ["compensation", "scope"]

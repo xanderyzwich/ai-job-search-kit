@@ -156,6 +156,10 @@ answered by a human re-reading the file, and so it mostly does not get asked.
 
 **`scripts/fetch_jds.py` pulls postings into a cache and exits non-zero below
 `--require-rate`.** Two rules travel with it, both bought by the same failure.
+(A harvest of the public ATS board map is fetched with
+`framework/scripts/ats_fetch_postings.py` instead: those postings are JSON from
+each system's own API, which `fetch_jds.py` cannot read. It fills a cache of the
+same shape and keeps the same gate, so both rules below hold for it too.)
 
 **TRIAGE BEFORE YOU FETCH. Do not hand it the whole harvest.** Card data —
 title, url, snippet — is enough to drop obvious misses, and fetching several

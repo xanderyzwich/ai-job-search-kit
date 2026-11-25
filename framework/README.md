@@ -22,8 +22,11 @@ No personal data lives anywhere in `framework/`.
   live, confirmed, recorded, removed) and `scripts/ats_probe.py` (verdicts; it skips a verdict recorded
   through the marker). A board seen gone is marked `retired`, not deleted; only `removed`, for a row that
   was never that employer's board, deletes one, and it is logged. Every change adds a line to an
-  append-only log, `scripts/validate_ats_boards.py` checks the whole map at each close, and the overviews (one per published list) by `scripts/build_ats_index.py`; read its README before editing. An instance may keep
-  its own smaller boards privately in the same shape; nothing reads that automatically yet.
+  append-only log, `scripts/validate_ats_boards.py` checks the whole map at each close, and the overviews (one per published list) by `scripts/build_ats_index.py`; read its README before editing. `scripts/ats_harvest.py` sweeps the map
+  for the employers an owner picks and `scripts/ats_fetch_postings.py` fetches the postings that survive dedup
+  (both read the map's adapters and neither writes the map; how each system is asked lives once, in
+  `scripts/ats_adapters.py`), and `skills/ats-board-sweep.md` is the method. An instance may keep
+  its own smaller boards privately in the same shape; nothing reads that automatically (the harvester does when given `--data`).
 - **`templates/`** — the canonical shape of every file type that has one
   (company brief, profile, experience summary, tracker schema, resume
   content, session init, feedback, and the per-surface skill shape used for

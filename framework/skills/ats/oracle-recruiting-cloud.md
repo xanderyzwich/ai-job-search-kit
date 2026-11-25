@@ -4,7 +4,7 @@
 Cloud — `*.fa.*.oraclecloud.com/hcmUI/CandidateExperience/...`, or a branded
 careers host whose HTML or redirect chain mentions `oraclecloud.com`.
 
-**Known sites:** `framework/ats_boards/data/ats/oracle.csv` lists large employers' hosts and site numbers with the date each was last probed; sweep the rows with `browserless = yes` and `board_status = live`, and skip any row whose `board_status` is `retired`. <!-- leak-scan: allow -->
+**Known sites:** `framework/ats_boards/data/ats/oracle.csv` lists large employers' hosts and site numbers with the date each was last probed; sweep the rows with `browserless = yes` and `board_status = live`, and skip any row whose `board_status` is `retired`. `framework/scripts/ats_harvest.py` does that sweep for the employers the owner picks (method: `framework/skills/ats-board-sweep.md`); what this API is known to do is `CAPABILITIES` in `framework/scripts/ats_adapters.py`, and a capability first seen to work is recorded in this file before it is changed there. <!-- leak-scan: allow -->
 
 **Overlay:** if the instance has `skills/ats/oracle-recruiting-cloud.md`, read it too — it holds that search's filters, verdicts (for example "do not sweep") and results. <!-- leak-scan: allow -->
 

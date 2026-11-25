@@ -90,6 +90,8 @@ ai-job-search-kit/
 │   │                                  probe_logs/ (the dated probe history behind each
 │   │                                  board or ATS skill), answers/ (copy-and-paste
 │   │                                  application answers, one file per company),
+│   │                                  ats_boards/ (optional: this search's terms and
+│   │                                  per-board notes for sweeping the public board map),
 │   │                                  and dashboard/ — every rendered view the
 │   │                                  candidate reads (calendar, contact index,
 │   │                                  funnel, application history), committed so

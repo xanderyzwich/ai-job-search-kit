@@ -76,6 +76,13 @@ to your search, one lane is fine, just leave the other's title list empty).
 Fill this in first; everything else in the system references it rather than
 restating your numbers.
 
+Later, if you sweep large employers' own boards from the public board map
+(`framework/skills/ats-board-sweep.md`), two optional lists in this file are
+what that sweep drops on (`role_criteria.level_avoid_words`,
+`constraints.excluded_employers`), and the search terms come from a file you
+write yourself, `private/data/ats_boards/terms.txt`, one term per line. Nothing
+creates that file for you and there is no template: the terms are your search.
+
 ## 4. Generate `experience_summary.md` — the part that isn't mechanical
 
 This is the one file that can't be filled in quickly. It's the source of

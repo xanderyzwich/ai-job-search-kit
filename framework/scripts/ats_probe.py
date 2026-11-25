@@ -36,7 +36,8 @@ stays retired, with no verdict). And a row that someone retires, records or corr
 run is in flight keeps that mark: each write re-reads the row under the folder's lock first.
 
 A TRANSIENT FAILURE CHANGES NOTHING. A network error, a 5xx, a 429 that outlasted
-the backoff, or an adapter crash on an odd response says nothing about whether the
+the backoff (it is retried no sooner than its Retry-After asks, and not at all when
+that is more than two minutes), or an adapter crash on an odd response says nothing about whether the
 board is searchable, so the row keeps its earlier verdict and date and the run
 prints what happened. Overwriting a good verdict with "unknown" because a server
 had a bad minute, and stamping today's date on it, would be a false check. (A
@@ -46,7 +47,8 @@ cause may be this machine's trust store or a proxy, not the board.)
 
 ADAPTERS (named by the FILE, e.g. workday.csv): workday, oracle, eightfold,  # leak-scan: allow
 amazon-jobs. A file of any other system is left exactly as it is; the script
-never guesses.
+never guesses. How each system is asked and read (the requests, the parsing, the
+reporting caps) is defined once, in ats_adapters.py, which the harvester shares.
 
 WHAT THIS SCRIPT WRITES. Only a row's verdict columns (browserless, verdict_source = probe,
 open_jobs, job_fetch_ok, last_checked, method) and the board status that follows from them:
@@ -73,7 +75,9 @@ Usage:
                     new rows does not re-contact boards that already have a verdict
   --dry-run  print what would be probed, write nothing
   --delay    seconds between requests (default 1.5, floor 1.0). Be slow: these
-             are other people's servers.
+             are other people's servers. A system with its own floor in
+             ats_adapters.CAPABILITIES (`min_delay`) is never asked faster than that,
+             whatever --delay says and when it is left out; the run says when it raised it.
 An option this script does not know is refused (exit 2), never ignored: a mistyped --dry-run
 must not turn into a real run.
 
@@ -81,26 +85,23 @@ Each file is rewritten after EVERY row (temp file, then rename), so an interrupt
 or a crash keeps the work already done. CRLF, column order preserved.
 """
 import csv
-import json
-import os
-import re
 import sys
 import time
-import urllib.error
-import urllib.parse
-import urllib.request
 from datetime import date
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import ats_adapters as adapters  # noqa: E402
 import ats_common as common  # noqa: E402
 
-UA = "ai-job-search-kit-ats-probe/1.0 (anonymous read-only board check; see the project README)"
 OWNED = common.VERDICT + ("board_status", "status_on")
 MIN_DELAY = 1.0
 HAND_RECORDED = "recorded "      # a method that begins so was written by a person or a browser pass, not by this script
-HOST_RE = re.compile(r"^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$")
-IP_RE = re.compile(r"^\d+(\.\d+){3}$")
+# The requests, the parsing and the caps live in ats_adapters.py, shared with the harvester.
+# `call` is a name of THIS module on purpose: every probe passes it to the adapter, so the
+# one HTTP function the probe uses can be replaced in one place (the offline tests do).
+UA, call, CAPS = adapters.UA, adapters.call, adapters.CAPS
+is_transient, jload, seg, valid_host = adapters.is_transient, adapters.jload, adapters.seg, adapters.valid_host
 
 
 class Result:
@@ -109,40 +110,6 @@ class Result:
     def __init__(self, verdict="unknown", total="", fetched="", method="", transient=False, tls=False):
         self.verdict, self.total, self.fetched = verdict, total, fetched
         self.method, self.transient, self.tls = method, transient, tls
-
-
-def call(url, body=None, accept="application/json", tries=3):
-    """(status, text, final_url). status 0 = network error, -1 = TLS certificate
-    would not verify. A 429 is retried
-    after Retry-After (or a growing backoff), never faster."""
-    for attempt in range(tries):
-        headers = {"User-Agent": UA, "Accept": accept}
-        data = None
-        if body is not None:
-            data = json.dumps(body).encode()
-            headers["Content-Type"] = "application/json"
-        try:
-            req = urllib.request.Request(url, data, headers)
-            with urllib.request.urlopen(req, timeout=30) as r:
-                return r.status, r.read(3_000_000).decode("utf8", "replace"), r.geturl()
-        except urllib.error.HTTPError as e:
-            if e.code == 429 and attempt < tries - 1:
-                try:
-                    wait = min(int(e.headers.get("Retry-After", "")), 60)
-                except (TypeError, ValueError):
-                    wait = 8 * (attempt + 1)
-                time.sleep(max(wait, 8))
-                continue
-            return e.code, e.read(400).decode("utf8", "replace"), url
-        except Exception as e:  # DNS, timeout, TLS
-            # a certificate that will not verify is repeatable, not a bad minute: -1,
-            # so it is recorded on the row. Verification is NEVER switched off.
-            return (-1 if "CERTIFICATE_VERIFY_FAILED" in str(e) else 0), str(e)[:100], url
-    return 429, "backoff exhausted", url
-
-
-def is_transient(status):
-    return status == 0 or status == 429 or status >= 500
 
 
 def search_failed(status, what):
@@ -171,118 +138,43 @@ def fetch_result(total, ok, method, status=None, note=""):
     return Result("partial", t, "no", f"{method} ({why})")
 
 
-def jload(text):
-    try:
-        return json.loads(text)
-    except ValueError:
-        return None
-
-
-def seg(value):
-    """One URL path segment, encoded; a CSV value cannot add a path or a host."""
-    return urllib.parse.quote(str(value), safe="")
+def probe_system(ats, row, pause):
+    """One search with an EMPTY query and one row asked for, then a fetch of the posting that
+    search itself returned. The adapter builds and reads both requests."""
+    a = adapters.ADAPTERS[ats]
+    page = a.search(row, limit=1, call=call)
+    if page.status != 200:
+        return search_failed(page.status, a.label)
+    if not page.shape_ok:
+        return Result("unknown", method=f"{a.name} search returned an unexpected shape")
+    key = a.first_key(page)
+    if not a.usable(key):
+        return fetch_result(page.total, False, a.method, note="no fetchable id in the search result")
+    time.sleep(pause)
+    post = a.fetch(row, {"fetch_key": key}, call=call)
+    return fetch_result(page.total, post.ok, a.method, post.status, "" if post.status != 200 else a.fetch_miss)
 
 
 def probe_workday(row, pause):
-    base = f"https://{row['host']}/wday/cxs/{seg(row['board_id'])}/{seg(row['site'])}"
-    st, body, _ = call(base + "/jobs", {"appliedFacets": {}, "limit": 1, "offset": 0, "searchText": ""})
-    if st != 200:
-        return search_failed(st, "workday")
-    d = jload(body)
-    if not isinstance(d, dict):
-        return Result("unknown", method="workday search returned an unexpected shape")
-    total, posts = d.get("total"), d.get("jobPostings") or []
-    method = "workday cxs POST search + GET posting"
-    path = posts[0].get("externalPath", "") if posts and isinstance(posts[0], dict) else ""
-    if not path.startswith("/job/"):
-        return fetch_result(total, False, method, note="no fetchable id in the search result")
-    time.sleep(pause)
-    st2, body2, _ = call(base + path)
-    p = jload(body2) if st2 == 200 else None
-    ok = isinstance(p, dict) and isinstance(p.get("jobPostingInfo"), dict)
-    return fetch_result(total, ok, method, st2, "" if st2 != 200 else "fetch did not parse as a posting")
+    return probe_system("workday", row, pause)
 
 
 def probe_oracle(row, pause):  # leak-scan: allow
-    root = f"https://{row['host']}/hcmRestApi/resources/latest"
-    site = seg(row["board_id"])
-    # without the expand the response carries the total but no requisition list,
-    # which reads as "nothing to fetch" and silently caps every row at partial
-    url = (f"{root}/recruitingCEJobRequisitions?onlyData=true&"
-           f"expand=requisitionList.secondaryLocations&"
-           f"finder=findReqs;siteNumber={site},limit=1")
-    st, body, _ = call(url)
-    if st != 200:
-        return search_failed(st, "oracle")  # leak-scan: allow
-    d = jload(body)
-    items = d.get("items") if isinstance(d, dict) else None
-    if not isinstance(items, list) or not items or not isinstance(items[0], dict):
-        return Result("unknown", method="oracle search returned an unexpected shape")  # leak-scan: allow
-    total, reqs = items[0].get("TotalJobsCount"), items[0].get("requisitionList") or []
-    method = "oracle hcmRestApi findReqs + ById"  # leak-scan: allow
-    rid = reqs[0].get("Id") if reqs and isinstance(reqs[0], dict) else None
-    if not rid:
-        return fetch_result(total, False, method, note="no fetchable id in the search result")
-    time.sleep(pause)
-    st2, body2, _ = call(f'{root}/recruitingCEJobRequisitionDetails?expand=all&onlyData=true&'
-                         f'finder=ById;Id="{seg(rid)}",siteNumber={site}')
-    p = jload(body2) if st2 == 200 else None
-    got = p.get("items") if isinstance(p, dict) else None
-    ok = isinstance(got, list) and bool(got)
-    return fetch_result(total, ok, method, st2, "" if st2 != 200 else "fetch returned no posting")
+    return probe_system("oracle", row, pause)  # leak-scan: allow
 
 
 def probe_eightfold(row, pause):
-    host, domain = row["host"], seg(row["board_id"])
-    st, body, _ = call(f"https://{host}/api/pcsx/search?domain={domain}&query=&start=0")
-    if st != 200:
-        return search_failed(st, "eightfold pcsx")
-    d = jload(body)
-    data = d.get("data") if isinstance(d, dict) else None
-    if not isinstance(data, dict):
-        return Result("unknown", method="eightfold search returned an unexpected shape")
-    total, posts = data.get("count"), data.get("positions") or []
-    method = "eightfold pcsx search + position_details"
-    pid = posts[0].get("id") if posts and isinstance(posts[0], dict) else None
-    if not pid:
-        return fetch_result(total, False, method, note="no fetchable id in the search result")
-    time.sleep(pause)
-    st2, body2, _ = call(f"https://{host}/api/pcsx/position_details?position_id={seg(pid)}&domain={domain}")
-    p = jload(body2) if st2 == 200 else None
-    ok = isinstance(p, dict) and isinstance(p.get("data"), dict) and bool(p["data"])
-    return fetch_result(total, ok, method, st2, "" if st2 != 200 else "fetch did not parse as a posting")
+    return probe_system("eightfold", row, pause)
 
 
 def probe_amazon(row, pause):
-    host = row["host"] or "www.amazon.jobs"
-    st, body, _ = call(f"https://{host}/en/search.json?base_query=&result_limit=1")
-    if st != 200:
-        return search_failed(st, "amazon-jobs")
-    d = jload(body)
-    if not isinstance(d, dict):
-        return Result("unknown", method="amazon-jobs search returned an unexpected shape")
-    total, jobs = d.get("hits"), d.get("jobs") or []
-    method = "amazon-jobs search.json + posting page"
-    jp = jobs[0].get("job_path", "") if jobs and isinstance(jobs[0], dict) else ""
-    if not jp.startswith("/"):
-        return fetch_result(total, False, method, note="no fetchable id in the search result")
-    time.sleep(pause)
-    st2, _, final = call(f"https://{host}{jp}", accept="text/html")
-    f = urllib.parse.urlparse(final)
-    # a redirect to a login or home page also answers 200; the page must be the posting
-    ok = st2 == 200 and f.netloc == host and f.path.rstrip("/") == jp.split("?")[0].rstrip("/")
-    return fetch_result(total, ok, method, st2, "" if st2 != 200 else "fetch landed on a different page")
+    return probe_system("amazon-jobs", row, pause)
 
 
 ADAPTERS = {"workday": probe_workday, "oracle": probe_oracle,  # leak-scan: allow
             "eightfold": probe_eightfold, "amazon-jobs": probe_amazon}
-CAPS = {"workday": (2000,), "amazon-jobs": (10000,)}
 REQUIRED = common.ADAPTER_IDS
-assert set(ADAPTERS) == set(REQUIRED), "an adapter and its required ids must be declared together"
-
-
-def valid_host(host):
-    return bool(host) and bool(HOST_RE.match(host)) and not IP_RE.match(host) and "." in host
+assert set(ADAPTERS) == set(REQUIRED) == set(adapters.ADAPTERS), "an adapter and its required ids must be declared together"
 
 
 def hand_recorded(row):
@@ -311,6 +203,12 @@ def probe_file(path, only, dry, pause, unchecked_only=False, force=False):
 
     today = date.today().isoformat()
     probed = 0
+    # the harvester and the posting fetcher hold each system to the same floor (one definition)
+    floor = adapters.CAPABILITIES[ats]["min_delay"]
+    if floor > pause:
+        if not dry:
+            print(f"{path.name}: pace raised from {pause}s to this system's floor of {floor}s")
+        pause = floor
     for row in rows:
         if only and row["company"].lower() != only:
             continue
@@ -398,7 +296,8 @@ def probe_file(path, only, dry, pause, unchecked_only=False, force=False):
         if was_retired and answered:
             entries.append({"company": row["company"], "system": ats, "host": row["host"], "event": "revived",
                             "by": "probe", "detail": "a forced probe found the retired board answering again"})
-        common.append_log(path.parent, entries)
+        with common.locked(path.parent):               # a mark's rollback rewrites the log from a copy it read under this lock
+            common.append_log(path.parent, entries)
         print(f"{row['company']:<28} {ats:<11} {res.verdict:<13} jobs={res.total!s:<6} "
               f"fetch={res.fetched or '-':<4} {method}", flush=True)
         time.sleep(pause)

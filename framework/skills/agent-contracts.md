@@ -96,10 +96,24 @@ Shapes below are the minimum. Add fields freely; never drop one.
 `screened` and `already_known` **cannot be recovered later** — the tracker keeps
 only survivors. `already_known` is free: the agent hits those collisions anyway.
 
+**When a script did the harvest** (`framework/scripts/ats_harvest.py`, for boards
+in the public ATS map), the rows are not returned: they are `harvest.json` on
+disk, and each record carries these eight fields under these names, plus the
+fields the fetch step needs (`system`, `host`, `board_id`, `site`, `title`,
+`job_id`, `query`, `api_url`, `fetch_key`). A search result does not say what a
+posting pays or whether it is remote, so `comp` is blank and `remote` and `live`
+are `unknown` until the posting is read. `screened` is `totals.screened` in
+`harvest_report.json`; `already_known` is the coordinator's count from the dedup
+step, which no script does.
+
 **fetch / browser-JD** — a manifest, never the text.
 ```
 { "written": ["temp/<sweep_id>/<id>.txt"], "failed_urls": [], "error": "" }
 ```
+For those same boards `framework/scripts/ats_fetch_postings.py` is the fetch: the
+cache folder it fills is `written`, and its `fetch_failures.jsonl` is
+`failed_urls`.
+
 Acquire raw text. **Never use a summarising fetch tool for anything that will be
 scored** — a summary erases requirement counts and the signals that expose an
 inflated score, and it still reads like a posting, so the substitution is

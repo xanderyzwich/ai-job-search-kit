@@ -674,14 +674,7 @@ def main(argv):
     if not 1 <= workers <= MAX_WORKERS or delay < MIN_DELAY:
         print(f"ats_identify: --workers must be 1-{MAX_WORKERS} and --delay at least {MIN_DELAY}s")
         return 2
-    root = Path(__file__).resolve().parent.parent.parent
-
-    def in_public(path):
-        """Inside this repository but not under private/ (which is its own, unpublished repo)."""
-        rp = Path(path).resolve()
-        inside = rp == root or root in rp.parents
-        private = (root / "private") == rp or (root / "private") in rp.parents
-        return inside and not private
+    in_public = common.in_public_repo       # shared with the harvester: one definition of the boundary
     if in_public(opts["--out"]) and not flags["--public-list"]:
         print("ats_identify: refusing to write results inside the PUBLIC repository (outside private/).\n"
               "  A list of employers is one `git add` from public. Use a path under private/ (for example\n"

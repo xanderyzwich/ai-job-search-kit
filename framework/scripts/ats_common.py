@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Shared shape of the ATS board map: the columns, the allowed values, and the observation log.
 
-Imported by ats_identify.py, ats_probe.py, ats_mark.py, build_ats_index.py and
-validate_ats_boards.py so the column list and the vocabularies exist in ONE place.
+Imported by ats_identify.py, ats_probe.py, ats_harvest.py, ats_fetch_postings.py, ats_mark.py,
+build_ats_index.py and validate_ats_boards.py so the column list and the vocabularies exist in ONE place.
 Not run on its own.
 
 A ROW HAS THREE PARTS, AND EACH HAS ONE KIND OF WRITER.
@@ -31,6 +31,10 @@ from datetime import date
 from pathlib import Path
 
 DATA = Path(__file__).resolve().parent.parent / "ats_boards" / "data"
+# The checkout this script lives in: the root `in_public_repo` measures from. A name of this
+# module on purpose, so a test can stand a temp folder in for the repository and a guard that
+# regresses writes there, never into the real tree.
+REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 
 FIELDS = ["company", "source", "careers_url", "host", "board_id", "site", "front_end",
           "board_status", "status_on",
@@ -67,22 +71,33 @@ PHONE = re.compile(r"(?:\(\d{3}\)\s*|\b\d{3}[.\-\s])\d{3}[.\-\s]\d{4}\b")
 MONEY = re.compile(r"[$\u20ac\u00a3]\s?\d")            # a currency sign and a digit: a pay figure, never a board fact
 # An AUTHOR speaking, not an employer's tagline quoted from its site ("Join our team", "We are
 # hiring", "We need you"). So: I or we followed by a past-tense verb (or one of a few present
-# ones an author uses), and my/our followed by something only a searcher owns.
+# ones an author uses), and my/our followed by something only a searcher owns. Three shapes
+# that are facts about a site and not an author are let through: text inside quotation marks
+# (a nav label such as 'My applications', an empty-state line such as "We found 0 jobs"), a
+# numeral after a label word ("Phase I completed"), and a host that begins `me.` or `me-`
+# ("redirects to me.example.com"). The address, phone and currency checks still read the
+# quoted text.
 _NOT_PAST = r"(?!(?:need|feed|seed|speed|succeed|exceed|proceed|breed|bleed|heed|embed)\b)"
 _PAST = _NOT_PAST + r"[a-z]+ed|saw|found|got|went|sent|wrote|took|read|ran|heard|knew|thought|believe|think|could|did"
-FIRST_PERSON = re.compile(r"\bI (?:" + _PAST + r"|was|am|have|had|will|would|can|made)\b|\bI'(?:ve|m|d|ll)\b"
+_LABELS = ("Phase", "Part", "Class", "Type", "Level", "Tier", "Stage", "Grade", "Series", "Section", "Title", "Group",
+           "Volume", "Chapter", "Category", "Schedule", "Appendix", "Article", "Step", "Zone")
+_NOT_NUMERAL = "".join(rf"(?<!{w} )" for w in _LABELS)      # "Phase I", "Level I": a Roman numeral, not a speaker
+QUOTED = re.compile(r'"[^"\n]*"|\u201c[^\u201d\n]*\u201d|\u2018[^\u2019\n]*\u2019|(?<!\w)\'[^\'\n]*\'(?!\w)')
+FIRST_PERSON = re.compile(_NOT_NUMERAL + r"\bI (?:" + _PAST + r"|was|am|have|had|will|would|can|made)\b|\bI'(?:ve|m|d|ll)\b"
                           r"|\b[Ww]e (?:" + _PAST + r"|were)\b"
                           r"|\b[Mm]y (?:earlier|own|note|notes|search|job search|sweep|tracker|application|applications|row|rows|"
                           r"recruiter|contact|contacts|resume|cv|interview|interviews|referral|manager|salary|offer|"
                           r"role|target|targets|list|shortlist)\b"
                           r"|\b[Oo]ur (?:earlier|own|note|notes|search|sweep|tracker|application|applications|row|rows)\b"
-                          r"|\b(?:for|to|told|sent|gave|emailed|called) me\b"
+                          r"|\b(?:for|to|told|sent|gave|emailed|called) me(?![\w-])(?!\.\w)"
                           r"|\b[Ss]earched for\b"
                           r"|\b[Ss]omeone must\b")
 
 
-def personal(text):
+def personal(text, kind="text"):
     """Why a piece of free text does not belong in a public file, or '' when it is fine.
+    `kind="id"` is for a cell that holds a URL or a board's id, where a run of digits shaped
+    like a phone number is part of the address and is not checked.
 
     A NET, NOT PROOF. It catches the shapes that are cheap to recognise (an address, a phone
     number, a currency amount, an author speaking in the first person); it cannot recognise a
@@ -91,13 +106,29 @@ def personal(text):
     lets through cannot be taken back."""
     if EMAIL.search(text):
         return "a contact address"
-    if PHONE.search(text):
+    if kind != "id" and PHONE.search(text):
         return "a phone number"
     if MONEY.search(text):
         return "a currency amount"
-    if FIRST_PERSON.search(text):
+    # a quotation is the site's words; what surrounds it is the writer's
+    if FIRST_PERSON.search(QUOTED.sub("quoted", text)):
         return "first-person text"
     return ""
+
+
+def in_public_repo(path):
+    """True for a path inside this repository but not under private/ (which is its own,
+    unpublished repository). The scripts that handle one person's employers, search terms or
+    results refuse such a path: a file there is one `git add` from public.
+
+    The path is resolved first, so a symlink or a `..` that leads into the public tree is
+    caught. THE LIMIT: it measures from the checkout this script lives in (REPO_ROOT). A second
+    clone or worktree of the public repository is "outside" to it and is not refused."""
+    root = REPO_ROOT
+    rp = Path(path).resolve()
+    inside = rp == root or root in rp.parents
+    private = (root / "private") == rp or (root / "private") in rp.parents
+    return inside and not private
 
 
 def bare_host(value):

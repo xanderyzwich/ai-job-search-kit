@@ -71,7 +71,8 @@ ai-job-search-kit/
 │   │                          of them from the files themselves
 │   ├── ats_boards/             reference data: which job board each large
 │   │                          employer runs and whether a script can search it
-│   │                          without a browser (a CSV plus how to probe it)
+│   │                          without a browser (per-system CSVs, a log, and
+│   │                          the scripts that probe and sweep them)
 │   └── templates/              starter versions of the files that have a
 │                              canonical shape (profile, experience summary,
 │                              tracker schema, resume content, session init,

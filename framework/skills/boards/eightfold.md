@@ -3,7 +3,7 @@
 **Load when:** sweeping an Eightfold-powered company careers board — any employer
 whose careers site runs Eightfold (classic) or Eightfold PCSX.
 
-**Known boards:** `framework/ats_boards/data/ats/eightfold.csv` lists large employers' Eightfold hosts and domains with the date each was last probed; sweep the rows with `browserless = yes` and `board_status = live`, and skip any row whose `board_status` is `retired`.
+**Known boards:** `framework/ats_boards/data/ats/eightfold.csv` lists large employers' Eightfold hosts and domains with the date each was last probed; sweep the rows with `browserless = yes` and `board_status = live`, and skip any row whose `board_status` is `retired`. `framework/scripts/ats_harvest.py` does that sweep for the employers the owner picks, on the PCSX generation only and never faster than the spacing below (method: `framework/skills/ats-board-sweep.md`); what this API is known to do is `CAPABILITIES` in `framework/scripts/ats_adapters.py`, and a capability first seen to work is recorded in this file before it is changed there.
 
 **Overlay:** if the instance has `skills/boards/eightfold.md`, read it too — it holds that search's filters, verdicts (for example "do not sweep") and results.
 

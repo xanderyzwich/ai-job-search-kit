@@ -52,6 +52,10 @@ DIRS = [
     "data/probe_logs",
     # data/answers/ is deliberately NOT created here: it is optional and holds
     # contact details, so it appears only when the owner starts using it.
+    # data/ats_boards/ is deliberately NOT created here either: it is optional
+    # (CONTRACT.md), its terms file is one person's search and has no template,
+    # and ats_harvest.py creates board_notes.csv with its header on the first
+    # real sweep of the board map.
     "scripts", "feedback", "resume", "temp",
 ]
 

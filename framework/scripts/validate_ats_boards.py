@@ -139,7 +139,7 @@ def validate(data):
                 if r[k] and ("/" in r[k] or " " in r[k]):
                     problems.append(f"{who}: {k} is not a bare host")
             for k in TEXT_COLUMNS:
-                why = common.personal(r[k])
+                why = common.personal(r[k], kind="id" if k in ("careers_url", "board_id", "site") else "text")
                 if why:
                     problems.append(f"{who}: {why} in {k}")
     seen, boards, sources = {}, {}, {}

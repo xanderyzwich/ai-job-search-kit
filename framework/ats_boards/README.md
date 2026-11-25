@@ -34,7 +34,10 @@ Every row needs a `source`; a row with a blank one is left out of every overview
 | `../scripts/ats_mark.py` | Everything a person, a browser pass or a sweep learns about one board goes through this: `filed`, `corrected`, `moved`, `retired`, `live`, `confirmed`, `recorded`, `removed`. It takes the `data/ats` folder itself (the validator and the index builder take `data`, one level up). It checks everything first (the company name, hosts, ids, the URL, the detail, one source per employer, one employer per board) and refuses bad input without changing anything; then it updates the row and adds a log line, all or nothing. Its check for personal text (an address, a phone number, a currency amount, first-person wording) is a net for the obvious shapes, not the rule: the rule is one fact about the public site, and a log line cannot be taken back. |
 | `../scripts/validate_ats_boards.py` | Reads every working file and the log and reports anything malformed (columns, values, duplicates, a `yes` that is not earned, a stale overview). Runs at every close; run it yourself after any change. `validate_ats_boards.py <data dir>` checks a copy or a private folder of the same shape. |
 | `../scripts/ats_common.py` | The one definition of the columns and vocabularies, shared by the scripts. |
-| `../scripts/test_ats_boards.py` | Offline tests for all of these (`python3 -m unittest` from `framework/scripts/`; no network). Run them after changing any of them. |
+| `../scripts/ats_adapters.py` | The one definition of how each searchable system is asked and read: the search and posting-fetch requests, the response parsing, where a posting carries its description, how a 429 is waited out, and `CAPABILITIES` (what each API is known to do). The probe, the harvester and the posting fetcher all use it; the request and capability tables below are rendered from it. |
+| `../scripts/ats_harvest.py` | Sweeps the map: searches the boards of the employers an owner picked for that owner's terms and writes the listings to a private folder. `--list` prints the rows a script can search today. It reads these files and never writes them (see "Sweeping from the map"). |
+| `../scripts/ats_fetch_postings.py` | The step after a harvest: fetches the postings a harvest kept (or the ones the coordinator lists after dedup) through the same adapters and writes each job description to a private cache, with a completion gate. It never reads or writes these files. |
+| `../scripts/test_ats_boards.py`, `../scripts/test_ats_harvest.py`, `../scripts/test_ats_fetch_postings.py` | Offline tests: the first covers the identifier, the probe, the marker, the index and the validator, the second the adapters and the harvester, the third the posting fetcher (`python3 -m unittest test_ats_boards test_ats_harvest test_ats_fetch_postings` from `framework/scripts/`; no network, and every boundary-guard test runs against a temp folder standing in for the repository). Run them after changing any of these scripts. |
 | `../scripts/ats_probe.py` | Step two: the writer of a VERDICT (the hand-recorded exception is under "Rules" below) (`yes`, `partial`, `blocked`, `needs-browser`) and of the count, fetch result, date and method that go with it. Re-run it to re-verify; boards move. |
 | `data/identify_validation.csv` | A dated check of the identifier against fifty employers whose answers were known on that date: what it found, and a verdict per company. It is a record of that run; a later browser pass corrected a few of the reference answers, and the file is not rewritten. |
 | `../scripts/build_ats_index.py` | Regenerates one overview per `source` (`data/<source>.csv`) from the per-system files. `--check` reports whether they are current. An optional `<data dir>` first argument rebuilds a copy or a private folder of the same shape; anything else on the command line is refused and nothing is written. |
@@ -94,7 +97,7 @@ exists, not yet probed), **`unknown`** (system not identified, no adapter yet, o
   list, and later other published company lists, never from a private tracker or
   registry. An instance may keep its own smaller boards in a private folder of
   the same shape (one file per system, the same columns); nothing reads such a folder
-  automatically yet.
+  automatically (`ats_harvest.py --data <that folder>` sweeps it when asked).
 - **Names only from the list, and where they came from.** Company names, no rank numbers, no
   list text. Both lists are Wikipedia pages by Wikipedia contributors, licensed CC BY-SA 4.0
   (<https://creativecommons.org/licenses/by-sa/4.0/>), fetched 2026-11-24:
@@ -262,8 +265,10 @@ URL, the employer is already listed under another `--source`, or the board is al
 under another employer. A correction clears the row's verdict and its confirmation (both were
 about the wrong ids) and keeps how the board was identified.
 
-**When a system gets an adapter.** Add the adapter to `ats_probe.py` and its required ids to
-`ADAPTER_IDS` in `ats_common.py` (the probe refuses to start if the two disagree), add fixture
+**When a system gets an adapter.** Add the adapter and its `CAPABILITIES` entry to `ats_adapters.py`
+(only what was seen to work; anything else is `unproven`), its probe wrapper to `ats_probe.py` and its
+required ids to `ADAPTER_IDS` in `ats_common.py` (the probe refuses to start if the three disagree),
+add its rows to the two tables under "Reading a system's file" (a test compares them with the module), add fixture
 tests, then run the probe over that system's file: `--only-unchecked` picks up every row never
 checked, and nothing about how each row was identified or confirmed is touched. A row carrying
 a `recorded` verdict (a board that refused a script) is skipped unless forced by name.
@@ -279,20 +284,45 @@ equals a round cap (2,000 for Workday) is a floor.
 To sweep a system, read its file and keep the rows with `browserless = yes` (every such row
 is also `board_status = live`; the validator holds the two together). One row
 is one board; a company with several sites (a second Workday site, for example)
-has one row per site. The probe's own requests are the working recipe, with an
-EMPTY query so the total is the whole inventory:
+has one row per site. The requests below are the ones `ats_adapters.py` builds for a paged
+search, which is what the harvester sends. The probe sends the one-row form of the same
+request: no search term (so its total is the whole inventory), a limit of 1 where the request
+has one, and, for the one system whose request is sorted, no `offset` and no `sortBy`. `{query}`
+is the search term and `{offset}` the number of rows to skip:
 
 | System | Search | Fetch one posting |
 |---|---|---|
-| `workday` | `POST https://{host}/wday/cxs/{board_id}/{site}/jobs` with `{"appliedFacets":{},"limit":20,"offset":0,"searchText":""}`; page with `offset` | `GET https://{host}/wday/cxs/{board_id}/{site}{externalPath}` |
-| `oracle` | `GET https://{host}/hcmRestApi/resources/latest/recruitingCEJobRequisitions?onlyData=true&expand=requisitionList.secondaryLocations&finder=findReqs;siteNumber={board_id},limit=25` | `…/recruitingCEJobRequisitionDetails?expand=all&onlyData=true&finder=ById;Id="{Id}",siteNumber={board_id}` | <!-- leak-scan: allow -->
-| `eightfold` | `GET https://{host}/api/pcsx/search?domain={board_id}&query=&start=0` | `GET https://{host}/api/pcsx/position_details?position_id={id}&domain={board_id}` |
-| `amazon-jobs` | `GET https://{host}/en/search.json?base_query=&result_limit=25` | `GET https://{host}{job_path}` |
+| `workday` | `POST https://{host}/wday/cxs/{board_id}/{site}/jobs` with `{"appliedFacets":{},"limit":20,"offset":{offset},"searchText":"{query}"}`; page with `offset` | `GET https://{host}/wday/cxs/{board_id}/{site}{externalPath}` |
+| `oracle` | `GET https://{host}/hcmRestApi/resources/latest/recruitingCEJobRequisitions?onlyData=true&expand=requisitionList.secondaryLocations&finder=findReqs;siteNumber={board_id},limit=25,offset={offset},keyword={query},sortBy=POSTING_DATES_DESC`; page with `offset`; leave `keyword` out for the whole board | `GET https://{host}/hcmRestApi/resources/latest/recruitingCEJobRequisitionDetails?expand=all&onlyData=true&finder=ById;Id="{Id}",siteNumber={board_id}` | <!-- leak-scan: allow -->
+| `eightfold` | `GET https://{host}/api/pcsx/search?domain={board_id}&query={query}&start={offset}`; page with `start` | `GET https://{host}/api/pcsx/position_details?position_id={id}&domain={board_id}` |
+| `amazon-jobs` | `GET https://{host}/en/search.json?base_query={query}&result_limit=25`; first page only: no paging parameter is proven | `GET https://{host}{job_path}` |
 
-Be a polite client when you do: one request a second or slower, back off on a 429,
-and stop on a refusal. Some APIs stop counting at a round number (Workday at 2,000,
-Amazon at 10,000), so a total equal to that is a floor, and the rest of the board
-needs narrower queries (facets, locations) to see.
+What each API is known to do. **`unproven` means nothing in this repository has seen it work,
+not that the API cannot do it**; check it on a real board and record what was seen in the
+system's skill before changing the value in `ats_adapters.py`:
+
+| System | Keyword search | Location filter (server side) | Page size | Count cap | Paging | Pace floor | Posting description |
+|---|---|---|---|---|---|---|---|
+| `workday` | yes | unproven | 20 | 2,000 | `offset` | 1.0s, the tools' default floor | `jobPostingInfo.jobDescription` |
+| `oracle` | yes | unproven | 25 (up to 200) | none recorded | `offset` (rows stop at 10,000) | 1.0s, the tools' default floor | `items[0].ExternalDescriptionStr` | <!-- leak-scan: allow -->
+| `eightfold` | yes | unproven | 10 | none recorded | `start` | 2.5s, the spacing its skill records | `data.jobDescription` |
+| `amazon-jobs` | unproven | unproven | 25 | 10,000 | unproven | 1.0s, the tools' default floor | unproven |
+
+Both tables are rendered from `ats_adapters.py` and `test_ats_harvest.py` fails when they
+differ from it, so change the module and copy its rows here, never the other way round.
+No system has a proven server-side location parameter, so the harvester filters on the
+location text of each listing after the search. **Pace floor** is the fewest seconds between
+requests that the probe, the harvester and the posting fetcher hold a system to. Only one
+figure is a recorded one (the spacing that system's skill says ran clean after 429s on
+bursts); "the tools' default floor" is the tools' own minimum, not an observation, because
+nothing here has measured a pace for those systems. **Posting description** is where the
+posting fetch carries the job description, as the system's skill records it; the posting
+fetcher reads that field and fetches nothing for a system marked `unproven`.
+
+Be a polite client when you do: never faster than the system's pace floor above, wait out a
+429 for as long as it asks, and stop on a refusal. Some APIs stop counting at a round number
+(Workday at 2,000, Amazon at 10,000), so a total equal to that is a floor, and the rest of the
+board needs narrower search terms to see.
 
 Every system other than those four has no adapter yet (`successfactors`, `icims`, `greenhouse`,
 `avature`, `taleo`, `smartrecruiters`, `brassring`, `paradox`, `dayforce`, `ukg`, `adp`, `lever`,
@@ -303,6 +333,59 @@ as claims, not checks. Two things about SuccessFactors and front ends: a Success
 `career?company=X` URL answers for any value, so the employer's own career-site host is the
 checkable surface; and `ttcportals` rows name a hosted front end whose applicant system is not
 identified.
+
+## Sweeping from the map
+
+Three scripts, one step each: `../scripts/ats_probe.py` checks the picked boards on the day,
+`../scripts/ats_harvest.py` pulls the listings, and `../scripts/ats_fetch_postings.py` fetches
+the postings that survive dedup. The public files here say where each board is, private files
+say what to search for and whose boards, and everything found lands in a private folder. The
+method, end to end, is in `../skills/ats-board-sweep.md`; the short form, for one system:
+
+```bash
+# the candidates to show the owner (reads the map; no request)
+python3 framework/scripts/ats_harvest.py workday --list
+# re-check each picked board today (one board, one check)
+python3 framework/scripts/ats_probe.py framework/ats_boards/data/ats/workday.csv --only "Company Name"
+# the plan: which rows, which terms, how many requests at most (no request is made)
+python3 framework/scripts/ats_harvest.py workday --out private/temp/<sweep_id> --terms private/data/ats_boards/terms.txt \
+        --employers private/temp/<sweep_id>/employers.txt --notes private/data/ats_boards/board_notes.csv \
+        --sweep-id <sweep_id> --dry-run
+# then the same line without --dry-run; then, after dedup against the tracker, the postings
+python3 framework/scripts/ats_fetch_postings.py private/temp/<sweep_id>/harvest.json --cache private/temp/<sweep_id>/jd_cache \
+        --only private/temp/<sweep_id>/survivors.txt --dry-run
+```
+
+- **The harvester searches only rows with `browserless = yes` and `board_status = live`** whose
+  `last_checked` is no more than `--max-age-days` old (default 30; a backstop, the probe of the
+  picked rows on the day is the check). Any other row that was named is listed as skipped with
+  the reason and what to do next: the exact probe command where a re-check is the answer,
+  "leave it" where the board refused a script. A name this system's file does not hold is
+  reported, never guessed at, and a run with nothing left to search exits 2 and writes nothing.
+- **Neither script writes here.** A board that answers 404 or 410, or whose search is redirected
+  to another host (the redirect is not followed), is put in the report's `board_issues` with the
+  probe re-check and the `ats_mark.py ... retired` line to run if the re-check agrees, plus a
+  note for the case where the employer moved to another board. A refusal is listed there too;
+  the probe records that verdict itself. A timeout or a 5xx is reported and changes nothing.
+- **The employers are picked by the owner**, by name; there is no option that sweeps every
+  row. Terms come from a private file, and an empty one is refused: pulling a whole board is
+  the separate, explicit `--all`, still limited to `--max-pages` pages.
+- **One politeness for the probe, the harvester and the fetcher**: an identifying user agent, a
+  pause after every request (never under a second, and never under a system's `Pace floor`
+  above, whatever `--delay` says), a stop on a refusal (in the harvester and the fetcher, for
+  that host for the rest of the run), no sign-in, no bypass. A 429 is never retried sooner than
+  its `Retry-After` asks; the harvester and the fetcher wait it out once (at least 30 seconds),
+  and stop asking a board at its second 429 of the run or when one asks for more than two
+  minutes. The "at most N request(s)" each prints counts those re-asks. A total equal to a
+  count cap is reported as a floor.
+- **The end of a term's results is an empty or a short page**, not the reported total; when the
+  rows read fall short of the total, or the page limit ends the pull, the report's `truncated`
+  says so.
+- **Results are written after every board** (and every posting), so an interrupt keeps what
+  finished; the harvest report says `complete: false` until the run ends.
+- **Nothing private lands in a public path.** `--out`, `--terms`, `--notes`, `--employers`, and
+  the fetcher's harvest file, `--cache`, `--only` and `--failures`, are refused when they point
+  inside this repository outside `private/`.
 
 ## Probe and rebuild
 
@@ -317,5 +400,5 @@ python3 framework/scripts/build_ats_index.py
 python3 framework/scripts/validate_ats_boards.py        # after any change, and at every close
 ```
 
-Adapters exist for `workday`, `oracle`, `eightfold` and `amazon-jobs`; the system is <!-- leak-scan: allow -->
+Adapters exist for `workday`, `oracle`, `eightfold` and `amazon-jobs` (in `../scripts/ats_adapters.py`); the system is <!-- leak-scan: allow -->
 the file name. A file of any other system is left exactly as it is.

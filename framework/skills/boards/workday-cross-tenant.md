@@ -5,7 +5,7 @@ sweeping any Workday tenant's listings (`*.myworkdayjobs.com`).
 
 **Overlay:** if the instance has `skills/boards/workday-cross-tenant.md`, read it too — it holds that search's filters, verdicts (for example "do not sweep") and results.
 
-**Known tenants:** `framework/ats_boards/data/ats/workday.csv` lists large employers' Workday host, tenant and site with whether each answered an anonymous search and posting fetch, and the date checked; sweep the rows with `browserless = yes` and `board_status = live`.
+**Known tenants:** `framework/ats_boards/data/ats/workday.csv` lists large employers' Workday host, tenant and site with whether each answered an anonymous search and posting fetch, and the date checked; sweep the rows with `browserless = yes` and `board_status = live`. `framework/scripts/ats_harvest.py` does that sweep for the employers the owner picks (method: `framework/skills/ats-board-sweep.md`); what this API is known to do is `CAPABILITIES` in `framework/scripts/ats_adapters.py`, and a capability first seen to work is recorded in this file before it is changed there.
 
 **Addressed BY NAME** (`skills/boards/workday-cross-tenant.md`), not by routing. Browser mechanics live in `search-apply-ritual.md`.
 

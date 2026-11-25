@@ -204,7 +204,7 @@ def mark(ats_dir, system, company, action, detail, by="observed", host=None, boa
     if careers_url and not URL.fullmatch(careers_url):
         raise ValueError("--careers-url is an http(s) URL with no spaces")
     for name, value in (("--to-board-id", to_board_id), ("--to-site", to_site), ("--careers-url", careers_url)):
-        why = common.personal(value)
+        why = common.personal(value, kind="id")      # an id or a URL: digits shaped like a phone number are part of it
         if why:
             raise ValueError(f"{name} holds {why}")
     target = _system(to_system) if to_system else system
