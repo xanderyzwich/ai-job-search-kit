@@ -20,9 +20,12 @@ import re
 import sys
 from pathlib import Path
 
-DATA = Path(__file__).resolve().parent.parent / "ats_boards" / "data"
-SOURCE_NAME = re.compile(r"[a-z0-9_]{1,40}")
-RESERVED = {"identify_validation"}           # a source is a file name: it must not collide with other files in data/
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import ats_common as common  # noqa: E402
+
+DATA = common.DATA
+SOURCE_NAME = common.SOURCE_NAME
+RESERVED = common.RESERVED_SOURCES
 COLUMNS = ["company", "ats", "board_status", "browserless", "verdict_source", "open_jobs", "job_fetch_ok",
            "last_checked", "method", "identified_by", "confirmed_by", "careers_url", "notes"]
 

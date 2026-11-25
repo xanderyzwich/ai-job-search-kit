@@ -52,8 +52,9 @@ Usage:
   --out     one row per company: what was found and at which step
   --merge   file identified rows into per-system CSVs under <data dir> (an existing
             employer is never overwritten; an unplaced one is promoted if a later run
-            places it; errors are skipped). Rows get last_checked blank; ats_probe.py
-            sets the verdict later.
+            places it; errors are skipped). Each row gets how it was identified
+            (identified_on, identified_by) and a line in the log; it gets no verdict,
+            which ats_probe.py sets later.
   --workers 1-16 (default 8)   --delay seconds between requests to one host, at least 1.0
 """
 import csv
@@ -78,8 +79,8 @@ MAX_WORKERS = 16
 MIN_DELAY = 1.0
 FIELDS = common.FIELDS
 RESERVED_SOURCES = common.RESERVED_SOURCES
-REQUIRED_IDS = {"workday": ("board_id", "site"), "oracle": ("board_id",), "eightfold": ("board_id",)}  # leak-scan: allow
-ADAPTERS = {"workday", "oracle", "eightfold", "amazon-jobs"}  # leak-scan: allow
+REQUIRED_IDS = {k: tuple(c for c in v if c != "host") for k, v in common.ADAPTER_IDS.items()}
+ADAPTERS = set(common.ADAPTER_IDS)
 CAREER_TEXT = re.compile(r"\b(careers?|jobs|join (?:us|our team)|work (?:with|for) us|employment|opportunities)\b", re.I)
 CAREER_HREF = re.compile(r"(career|/jobs?\b|join-us|work-with-us|employment|opportunit)", re.I)
 STOPWORDS = {"the", "and", "inc", "corp", "corporation", "company", "co", "group", "holdings", "holding",
@@ -566,6 +567,11 @@ def merge(results, outdir, source):
     in unidentified.csv IS promoted when a later run identifies it. An error result is
     skipped, not filed. Only the files that change are rewritten, each via a temp file."""
     outdir = Path(outdir)
+    with common.locked(outdir):
+        return _merge(results, outdir, source)
+
+
+def _merge(results, outdir, source):
     files, changed = {}, set()
     for f in outdir.glob("*.csv"):
         with open(f, newline="", encoding="utf-8-sig") as fh:

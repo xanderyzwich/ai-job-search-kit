@@ -1,45 +1,50 @@
 date,company,system,host,event,by,detail
 2026-11-23,Alphabet,custom,www.google.com,identified,script,page fingerprint
+2026-11-23,Alphabet,custom,www.google.com,recorded,script,"unknown: page fingerprint (2026-11-23): results page returns 200, 1.2MB HTML; count not parsed"
 2026-11-23,Amazon,amazon-jobs,www.amazon.jobs,identified,script,page fingerprint
 2026-11-23,Apple,custom,jobs.apple.com,identified,script,page fingerprint
+2026-11-23,Apple,custom,jobs.apple.com,recorded,script,unknown: page fingerprint (2026-11-23): SSR HTML of /en-us/search?search=... holds totalRecords=5659 (value not confirmed as query-filtered); /api/role/search 404 via GET
 2026-11-23,AT&T,workday,att.wd1.myworkdayjobs.com,identified,script,page fingerprint
 2026-11-23,Bank of America,workday,ghr.wd1.myworkdayjobs.com,identified,script,page fingerprint
 2026-11-23,Berkshire Hathaway,none,,identified,script,page fingerprint
+2026-11-23,Berkshire Hathaway,none,,recorded,script,n/a: page fingerprint (2026-11-23): no careers system on site
 2026-11-23,Cencora,workday,myhrabc.wd5.myworkdayjobs.com,identified,script,page fingerprint
 2026-11-23,Centene,workday,centene.wd5.myworkdayjobs.com,identified,script,page fingerprint
 2026-11-23,Cigna,workday,cigna.wd5.myworkdayjobs.com,identified,script,page fingerprint
 2026-11-23,Citigroup,eightfold,citi.eightfold.ai,identified,script,page fingerprint
 2026-11-23,Comcast,workday,comcast.wd115.myworkdayjobs.com,identified,script,page fingerprint
-2026-11-23,Costco Wholesale,icims,careers-costco.icims.com,identified,script,page fingerprint
 2026-11-23,CVS Health,workday,cvshealth.wd1.myworkdayjobs.com,identified,script,page fingerprint
 2026-11-23,Dell Technologies,oracle,enterpriseplatform.dell.com,identified,script,page fingerprint
 2026-11-23,Elevance Health,workday,elevancehealth.wd1.myworkdayjobs.com,identified,script,page fingerprint
 2026-11-23,Exxon Mobil,successfactors,career4.successfactors.com,identified,script,page fingerprint
-2026-11-23,FedEx,paradox,fedex.paradox.ai,identified,script,page fingerprint
+2026-11-23,Exxon Mobil,successfactors,career4.successfactors.com,recorded,script,"unknown: page fingerprint (2026-11-23): page links career4.successfactors.com company=exxonmobilP; listing GET 200 160KB HTML, count not parsed"
 2026-11-23,Freddie Mac,workday,freddiemac.wd5.myworkdayjobs.com,identified,script,page fingerprint
 2026-11-23,General Motors,avature,generalmotors.avature.net,identified,script,page fingerprint
+2026-11-23,General Motors,avature,generalmotors.avature.net,recorded,script,unknown: page fingerprint (2026-11-23): page links generalmotors.avature.net; search URL guess 404
 2026-11-23,Goldman Sachs Group,custom,higher.gs.com,identified,script,page fingerprint
+2026-11-23,Goldman Sachs Group,custom,higher.gs.com,recorded,script,unknown: page fingerprint (2026-11-23): page links recruiting360.avature.net; higher.gs.com results page 200 SSR shell
 2026-11-23,Humana,workday,humana.wd5.myworkdayjobs.com,identified,script,page fingerprint
 2026-11-23,Johnson & Johnson,workday,jj.wd5.myworkdayjobs.com,identified,script,page fingerprint
 2026-11-23,JPMorgan Chase,oracle,jpmc.fa.oraclecloud.com,identified,script,page fingerprint
 2026-11-23,Kroger,oracle,eluq.fa.us2.oraclecloud.com,identified,script,page fingerprint
 2026-11-23,McKesson,workday,mckesson.wd3.myworkdayjobs.com,identified,script,page fingerprint
 2026-11-23,Meta Platforms,custom,www.metacareers.com,identified,script,page fingerprint
-2026-11-23,Meta Platforms,custom,www.metacareers.com,recorded,browser,needs-browser: page fingerprint (2026-11-23): GraphQL endpoint 400 without browser-issued tokens
+2026-11-23,Meta Platforms,custom,www.metacareers.com,recorded,script,needs-browser: page fingerprint (2026-11-23): GraphQL endpoint 400 without browser-issued tokens
 2026-11-23,Microsoft,eightfold,apply.careers.microsoft.com,identified,script,page fingerprint
 2026-11-23,Morgan Stanley,eightfold,morganstanley.eightfold.ai,identified,script,page fingerprint
 2026-11-23,Nvidia,workday,nvidia.wd5.myworkdayjobs.com,identified,script,page fingerprint
 2026-11-23,PepsiCo,icims,pepjobs-pepsico.icims.com,identified,script,page fingerprint
-2026-11-23,PepsiCo,icims,pepjobs-pepsico.icims.com,recorded,browser,needs-browser: page fingerprint (2026-11-23): iCIMS search redirects to login.icims.com for script
-2026-11-23,Phillips 66,successfactors,careers.phillips66.com,identified,script,page fingerprint
+2026-11-23,PepsiCo,icims,pepjobs-pepsico.icims.com,recorded,script,needs-browser: page fingerprint (2026-11-23): iCIMS search redirects to login.icims.com for script
 2026-11-23,State Farm Insurance,icims,careers-statefarm.icims.com,identified,script,page fingerprint
-2026-11-23,State Farm Insurance,icims,careers-statefarm.icims.com,recorded,browser,needs-browser: page fingerprint (2026-11-23): iCIMS search URL redirects to jobs.statefarm.com via script
+2026-11-23,State Farm Insurance,icims,careers-statefarm.icims.com,recorded,script,needs-browser: page fingerprint (2026-11-23): iCIMS search URL redirects to jobs.statefarm.com via script
 2026-11-23,Target,workday,target.wd5.myworkdayjobs.com,identified,script,page fingerprint
 2026-11-23,Tesla,custom,www.tesla.com,identified,script,page fingerprint
-2026-11-23,Tesla,custom,www.tesla.com,recorded,browser,blocked: page fingerprint (2026-11-23): Access Denied (403) on careers API
+2026-11-23,Tesla,custom,www.tesla.com,recorded,script,blocked: page fingerprint (2026-11-23): Access Denied (403) on careers API
 2026-11-23,The Home Depot,workday,homedepot.wd5.myworkdayjobs.com,identified,script,page fingerprint
 2026-11-23,UnitedHealth Group,taleo,uhg.taleo.net,identified,script,page fingerprint
+2026-11-23,UnitedHealth Group,taleo,uhg.taleo.net,recorded,script,unknown: page fingerprint (2026-11-23): page links uhg.taleo.net/careersection/10000; Taleo REST searchjobs without portal id -> careerSectionUnAvailable
 2026-11-23,Valero Energy,taleo,valero.taleo.net,identified,script,page fingerprint
+2026-11-23,Valero Energy,taleo,valero.taleo.net,recorded,script,unknown: page fingerprint (2026-11-23): page links valero.taleo.net/careersection/2
 2026-11-23,Walt Disney,workday,disney.wd5.myworkdayjobs.com,identified,script,page fingerprint
 2026-11-24,3M,workday,3m.wd1.myworkdayjobs.com,identified,script,script: job page Apply link
 2026-11-24,3M,workday,3m.wd1.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
@@ -55,6 +60,7 @@ date,company,system,host,event,by,detail
 2026-11-24,Advanced Micro Devices,icims,careers-amd.icims.com,confirmed,browser,read in a browser
 2026-11-24,AES Corporation,workday,aes.wd1.myworkdayjobs.com,identified,browser,"vendor-scoped web search, checked against the vendor's own API"
 2026-11-24,Aflac,successfactors,career4.successfactors.com,identified,browser,DNS alias and the employer's careers page
+2026-11-24,Aflac,successfactors,career4.successfactors.com,confirmed,browser,DNS alias and the employer's careers page
 2026-11-24,Agilent Technologies,workday,agilent.wd5.myworkdayjobs.com,identified,script,script: careers page
 2026-11-24,Agilent Technologies,workday,agilent.wd5.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
 2026-11-24,Air Products,workday,airproducts.wd5.myworkdayjobs.com,identified,browser,"vendor-scoped web search, checked against the vendor's own API"
@@ -67,6 +73,7 @@ date,company,system,host,event,by,detail
 2026-11-24,Albertsons,oracle,eofd.fa.us6.oraclecloud.com,confirmed,browser,board branding read in a browser
 2026-11-24,Albertsons,oracle,eofd.fa.us6.oraclecloud.com,probed,probe,yes; oracle hcmRestApi findReqs + ById
 2026-11-24,Alexandria Real Estate Equities,taleo,phe.tbe.taleo.net,identified,browser,vendor-scoped web search
+2026-11-24,Alexandria Real Estate Equities,taleo,phe.tbe.taleo.net,confirmed,browser,vendor-scoped web search
 2026-11-24,Align Technology,icims,social.icims.com,identified,browser,vendor-scoped web search
 2026-11-24,Allegion,workday,allegion.wd5.myworkdayjobs.com,identified,script,script: careers page
 2026-11-24,Allegion,workday,allegion.wd5.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
@@ -99,17 +106,20 @@ date,company,system,host,event,by,detail
 2026-11-24,Analog Devices,workday,analogdevices.wd1.myworkdayjobs.com,identified,script,script: careers page
 2026-11-24,Analog Devices,workday,analogdevices.wd1.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
 2026-11-24,Aon plc,icims,unitedstates-aon.icims.com,identified,browser,vendor-scoped web search
+2026-11-24,Aon plc,icims,unitedstates-aon.icims.com,confirmed,browser,vendor-scoped web search
 2026-11-24,APA Corporation,successfactors,career4.successfactors.com,identified,browser,DNS alias and the employer's careers page
 2026-11-24,Apollo Global Management,workday,athene.wd5.myworkdayjobs.com,identified,browser,"vendor-scoped web search, checked against the vendor's own API"
+2026-11-24,Apollo Global Management,workday,athene.wd5.myworkdayjobs.com,confirmed,browser,"vendor-scoped web search, checked against the vendor's own API"
 2026-11-24,Applied Materials,workday,amat.wd1.myworkdayjobs.com,identified,browser,"vendor-scoped web search, checked against the vendor's own API"
 2026-11-24,AppLovin,greenhouse,job-boards.greenhouse.io,identified,browser,"vendor-scoped web search, checked against the vendor's own API"
 2026-11-24,Aptiv,workday,aptiv.wd5.myworkdayjobs.com,identified,browser,"vendor-scoped web search, checked against the vendor's own API"
 2026-11-24,Arch Capital Group,workday,archgroup.wd1.myworkdayjobs.com,identified,script,script: careers page
 2026-11-24,Arch Capital Group,workday,archgroup.wd1.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
-2026-11-24,Archer Daniels Midland,brassring,sjobs.brassring.com,identified,browser,careers page link
+2026-11-24,Archer Daniels Midland,brassring,sjobs.brassring.com,identified,script,careers page link
 2026-11-24,Ares Management,workday,aresmgmt.wd1.myworkdayjobs.com,identified,browser,"vendor-scoped web search, checked against the vendor's own API"
 2026-11-24,Arista Networks,smartrecruiters,jobs.smartrecruiters.com,identified,browser,"vendor-scoped web search, checked against the vendor's own API"
 2026-11-24,Arthur J. Gallagher & Co.,icims,usjobs-ajg.icims.com,identified,browser,read in a browser
+2026-11-24,Arthur J. Gallagher & Co.,icims,usjobs-ajg.icims.com,confirmed,browser,read in a browser
 2026-11-24,Assurant,workday,assurant.wd1.myworkdayjobs.com,identified,script,script: careers page
 2026-11-24,Assurant,workday,assurant.wd1.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
 2026-11-24,AT&T,workday,att.wd1.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
@@ -130,6 +140,7 @@ date,company,system,host,event,by,detail
 2026-11-24,Becton Dickinson,workday,bdx.wd1.myworkdayjobs.com,confirmed,browser,board branding read in a browser
 2026-11-24,Becton Dickinson,workday,bdx.wd1.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
 2026-11-24,Best Buy,brassring,sjobs.brassring.com,identified,browser,DNS alias and the employer's careers page
+2026-11-24,Best Buy,brassring,sjobs.brassring.com,confirmed,browser,DNS alias and the employer's careers page
 2026-11-24,Bio-Techne,workday,biotechne.wd5.myworkdayjobs.com,identified,script,script: careers page
 2026-11-24,Bio-Techne,workday,biotechne.wd5.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
 2026-11-24,Biogen,workday,biibhr.wd3.myworkdayjobs.com,identified,script,script: homepage link
@@ -142,6 +153,7 @@ date,company,system,host,event,by,detail
 2026-11-24,Bloom Energy,workday,bloomenergy.wd1.myworkdayjobs.com,identified,script,script: careers page
 2026-11-24,Bloom Energy,workday,bloomenergy.wd1.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
 2026-11-24,BNY Mellon,oracle,eofe.fa.us2.oraclecloud.com,identified,browser,board branding read in a browser
+2026-11-24,BNY Mellon,oracle,eofe.fa.us2.oraclecloud.com,confirmed,browser,board branding read in a browser
 2026-11-24,Boeing,avature,boeing.avature.net,identified,script,script: a second system seen alongside workday on the same pages
 2026-11-24,Boeing,workday,boeing.wd1.myworkdayjobs.com,identified,script,script: careers page
 2026-11-24,Boeing,workday,boeing.wd1.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
@@ -158,10 +170,13 @@ date,company,system,host,event,by,detail
 2026-11-24,Brown & Brown,workday,bbinsurance.wd1.myworkdayjobs.com,probed,probe,partial; workday cxs POST search + GET posting (no fetchable id in the search result)
 2026-11-24,Brown–Forman,workday,bf.wd5.myworkdayjobs.com,identified,browser,"vendor-scoped web search, checked against the vendor's own API"
 2026-11-24,Bunge Global,successfactors,jobs.bunge.com,identified,browser,read in a browser
+2026-11-24,Bunge Global,workday,viterra.wd3.myworkdayjobs.com,identified,script,script
 2026-11-24,"BXP, Inc.",oracle,edxn.fa.us2.oraclecloud.com,identified,browser,board branding read in a browser
+2026-11-24,"BXP, Inc.",oracle,edxn.fa.us2.oraclecloud.com,confirmed,browser,board branding read in a browser
 2026-11-24,C.H. Robinson,workday,chrobinson.wd5.myworkdayjobs.com,identified,browser,"vendor-scoped web search, checked against the vendor's own API"
 2026-11-24,Cadence Design Systems,workday,cadence.wd1.myworkdayjobs.com,identified,browser,"vendor-scoped web search, checked against the vendor's own API"
 2026-11-24,Camden Property Trust,oracle,ehap.fa.us2.oraclecloud.com,identified,browser,"vendor-scoped web search, checked against the vendor's own API"
+2026-11-24,Camden Property Trust,oracle,ehap.fa.us2.oraclecloud.com,confirmed,browser,"vendor-scoped web search, checked against the vendor's own API"
 2026-11-24,Capital One Financial,eightfold,capitalone.eightfold.ai,identified,script,script: careers page
 2026-11-24,Capital One Financial,eightfold,capitalone.eightfold.ai,probed,probe,blocked; eightfold pcsx search refused (HTTP 403)
 2026-11-24,Capital One Financial,workday,capitalone.wd12.myworkdayjobs.com,identified,script,script: a second system seen alongside eightfold on the same pages
@@ -185,11 +200,14 @@ date,company,system,host,event,by,detail
 2026-11-24,Cencora,workday,myhrabc.wd5.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
 2026-11-24,Centene,workday,centene.wd5.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
 2026-11-24,CenterPoint Energy,successfactors,career4.successfactors.com,identified,browser,DNS alias and the employer's careers page
+2026-11-24,CenterPoint Energy,successfactors,career4.successfactors.com,confirmed,browser,DNS alias and the employer's careers page
 2026-11-24,CF Industries,workday,cfindustries.wd1.myworkdayjobs.com,identified,browser,"vendor-scoped web search, checked against the vendor's own API"
+2026-11-24,Charles River Laboratories,avature,crl.avature.net,identified,script,script
 2026-11-24,Charles River Laboratories,successfactors,career4.successfactors.com,identified,script,script: careers page
 2026-11-24,Charles River Laboratories,successfactors,career4.successfactors.com,confirmed,browser,a posting's Apply link read in a browser
 2026-11-24,Charles Schwab Corporation,icims,career-schwab.icims.com,identified,script,script: careers page
 2026-11-24,Charter Communications,icims,careers-charter.icims.com,identified,browser,a posting's Apply link read in a browser
+2026-11-24,Chevron,eightfold,chevron.eightfold.ai,identified,script,script
 2026-11-24,Chevron,workday,chevron.wd5.myworkdayjobs.com,identified,browser,read in a browser
 2026-11-24,Chipotle Mexican Grill,workday,chipotle.wd5.myworkdayjobs.com,identified,browser,"vendor-scoped web search, checked against the vendor's own API"
 2026-11-24,Chubb Limited,oracle,fa-ewgu-saasfaprod1.fa.ocs.oraclecloud.com,identified,script,script: homepage link
@@ -214,6 +232,7 @@ date,company,system,host,event,by,detail
 2026-11-24,Coca-Cola,workday,coke.wd1.myworkdayjobs.com,identified,script,script: redirect to vendor
 2026-11-24,Coca-Cola,workday,coke.wd1.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
 2026-11-24,Cognizant,taleo,cognizant.taleo.net,identified,browser,a posting's Apply link read in a browser
+2026-11-24,Cognizant,taleo,cognizant.taleo.net,confirmed,browser,a posting's Apply link read in a browser
 2026-11-24,Coherent Corp.,oracle,hcwp.fa.us2.oraclecloud.com,identified,script,script: jobs page
 2026-11-24,Coherent Corp.,oracle,hcwp.fa.us2.oraclecloud.com,confirmed,browser,a posting's Apply link read in a browser
 2026-11-24,Coherent Corp.,oracle,hcwp.fa.us2.oraclecloud.com,probed,probe,yes; oracle hcmRestApi findReqs + ById
@@ -235,12 +254,14 @@ date,company,system,host,event,by,detail
 2026-11-24,Cooper Companies (The),oracle,hcjy.fa.us2.oraclecloud.com,probed,probe,yes; oracle hcmRestApi findReqs + ById
 2026-11-24,Copart,workday,copart.wd12.myworkdayjobs.com,identified,browser,"vendor-scoped web search, checked against the vendor's own API"
 2026-11-24,Corning Inc.,phenom,careers.corning.com,identified,browser,a posting's Apply link read in a browser
+2026-11-24,Corning Inc.,phenom,careers.corning.com,confirmed,browser,a posting's Apply link read in a browser
 2026-11-24,Corpay,dayforce,dayforcehcm.com,identified,browser,read in a browser
 2026-11-24,Corpay,workday,corpay.wd103.myworkdayjobs.com,identified,script,script: careers page
 2026-11-24,Corpay,workday,corpay.wd103.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
 2026-11-24,CoStar Group,eightfold,costar.eightfold.ai,identified,browser,"vendor-scoped web search, checked against the vendor's own API"
 2026-11-24,CoStar Group,eightfold,costar.eightfold.ai,recorded,browser,"blocked: recorded 2026-11-24 from the browser pass, not by the probe: the board refused or mis-answered a script; not retried by script"
 2026-11-24,CoStar Group,workday,costar.wd1.myworkdayjobs.com,identified,browser,"vendor-scoped web search, checked against the vendor's own API"
+2026-11-24,Costco Wholesale,icims,careers-costco.icims.com,identified,browser,a posting's Apply link read in a browser
 2026-11-24,Costco Wholesale,taleo,phf.tbe.taleo.net,identified,browser,vendor-scoped web search
 2026-11-24,CRH plc,successfactors,career2.successfactors.eu,identified,browser,"vendor-scoped web search, checked against the vendor's own API"
 2026-11-24,CrowdStrike,workday,crowdstrike.wd5.myworkdayjobs.com,identified,script,script: careers page
@@ -256,6 +277,7 @@ date,company,system,host,event,by,detail
 2026-11-24,Danaher Corporation,workday,danaher.wd1.myworkdayjobs.com,identified,script,script: job page mention
 2026-11-24,Danaher Corporation,workday,danaher.wd1.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
 2026-11-24,Darden Restaurants,paradox,darden.paradox.ai,identified,browser,a posting's Apply link read in a browser
+2026-11-24,Darden Restaurants,paradox,darden.paradox.ai,confirmed,browser,a posting's Apply link read in a browser
 2026-11-24,Datadog,greenhouse,job-boards.greenhouse.io,identified,browser,"vendor-scoped web search, checked against the vendor's own API"
 2026-11-24,DaVita,workday,davita.wd1.myworkdayjobs.com,identified,browser,"vendor-scoped web search, checked against the vendor's own API"
 2026-11-24,Deckers Brands,workday,deckers.wd5.myworkdayjobs.com,identified,script,script: homepage link
@@ -291,13 +313,14 @@ date,company,system,host,event,by,detail
 2026-11-24,Eaton Corporation,eightfold,eaton.eightfold.ai,probed,probe,yes; eightfold pcsx search + position_details
 2026-11-24,eBay Inc.,workday,ebay.wd5.myworkdayjobs.com,identified,browser,a posting's Apply link read in a browser
 2026-11-24,EchoStar,icims,attract-careers1-echostar.icims.com,identified,browser,read in a browser
+2026-11-24,EchoStar,icims,attract-careers1-echostar.icims.com,confirmed,browser,read in a browser
 2026-11-24,Ecolab,workday,ecolab.wd1.myworkdayjobs.com,identified,script,script: job page mention
 2026-11-24,Ecolab,workday,ecolab.wd1.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
 2026-11-24,Edison International,successfactors,career8.successfactors.com,identified,browser,DNS alias and the employer's careers page
 2026-11-24,Edwards Lifesciences,workday,edwards.wd5.myworkdayjobs.com,identified,browser,"vendor-scoped web search, checked against the vendor's own API"
 2026-11-24,Elevance Health,workday,elevancehealth.wd1.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
 2026-11-24,Eli Lilly,phenom,careers.lilly.com,identified,browser,a posting's Apply link read in a browser
-2026-11-24,Eli Lilly,workday,lilly.wd5.myworkdayjobs.com,retired,browser,"a Workday board search engines still list (lilly.wd5.myworkdayjobs.com/LLY) shows the vendor's 'currently unavailable' page and answers 422; it is not served, so no row is kept for it"
+2026-11-24,Eli Lilly,workday,lilly.wd5.myworkdayjobs.com,retired,browser,a Workday board search engines still list (lilly.wd5.myworkdayjobs.com/LLY) shows the vendor's 'currently unavailable' page and answers 422; it was never filed as a row
 2026-11-24,Emcor,icims,careers-emcorgroup.icims.com,identified,script,script: careers page
 2026-11-24,Emerson Electric,oracle,hdjq.fa.us2.oraclecloud.com,identified,script,script: homepage link
 2026-11-24,Emerson Electric,oracle,hdjq.fa.us2.oraclecloud.com,confirmed,browser,board branding read in a browser
@@ -305,11 +328,13 @@ date,company,system,host,event,by,detail
 2026-11-24,Energy Transfer Partners,taleo,energytransfer.taleo.net,identified,browser,read in a browser
 2026-11-24,Entergy,successfactors,jobs.entergy.com,identified,browser,DNS alias and the employer's careers page
 2026-11-24,Enterprise Products Partners,taleo,epco.taleo.net,identified,browser,read in a browser
+2026-11-24,Enterprise Products Partners,taleo,epco.taleo.net,confirmed,browser,read in a browser
 2026-11-24,EOG Resources,custom,careers.eogresources.com,identified,browser,read in a browser
 2026-11-24,EQT Corporation,greenhouse,job-boards.greenhouse.io,identified,browser,"vendor-scoped web search, checked against the vendor's own API"
 2026-11-24,Equifax,workday,equifax.wd5.myworkdayjobs.com,identified,browser,"vendor-scoped web search, checked against the vendor's own API"
 2026-11-24,Equinix,workday,equinix.wd1.myworkdayjobs.com,identified,browser,a posting's Apply link read in a browser
 2026-11-24,Erie Indemnity,successfactors,career4.successfactors.com,identified,browser,"vendor-scoped web search, checked against the vendor's own API"
+2026-11-24,Erie Indemnity,successfactors,career4.successfactors.com,confirmed,browser,"vendor-scoped web search, checked against the vendor's own API"
 2026-11-24,Essex Property Trust,workday,essex.wd5.myworkdayjobs.com,identified,browser,"vendor-scoped web search, checked against the vendor's own API"
 2026-11-24,Estée Lauder Companies (The),eightfold,elcompanies.eightfold.ai,identified,browser,"vendor-scoped web search, checked against the vendor's own API"
 2026-11-24,Everest Group,workday,wd5.myworkdaysite.com,identified,script,script: careers page
@@ -334,6 +359,7 @@ date,company,system,host,event,by,detail
 2026-11-24,Fannie Mae,workday,fanniemae.wd1.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
 2026-11-24,Fastenal,custom,jobs.fastenal.com,identified,browser,a posting's Apply link read in a browser
 2026-11-24,Federal Realty Investment Trust,icims,careers-federalrealty.icims.com,identified,browser,vendor-scoped web search
+2026-11-24,FedEx,paradox,fedex.paradox.ai,identified,browser,a posting's Apply link read in a browser
 2026-11-24,FedEx,workday,fedex.wd1.myworkdayjobs.com,identified,browser,a posting's Apply link read in a browser
 2026-11-24,FedEx,workday,fedex.wd1.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
 2026-11-24,FedEx Freight,paradox,fedex.paradox.ai,identified,script,script: careers page
@@ -361,6 +387,7 @@ date,company,system,host,event,by,detail
 2026-11-24,Franklin Resources,workday,franklintempleton.wd5.myworkdayjobs.com,probed,probe,partial; workday cxs POST search + GET posting (no fetchable id in the search result)
 2026-11-24,Freddie Mac,workday,freddiemac.wd5.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
 2026-11-24,Freeport-McMoRan,successfactors,career4.successfactors.com,identified,browser,DNS alias and the employer's careers page
+2026-11-24,Freeport-McMoRan,successfactors,career4.successfactors.com,confirmed,browser,DNS alias and the employer's careers page
 2026-11-24,Garmin,icims,careers-garmin.icims.com,identified,browser,vendor-scoped web search
 2026-11-24,Gartner,workday,gartner.wd5.myworkdayjobs.com,identified,browser,"vendor-scoped web search, checked against the vendor's own API"
 2026-11-24,GE Aerospace,workday,geaerospace.wd5.myworkdayjobs.com,identified,browser,"vendor-scoped web search, checked against the vendor's own API"
@@ -387,6 +414,7 @@ date,company,system,host,event,by,detail
 2026-11-24,HCA Healthcare,ttcportals,careers.hcahealthcare.com,identified,browser,a posting's Apply link read in a browser
 2026-11-24,Healthpeak Properties,jazzhr,healthpeak.applytojob.com,identified,browser,vendor-scoped web search
 2026-11-24,Henry Schein,adp,workforcenow.adp.com,identified,script,script: a second system seen alongside workday on the same pages
+2026-11-24,Henry Schein,taleo,henryschein.taleo.net,identified,script,script
 2026-11-24,Henry Schein,workday,henryschein.wd1.myworkdayjobs.com,identified,script,script: jobs page
 2026-11-24,Henry Schein,workday,henryschein.wd1.myworkdayjobs.com,confirmed,browser,"vendor-scoped web search, checked against the vendor's own API"
 2026-11-24,Henry Schein,workday,henryschein.wd1.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
@@ -395,6 +423,7 @@ date,company,system,host,event,by,detail
 2026-11-24,Hewlett Packard Enterprise,workday,hpe.wd5.myworkdayjobs.com,confirmed,browser,board branding read in a browser
 2026-11-24,Hewlett Packard Enterprise,workday,hpe.wd5.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
 2026-11-24,Hilton Worldwide,oracle,efet.fa.us2.oraclecloud.com,identified,browser,board branding read in a browser
+2026-11-24,Hilton Worldwide,oracle,efet.fa.us2.oraclecloud.com,confirmed,browser,board branding read in a browser
 2026-11-24,Honeywell Aerospace,oracle,icfcjb.fa.ocs.oraclecloud.com,identified,script,script: careers page
 2026-11-24,Honeywell Aerospace,oracle,icfcjb.fa.ocs.oraclecloud.com,probed,probe,yes; oracle hcmRestApi findReqs + ById
 2026-11-24,Honeywell Technologies,oracle,ibqbjb.fa.ocs.oraclecloud.com,identified,script,script: careers page
@@ -425,6 +454,7 @@ date,company,system,host,event,by,detail
 2026-11-24,"Illumina, Inc.",workday,illumina.wd1.myworkdayjobs.com,identified,script,script: homepage link
 2026-11-24,"Illumina, Inc.",workday,illumina.wd1.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
 2026-11-24,Incyte,icims,globaljobs-incyte.icims.com,identified,browser,read in a browser
+2026-11-24,Incyte,icims,globaljobs-incyte.icims.com,confirmed,browser,read in a browser
 2026-11-24,Ingersoll Rand,successfactors,career8.successfactors.com,identified,browser,"vendor-scoped web search, checked against the vendor's own API"
 2026-11-24,Ingram Micro Holding,workday,ingrammicro.wd5.myworkdayjobs.com,identified,script,script: careers page
 2026-11-24,Ingram Micro Holding,workday,ingrammicro.wd5.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
@@ -464,6 +494,7 @@ date,company,system,host,event,by,detail
 2026-11-24,Johnson Controls,workday,jci.wd5.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
 2026-11-24,JPMorgan Chase,oracle,jpmc.fa.oraclecloud.com,probed,probe,yes; oracle hcmRestApi findReqs + ById
 2026-11-24,Keurig Dr Pepper,eightfold,kdrp.eightfold.ai,identified,browser,read in a browser
+2026-11-24,Keurig Dr Pepper,eightfold,kdrp.eightfold.ai,confirmed,browser,read in a browser
 2026-11-24,KeyCorp,workday,keybank.wd5.myworkdayjobs.com,identified,script,script: redirect to vendor
 2026-11-24,KeyCorp,workday,keybank.wd5.myworkdayjobs.com,confirmed,browser,board branding read in a browser
 2026-11-24,KeyCorp,workday,keybank.wd5.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
@@ -476,6 +507,7 @@ date,company,system,host,event,by,detail
 2026-11-24,KLA Corporation,workday,kla.wd1.myworkdayjobs.com,identified,browser,"vendor-scoped web search, checked against the vendor's own API"
 2026-11-24,Kraft Heinz,avature,kraftheinz.avature.net,identified,browser,vendor-scoped web search
 2026-11-24,Kraft Heinz,eightfold,kraftheinz.eightfold.ai,identified,browser,DNS alias and the employer's careers page
+2026-11-24,Kraft Heinz,eightfold,kraftheinz.eightfold.ai,confirmed,browser,DNS alias and the employer's careers page
 2026-11-24,Kroger,oracle,eluq.fa.us2.oraclecloud.com,probed,probe,yes; oracle hcmRestApi findReqs + ById
 2026-11-24,L3Harris,successfactors,career-hcm20.ns2cloud.com,identified,browser,a posting's Apply link read in a browser
 2026-11-24,Labcorp,workday,labcorp.wd1.myworkdayjobs.com,identified,script,script: careers page
@@ -519,6 +551,7 @@ date,company,system,host,event,by,detail
 2026-11-24,Mastercard,workday,mastercard.wd1.myworkdayjobs.com,identified,script,script: Phenom search-results page
 2026-11-24,Mastercard,workday,mastercard.wd1.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
 2026-11-24,McCormick & Company,successfactors,career4.successfactors.com,identified,browser,"vendor-scoped web search, checked against the vendor's own API"
+2026-11-24,McCormick & Company,successfactors,career4.successfactors.com,confirmed,browser,"vendor-scoped web search, checked against the vendor's own API"
 2026-11-24,McDonald's,smartrecruiters,careers.smartrecruiters.com,identified,browser,"vendor-scoped web search, checked against the vendor's own API"
 2026-11-24,McKesson,workday,mckesson.wd3.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
 2026-11-24,Medtronic,workday,medtronic.wd1.myworkdayjobs.com,identified,script,script: homepage link
@@ -560,7 +593,7 @@ date,company,system,host,event,by,detail
 2026-11-24,NetApp,successfactors,career4.successfactors.com,identified,script,script: a second system seen alongside eightfold on the same pages
 2026-11-24,Netflix,eightfold,explore.jobs.netflix.net,identified,browser,DNS alias and the employer's careers page
 2026-11-24,Netflix,eightfold,explore.jobs.netflix.net,recorded,browser,"unknown: recorded 2026-11-24 from the browser pass, not by the probe: the board's robots.txt disallows scripts, so it was deliberately not probed"
-2026-11-24,Netflix,workday,netflix.wd1.myworkdayjobs.com,retired,browser,"a Workday board search engines still list (netflix.wd1.myworkdayjobs.com/Netflix) shows the vendor's 'currently unavailable' page and answers 422; it is not served, so no row is kept for it"
+2026-11-24,Netflix,workday,netflix.wd1.myworkdayjobs.com,retired,browser,a Workday board search engines still list (netflix.wd1.myworkdayjobs.com/Netflix) shows the vendor's 'currently unavailable' page and answers 422; it was never filed as a row
 2026-11-24,New York Life Insurance Company,eightfold,newyorklife.eightfold.ai,identified,browser,vendor-scoped web search
 2026-11-24,New York Life Insurance Company,eightfold,newyorklife.eightfold.ai,recorded,browser,"blocked: recorded 2026-11-24 from the browser pass, not by the probe: the board refused or mis-answered a script; not retried by script"
 2026-11-24,Newmont,successfactors,career4.successfactors.com,identified,browser,"vendor-scoped web search, checked against the vendor's own API"
@@ -581,8 +614,10 @@ date,company,system,host,event,by,detail
 2026-11-24,NRG Energy,successfactors,career4.successfactors.com,identified,script,script: careers page
 2026-11-24,NRG Energy,successfactors,career4.successfactors.com,confirmed,browser,"vendor-scoped web search, checked against the vendor's own API"
 2026-11-24,Nucor,successfactors,career4.successfactors.com,identified,browser,"vendor-scoped web search, checked against the vendor's own API"
+2026-11-24,Nucor,successfactors,career4.successfactors.com,confirmed,browser,"vendor-scoped web search, checked against the vendor's own API"
 2026-11-24,Nvidia,workday,nvidia.wd5.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting (total 2000 is the API's reporting cap; real count is higher)
 2026-11-24,"NVR, Inc.",taleo,phg.tbe.taleo.net,identified,browser,read in a browser
+2026-11-24,"NVR, Inc.",taleo,phg.tbe.taleo.net,confirmed,browser,read in a browser
 2026-11-24,NXP Semiconductors,workday,nxp.myworkdayjobs.com,identified,browser,read in a browser
 2026-11-24,O'Reilly Automotive,workday,oreillyauto.wd1.myworkdayjobs.com,identified,script,script: Phenom search-results page
 2026-11-24,O'Reilly Automotive,workday,oreillyauto.wd1.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
@@ -619,6 +654,7 @@ date,company,system,host,event,by,detail
 2026-11-24,Pfizer,workday,pfizer.wd1.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
 2026-11-24,PG&E Corporation,successfactors,career4.successfactors.com,identified,browser,DNS alias and the employer's careers page
 2026-11-24,Philip Morris International,phenom,join.pmicareers.com,identified,browser,a posting's Apply link read in a browser
+2026-11-24,Phillips 66,successfactors,careers.phillips66.com,identified,browser,a posting's Apply link read in a browser
 2026-11-24,Pinnacle West Capital,successfactors,career4.successfactors.com,identified,browser,DNS alias and the employer's careers page
 2026-11-24,Plains GP Holdings,workday,plains.wd1.myworkdayjobs.com,identified,script,script: job page mention
 2026-11-24,Plains GP Holdings,workday,plains.wd1.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
@@ -649,6 +685,7 @@ date,company,system,host,event,by,detail
 2026-11-24,Quest Diagnostics,oracle,hdox.fa.us6.oraclecloud.com,confirmed,browser,board branding read in a browser
 2026-11-24,Quest Diagnostics,oracle,hdox.fa.us6.oraclecloud.com,probed,probe,yes; oracle hcmRestApi findReqs + ById
 2026-11-24,Ralph Lauren Corporation,avature,careers.ralphlauren.com,identified,browser,vendor-scoped web search
+2026-11-24,Ralph Lauren Corporation,avature,careers.ralphlauren.com,confirmed,browser,vendor-scoped web search
 2026-11-24,Raymond James Financial,workday,raymondjames.wd1.myworkdayjobs.com,identified,browser,"vendor-scoped web search, checked against the vendor's own API"
 2026-11-24,Realty Income,workday,realtyincome.wd108.myworkdayjobs.com,identified,script,script: careers page
 2026-11-24,Realty Income,workday,realtyincome.wd108.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
@@ -673,6 +710,7 @@ date,company,system,host,event,by,detail
 2026-11-24,Royal Caribbean Group,successfactors,career4.successfactors.com,identified,browser,"vendor-scoped web search, checked against the vendor's own API"
 2026-11-24,RTX,workday,globalhr.wd5.myworkdayjobs.com,identified,browser,read in a browser
 2026-11-24,S&P Global,workday,spgi.wd5.myworkdayjobs.com,identified,browser,"vendor-scoped web search, checked against the vendor's own API"
+2026-11-24,S&P Global,workday,spgi.wd5.myworkdayjobs.com,confirmed,browser,"vendor-scoped web search, checked against the vendor's own API"
 2026-11-24,Salesforce,workday,salesforce.wd12.myworkdayjobs.com,identified,browser,"vendor-scoped web search, checked against the vendor's own API"
 2026-11-24,Sandisk,avature,avature.sandisk.com,identified,browser,DNS alias and the employer's careers page
 2026-11-24,SBA Communications,workday,sbasite.wd5.myworkdayjobs.com,identified,script,script: redirect to vendor
@@ -688,8 +726,10 @@ date,company,system,host,event,by,detail
 2026-11-24,Simon Property Group,workday,simon.wd1.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
 2026-11-24,Skydance,lever,jobs.lever.co,identified,script,script: careers page
 2026-11-24,Skyworks Solutions,successfactors,career4.successfactors.com,identified,browser,"vendor-scoped web search, checked against the vendor's own API"
+2026-11-24,Skyworks Solutions,successfactors,career4.successfactors.com,confirmed,browser,"vendor-scoped web search, checked against the vendor's own API"
 2026-11-24,Smurfit Westrock,avature,westrockta.avature.net,identified,script,script: careers page
 2026-11-24,Snap-on,icims,careers-snapon.icims.com,identified,browser,vendor-scoped web search
+2026-11-24,Snap-on,icims,careers-snapon.icims.com,confirmed,browser,vendor-scoped web search
 2026-11-24,Solventum,workday,healthcare.wd1.myworkdayjobs.com,identified,script,script: careers page
 2026-11-24,Solventum,workday,healthcare.wd1.myworkdayjobs.com,confirmed,browser,board branding read in a browser
 2026-11-24,Solventum,workday,healthcare.wd1.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
@@ -700,15 +740,18 @@ date,company,system,host,event,by,detail
 2026-11-24,Stanley Black & Decker,workday,sbdinc.wd1.myworkdayjobs.com,identified,script,script: homepage link
 2026-11-24,Stanley Black & Decker,workday,sbdinc.wd1.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
 2026-11-24,Starbucks,eightfold,starbucks.eightfold.ai,identified,browser,read in a browser
+2026-11-24,Starbucks,eightfold,starbucks.eightfold.ai,confirmed,browser,read in a browser
 2026-11-24,State Street Corporation,workday,statestreet.wd1.myworkdayjobs.com,identified,script,script: Phenom search-results page
 2026-11-24,State Street Corporation,workday,statestreet.wd1.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
 2026-11-24,Steel Dynamics,icims,careers-steeldynamics.icims.com,identified,script,script: careers page
 2026-11-24,Steris,successfactors,career4.successfactors.com,identified,script,script: Phenom search-results page
 2026-11-24,StoneX Group,icims,careers-stonex.icims.com,identified,browser,a posting's Apply link read in a browser
+2026-11-24,StoneX Group,phenom,join.stonex.com,identified,script,script
 2026-11-24,Stryker Corporation,paradox,olivia.paradox.ai,identified,script,script: careers page
 2026-11-24,Stryker Corporation,workday,stryker.wd1.myworkdayjobs.com,identified,script,script: a second system seen alongside paradox on the same pages
 2026-11-24,Stryker Corporation,workday,stryker.wd1.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
 2026-11-24,Supermicro,successfactors,career4.successfactors.com,identified,browser,DNS alias and the employer's careers page
+2026-11-24,Supermicro,successfactors,career4.successfactors.com,confirmed,browser,DNS alias and the employer's careers page
 2026-11-24,Synchrony Financial,workday,synchronyfinancial.wd5.myworkdayjobs.com,identified,script,script: job page Apply link
 2026-11-24,Synchrony Financial,workday,synchronyfinancial.wd5.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
 2026-11-24,Synopsys,avature,synopsys.avature.net,identified,script,script: careers page
@@ -722,6 +765,7 @@ date,company,system,host,event,by,detail
 2026-11-24,"Tapestry, Inc.",workday,tapestry.wd108.myworkdayjobs.com,identified,script,script: careers page
 2026-11-24,"Tapestry, Inc.",workday,tapestry.wd108.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting (total 2000 is the API's reporting cap; real count is higher)
 2026-11-24,Targa Resources,taleo,targaresources.taleo.net,identified,browser,read in a browser
+2026-11-24,Targa Resources,taleo,targaresources.taleo.net,confirmed,browser,read in a browser
 2026-11-24,Target,workday,target.wd5.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting (total 2000 is the API's reporting cap; real count is higher)
 2026-11-24,TD Synnex,workday,synnex.wd5.myworkdayjobs.com,identified,script,script: Phenom search-results page
 2026-11-24,TD Synnex,workday,synnex.wd5.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
@@ -761,6 +805,8 @@ date,company,system,host,event,by,detail
 2026-11-24,Ulta Beauty,icims,fdcnmcareers-ulta.icims.com,identified,script,script: careers page
 2026-11-24,Union Pacific Corporation,successfactors,career4.successfactors.com,identified,browser,DNS alias and the employer's careers page
 2026-11-24,United Airlines Holdings,taleo,ual-pro.taleo.net,identified,browser,a posting's Apply link read in a browser
+2026-11-24,United Airlines Holdings,taleo,ual-pro.taleo.net,confirmed,browser,a posting's Apply link read in a browser
+2026-11-24,United Parcel Service,phenom,www.jobs-ups.com,identified,script,script
 2026-11-24,United Parcel Service,workday,hcmportal.wd5.myworkdayjobs.com,identified,browser,"vendor-scoped web search, checked against the vendor's own API"
 2026-11-24,United Rentals,workday,ur.wd1.myworkdayjobs.com,identified,script,script: careers page
 2026-11-24,United Rentals,workday,ur.wd1.myworkdayjobs.com,confirmed,browser,board branding read in a browser
@@ -793,6 +839,7 @@ date,company,system,host,event,by,detail
 2026-11-24,Visa Inc.,workday,visa.wd5.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
 2026-11-24,Vistra Corp,workday,vst.wd5.myworkdayjobs.com,identified,script,script: careers page
 2026-11-24,Vistra Corp,workday,vst.wd5.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
+2026-11-24,Vivmark Residential,icims,intranet-avb.icims.com,identified,script,script
 2026-11-24,Vivmark Residential,oracle,hcjm.fa.us2.oraclecloud.com,identified,browser,"vendor-scoped web search, checked against the vendor's own API"
 2026-11-24,Vivmark Residential,workday,avalonbay.wd5.myworkdayjobs.com,identified,browser,"vendor-scoped web search, checked against the vendor's own API"
 2026-11-24,Vulcan Materials Company,oracle,careers.vulcanmaterials.com,identified,script,script: careers page
@@ -801,10 +848,12 @@ date,company,system,host,event,by,detail
 2026-11-24,W. R. Berkley Corporation,icims,careers-berkley.icims.com,identified,script,script: careers page
 2026-11-24,W. W. Grainger,successfactors,career8.successfactors.com,identified,browser,"vendor-scoped web search, checked against the vendor's own API"
 2026-11-24,Wabtec,smartrecruiters,careers.smartrecruiters.com,identified,browser,read in a browser
-2026-11-24,Walgreens Boots Alliance,brassring,sjobs.brassring.com,identified,browser,careers page link
+2026-11-24,Wabtec,smartrecruiters,careers.smartrecruiters.com,confirmed,browser,read in a browser
+2026-11-24,Walgreens Boots Alliance,brassring,sjobs.brassring.com,identified,script,careers page link
 2026-11-24,Walmart,custom,careers.walmart.com,identified,browser,a posting's Apply link read in a browser
 2026-11-24,Walmart,smartrecruiters,careers.smartrecruiters.com,identified,browser,"vendor-scoped web search, checked against the vendor's own API"
-2026-11-24,Walmart,workday,walmart.wd5.myworkdayjobs.com,retired,browser,"a Workday board search engines still list (walmart.wd5.myworkdayjobs.com/) shows the vendor's 'currently unavailable' page and answers 422; it is not served, so no row is kept for it"
+2026-11-24,Walmart,workday,walmart.wd5.myworkdayjobs.com,identified,script,script
+2026-11-24,Walmart,workday,walmart.wd5.myworkdayjobs.com,retired,browser,a Workday board search engines still list (walmart.wd5.myworkdayjobs.com/) shows the vendor's 'currently unavailable' page and answers 422; it was never filed as a row
 2026-11-24,Walt Disney,workday,disney.wd5.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
 2026-11-24,Waste Management,oracle,emcm.fa.us2.oraclecloud.com,identified,script,script: careers page
 2026-11-24,Waste Management,oracle,emcm.fa.us2.oraclecloud.com,confirmed,browser,board branding read in a browser
@@ -816,6 +865,7 @@ date,company,system,host,event,by,detail
 2026-11-24,Welltower,ukg,recruiting.ultipro.com,identified,script,script: careers page
 2026-11-24,Welltower,ukg,recruiting.ultipro.com,confirmed,browser,vendor-scoped web search
 2026-11-24,West Pharmaceutical Services,successfactors,career012.successfactors.eu,identified,browser,"vendor-scoped web search, checked against the vendor's own API"
+2026-11-24,West Pharmaceutical Services,successfactors,career012.successfactors.eu,confirmed,browser,"vendor-scoped web search, checked against the vendor's own API"
 2026-11-24,Western Digital,smartrecruiters,jobs.smartrecruiters.com,identified,browser,"vendor-scoped web search, checked against the vendor's own API"
 2026-11-24,Weyerhaeuser,taleo,weyerhaeuser.taleo.net,identified,script,script: careers page
 2026-11-24,Williams Companies,workday,williams.wd5.myworkdayjobs.com,identified,script,script: homepage link
@@ -852,25 +902,29 @@ date,company,system,host,event,by,detail
 2026-11-25,AutoZone,oracle,egud.fa.us2.oraclecloud.com,probed,probe,yes; oracle hcmRestApi findReqs + ById
 2026-11-25,Blackstone Inc.,workday,blackstone.wd1.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
 2026-11-25,BNY Mellon,oracle,eofe.fa.us2.oraclecloud.com,probed,probe,yes; oracle hcmRestApi findReqs + ById
+2026-11-25,BNY Mellon,oracle,eofe.fa.us2.oraclecloud.com,corrected,browser,a browser pass found the ids were wrong | was oracle eofe.fa.us2.oraclecloud.com BNY
 2026-11-25,Booking Holdings,workday,priceline.wd1.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
 2026-11-25,Broadcom,workday,broadcom.wd1.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
 2026-11-25,Brown–Forman,workday,bf.wd5.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
-2026-11-25,Bunge Global,workday,viterra.wd3.myworkdayjobs.com,superseded,browser,was workday viterra.wd3.myworkdayjobs.com viterra External-CAN; a browser pass found the board in use is a different one
+2026-11-25,Bunge Global,workday,viterra.wd3.myworkdayjobs.com,superseded,browser,a browser pass found the board in use is a different one | was workday viterra.wd3.myworkdayjobs.com viterra External-CAN
 2026-11-25,"BXP, Inc.",oracle,edxn.fa.us2.oraclecloud.com,probed,probe,yes; oracle hcmRestApi findReqs + ById
+2026-11-25,"BXP, Inc.",oracle,edxn.fa.us2.oraclecloud.com,corrected,browser,a browser pass found the ids were wrong | was oracle edxn.fa.us2.oraclecloud.com CX_4001
 2026-11-25,C.H. Robinson,workday,chrobinson.wd5.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
 2026-11-25,Cadence Design Systems,workday,cadence.wd1.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
 2026-11-25,Camden Property Trust,oracle,ehap.fa.us2.oraclecloud.com,probed,probe,yes; oracle hcmRestApi findReqs + ById
+2026-11-25,Camden Property Trust,oracle,ehap.fa.us2.oraclecloud.com,corrected,browser,a browser pass found the ids were wrong | was oracle ehap.fa.us2.oraclecloud.com
 2026-11-25,CDW Corporation,workday,cdw.wd5.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
 2026-11-25,CF Industries,workday,cfindustries.wd1.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
-2026-11-25,Charles River Laboratories,avature,crl.avature.net,superseded,browser,was avature crl.avature.net; a browser pass found the board in use is a different one
-2026-11-25,Chevron,eightfold,chevron.eightfold.ai,superseded,browser,was eightfold chevron.eightfold.ai chevron.com; a browser pass found the board in use is a different one
+2026-11-25,Charles River Laboratories,avature,crl.avature.net,superseded,browser,a browser pass found the board in use is a different one | was avature crl.avature.net
+2026-11-25,Chevron,eightfold,chevron.eightfold.ai,superseded,browser,a browser pass found the board in use is a different one | was eightfold chevron.eightfold.ai chevron.com
 2026-11-25,Chevron,workday,chevron.wd5.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
 2026-11-25,Chipotle Mexican Grill,workday,chipotle.wd5.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
 2026-11-25,Ciena,workday,ciena.wd5.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
 2026-11-25,Cisco Systems,workday,cisco.wd5.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
 2026-11-25,CME Group,workday,cmegroup.wd1.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
+2026-11-25,CME Group,workday,cmegroup.wd1.myworkdayjobs.com,corrected,browser,a browser pass found the ids were wrong | was workday cmegroup.wd1.myworkdayjobs.com cmegroup
 2026-11-25,Copart,workday,copart.wd12.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
-2026-11-25,Corpay,dayforce,jobs.dayforcehcm.com,corrected,browser,was dayforce jobs.dayforcehcm.com CANDIDATEPORTAL; a browser pass found the board in use is a different one
+2026-11-25,Corpay,dayforce,dayforcehcm.com,corrected,browser,a browser pass found the ids were wrong | was dayforce jobs.dayforcehcm.com CANDIDATEPORTAL
 2026-11-25,CoStar Group,workday,costar.wd1.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
 2026-11-25,CSX Corporation,oracle,fa-eowa-saasfaprod1.fa.ocs.oraclecloud.com,probed,probe,yes; oracle hcmRestApi findReqs + ById
 2026-11-25,DaVita,workday,davita.wd1.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
@@ -879,8 +933,9 @@ date,company,system,host,event,by,detail
 2026-11-25,Digital Realty,oracle,hdep.fa.us2.oraclecloud.com,probed,probe,yes; oracle hcmRestApi findReqs + ById
 2026-11-25,Dow Inc.,workday,dow.wd1.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
 2026-11-25,eBay Inc.,workday,ebay.wd5.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
-2026-11-25,EchoStar,icims,attract-careers1-dish.icims.com,corrected,browser,was icims attract-careers1-dish.icims.com attract-careers1-dish; a browser pass found the board in use is a different one
+2026-11-25,EchoStar,icims,attract-careers1-echostar.icims.com,corrected,browser,a browser pass found the ids were wrong | was icims attract-careers1-dish.icims.com attract-careers1-dish
 2026-11-25,Edwards Lifesciences,workday,edwards.wd5.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
+2026-11-25,Enterprise Products Partners,taleo,epco.taleo.net,corrected,browser,a browser pass found the ids were wrong | was taleo epco.taleo.net it
 2026-11-25,Equifax,workday,equifax.wd5.myworkdayjobs.com,probed,probe,partial; workday cxs POST search + GET posting (no fetchable id in the search result)
 2026-11-25,Equinix,workday,equinix.wd1.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
 2026-11-25,Essex Property Trust,workday,essex.wd5.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
@@ -897,8 +952,9 @@ date,company,system,host,event,by,detail
 2026-11-25,Generac,workday,generac.wd5.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
 2026-11-25,Global Payments,workday,tsys.wd1.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
 2026-11-25,Globe Life,workday,globelife.wd5.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
-2026-11-25,Henry Schein,taleo,henryschein.taleo.net,superseded,browser,was taleo henryschein.taleo.net hsiint; a browser pass found the board in use is a different one
+2026-11-25,Henry Schein,taleo,henryschein.taleo.net,superseded,browser,a browser pass found the board in use is a different one | was taleo henryschein.taleo.net hsiint
 2026-11-25,Hilton Worldwide,oracle,efet.fa.us2.oraclecloud.com,probed,probe,yes; oracle hcmRestApi findReqs + ById
+2026-11-25,Hilton Worldwide,oracle,efet.fa.us2.oraclecloud.com,corrected,browser,a browser pass found the ids were wrong | was oracle efet.fa.us2.oraclecloud.com CX_1
 2026-11-25,HP,workday,hp.wd5.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
 2026-11-25,IDEX Corporation,workday,idexcorp.wd5.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
 2026-11-25,Insulet Corporation,workday,insulet.wd5.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
@@ -906,6 +962,7 @@ date,company,system,host,event,by,detail
 2026-11-25,IQVIA,workday,iqvia.wd1.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
 2026-11-25,Iron Mountain,workday,ironmountain.wd5.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
 2026-11-25,Keurig Dr Pepper,eightfold,kdrp.eightfold.ai,probed,probe,yes; eightfold pcsx search + position_details
+2026-11-25,Keurig Dr Pepper,eightfold,kdrp.eightfold.ai,corrected,browser,a browser pass found the ids were wrong | was eightfold kdrp.eightfold.ai keurigdrpepper.com
 2026-11-25,Kimberly-Clark,workday,kimberlyclark.wd1.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
 2026-11-25,KLA Corporation,workday,kla.wd1.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
 2026-11-25,Kraft Heinz,eightfold,kraftheinz.eightfold.ai,probed,probe,yes; eightfold pcsx search + position_details
@@ -937,22 +994,23 @@ date,company,system,host,event,by,detail
 2026-11-25,Schlumberger,eightfold,slb.eightfold.ai,probed,probe,yes; eightfold pcsx search + position_details
 2026-11-25,Southern Company,oracle,emje.fa.us6.oraclecloud.com,probed,probe,yes; oracle hcmRestApi findReqs + ById
 2026-11-25,Starbucks,eightfold,starbucks.eightfold.ai,probed,probe,yes; eightfold pcsx search + position_details
-2026-11-25,StoneX Group,phenom,join.stonex.com,superseded,browser,was phenom join.stonex.com joinstonex; a browser pass found the board in use is a different one
+2026-11-25,StoneX Group,phenom,join.stonex.com,superseded,browser,a browser pass found the board in use is a different one | was phenom join.stonex.com joinstonex
 2026-11-25,Teledyne Technologies,workday,flir.wd1.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
 2026-11-25,Texas Instruments,oracle,edbz.fa.us2.oraclecloud.com,probed,probe,yes; oracle hcmRestApi findReqs + ById
 2026-11-25,Thermo Fisher Scientific,workday,clarioclinical.wd1.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
 2026-11-25,Trane Technologies,workday,tranetechnologies.wd12.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
 2026-11-25,Travelers,workday,travelers.wd5.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
 2026-11-25,Trimble Inc.,workday,trimble.wd1.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
-2026-11-25,United Parcel Service,phenom,www.jobs-ups.com,superseded,browser,was phenom www.jobs-ups.com UPBUPSGLOBAL; a browser pass found the board in use is a different one
+2026-11-25,United Airlines Holdings,taleo,ual-pro.taleo.net,corrected,browser,a browser pass found the ids were wrong | was taleo ual-pro.taleo.net 10400
+2026-11-25,United Parcel Service,phenom,www.jobs-ups.com,superseded,browser,a browser pass found the board in use is a different one | was phenom www.jobs-ups.com UPBUPSGLOBAL
 2026-11-25,United Parcel Service,workday,hcmportal.wd5.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
-2026-11-25,Vivmark Residential,icims,intranet-avb.icims.com,superseded,browser,was icims intranet-avb.icims.com intranet-avb; a browser pass found the board in use is a different one
+2026-11-25,Vivmark Residential,icims,intranet-avb.icims.com,superseded,browser,a browser pass found the board in use is a different one | was icims intranet-avb.icims.com intranet-avb
 2026-11-25,Vivmark Residential,oracle,hcjm.fa.us2.oraclecloud.com,probed,probe,yes; oracle hcmRestApi findReqs + ById
 2026-11-25,Vivmark Residential,workday,avalonbay.wd5.myworkdayjobs.com,probed,probe,yes; workday cxs POST search + GET posting
 2026-11-25,Vylor,eightfold,apply.vylor.com,probed,probe,yes; eightfold pcsx search + position_details
-2026-11-25,Vylor,eightfold,corteva.eightfold.ai,corrected,browser,was eightfold corteva.eightfold.ai corteva.com; a browser pass found the board in use is a different one
-2026-11-25,Wabtec,smartrecruiters,jobs.smartrecruiters.com,corrected,browser,was smartrecruiters jobs.smartrecruiters.com my-applications; a browser pass found the board in use is a different one
-2026-11-25,Walmart,workday,walmart.wd5.myworkdayjobs.com,superseded,browser,was workday walmart.wd5.myworkdayjobs.com walmart; a browser pass found the board in use is a different one
+2026-11-25,Vylor,eightfold,apply.vylor.com,corrected,browser,a browser pass found the ids were wrong | was eightfold corteva.eightfold.ai corteva.com
+2026-11-25,Wabtec,smartrecruiters,careers.smartrecruiters.com,corrected,browser,a browser pass found the ids were wrong | was smartrecruiters jobs.smartrecruiters.com my-applications
+2026-11-25,Walmart,workday,walmart.wd5.myworkdayjobs.com,superseded,browser,a browser pass found the board in use is a different one | was workday walmart.wd5.myworkdayjobs.com walmart
 2026-11-25,Willis Towers Watson,oracle,eedu.fa.em3.oraclecloud.com,probed,probe,yes; oracle hcmRestApi findReqs + ById
 2026-11-25,Wynn Resorts,oracle,wam-iabkey.fa.ocs.oraclecloud.com,probed,probe,yes; oracle hcmRestApi findReqs + ById
 2026-11-25,Yum! Brands,oracle,eczd.fa.us2.oraclecloud.com,probed,probe,yes; oracle hcmRestApi findReqs + ById

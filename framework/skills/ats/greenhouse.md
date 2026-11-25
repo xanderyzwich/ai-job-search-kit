@@ -3,7 +3,7 @@
 **Load when:** a sweep, harvest or scoring agent reads a Greenhouse board for discovery, JD harvest or req counts (public boards API, embed frontend).
 Addressed by name, not by routing. Application filling is retired; the owner applies themselves.
 
-**Known boards:** `framework/ats_boards/data/ats/greenhouse.csv` lists large employers identified on this system (identified, not yet verified by a probe).
+**Known boards:** `framework/ats_boards/data/ats/greenhouse.csv` lists large employers identified on this system (identified, not yet verified by a probe; skip any row whose `board_status` is `retired`).
 
 **Overlay:** if the instance has `skills/ats/greenhouse.md`, read it too — it holds that search's filters, verdicts (for example "do not sweep") and results.
 

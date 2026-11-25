@@ -3,8 +3,9 @@
 
 The working files (framework/ats_boards/data/ats/<system>.csv, one per job-board
 system) answer "which board does this employer run, and can a script search it
-without a browser?" This script is the only thing that fills in the answer
-columns, so a value there always has a date and a method behind it. Nothing is
+without a browser?" This script fills in the verdict columns (a person
+or a browser pass can record one too, through ats_mark.py), so a value there always has a
+date and a method behind it. Nothing is
 inferred from a page that merely looks right. The overview files
 (data/<source>.csv, one per published list) are generated from these by build_ats_index.py.
 
@@ -266,8 +267,8 @@ def probe_amazon(row, pause):
 ADAPTERS = {"workday": probe_workday, "oracle": probe_oracle,  # leak-scan: allow
             "eightfold": probe_eightfold, "amazon-jobs": probe_amazon}
 CAPS = {"workday": (2000,), "amazon-jobs": (10000,)}
-REQUIRED = {"workday": ("host", "board_id", "site"), "oracle": ("host", "board_id"),  # leak-scan: allow
-            "eightfold": ("host", "board_id"), "amazon-jobs": ()}
+REQUIRED = common.ADAPTER_IDS
+assert set(ADAPTERS) == set(REQUIRED), "an adapter and its required ids must be declared together"
 
 
 def valid_host(host):
@@ -346,17 +347,27 @@ def probe_file(path, only, dry, pause, unchecked_only=False, force=False):
             # these APIs stop counting at a round number, so a total equal to it
             # is a floor, not an inventory; a reader must not mistake it for one
             method += f" (total {res.total} is the API's reporting cap; real count is higher)"
-        before = row["browserless"]
-        row.update(browserless=res.verdict, verdict_source="probe", open_jobs=res.total,
-                   job_fetch_ok=res.fetched, last_checked=today, method=method)
+        before, was_retired = row["browserless"], row.get("board_status") == "retired"
+        changes = dict(browserless=res.verdict, verdict_source="probe", open_jobs=res.total,
+                       job_fetch_ok=res.fetched, last_checked=today, method=method)
         if res.verdict in ("yes", "partial"):          # a search answered: the board is there
-            row.update(board_status="live", status_on=today)
+            changes.update(board_status="live", status_on=today)
+        # re-read and rewrite under the folder lock: a mark made while this run was in
+        # flight must not be overwritten by the snapshot this loop started from
+        if not common.update_row(path, common.board_key(row), changes):
+            print(f"{row['company']:<28} {ats:<11} unchanged     the row changed while it was being probed", flush=True)
+            time.sleep(pause)
+            continue
+        row.update(changes)
         probed += 1
-        write_rows(path, fields, rows)
+        entries = []
         if res.verdict != before:                      # the log records changes, not every re-check
-            common.append_log(path.parent, [{"company": row["company"], "system": ats, "host": row["host"],
-                                             "event": "probed", "by": "probe",
-                                             "detail": f"{before or 'no verdict'} -> {res.verdict}; {method}"}])
+            entries.append({"company": row["company"], "system": ats, "host": row["host"], "event": "probed",
+                            "by": "probe", "detail": f"{before or 'no verdict'} -> {res.verdict}; {method}"})
+        if was_retired and res.verdict in ("yes", "partial"):
+            entries.append({"company": row["company"], "system": ats, "host": row["host"], "event": "revived",
+                            "by": "probe", "detail": "a forced probe found the retired board answering again"})
+        common.append_log(path.parent, entries)
         print(f"{row['company']:<28} {ats:<11} {res.verdict:<13} jobs={res.total!s:<6} "
               f"fetch={res.fetched or '-':<4} {method}", flush=True)
         time.sleep(pause)

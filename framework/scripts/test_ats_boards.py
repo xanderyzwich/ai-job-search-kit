@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Offline tests for ats_identify.py and ats_probe.py; run with `python3 -m unittest`, no network.
+"""Offline tests for the ATS board map's scripts (identify, probe, mark, index, validate); run with `python3 -m unittest`, no network.
 
 Every test feeds the code a stub in place of the network, so nothing here contacts
 a server. The cases are the ways each script could go wrong in public: filing a
@@ -489,7 +489,46 @@ class ValidatorCatchesBadRows(unittest.TestCase):
         got = " | ".join(self.problems(d))
         self.assertIn("two employers", got)
         self.assertIn("out of date", got)
-        self.assertIn("no line in the log", got)
+        self.assertIn("no `identified` line in the log", got)
+
+    def test_a_deleted_row_or_file_is_noticed_through_the_log(self):
+        d = tempfile.mkdtemp()
+        ats = good_data(d)
+        common.write_rows(ats / "lever.csv", [])
+        self.assertTrue(any("the row is gone" in p for p in self.problems(d)))
+        (ats / "lever.csv").unlink()
+        self.assertTrue(any("the row is gone" in p for p in self.problems(d)))
+
+    def test_more_kinds_of_damage(self):
+        cases = {
+            "untested with ids missing": ("workday.csv", dict(browserless="untested", verdict_source="", open_jobs="", job_fetch_ok="",
+                                                               last_checked="", method="", board_status="unverified", status_on="", site="")),
+            "future date": ("workday.csv", dict(last_checked="2099-01-01")),
+            "impossible date": ("workday.csv", dict(last_checked="2026-13-45")),
+            "whitespace": ("workday.csv", dict(host=" acme.wd5.myworkdayjobs.com")),
+            "retired with a verdict": ("workday.csv", dict(board_status="retired")),
+            "check date with no source": ("lever.csv", dict(last_checked="2026-11-01")),
+            "yes with no adapter": ("lever.csv", dict(browserless="yes", verdict_source="probe", open_jobs="3", job_fetch_ok="yes",
+                                                      last_checked="2026-11-01", method="x", board_status="live", status_on="2026-11-01")),
+            "recorded without saying so": ("lever.csv", dict(browserless="blocked", verdict_source="recorded", last_checked="2026-11-01", method="looked")),
+            "phone in identified_by": ("lever.csv", dict(identified_by="call 555-010-9999")),  # leak-scan: allow
+        }
+        for label, (name, change) in cases.items():
+            d = tempfile.mkdtemp()
+            ats = good_data(d)
+            self.edit(ats, name, **change)
+            self.assertTrue(self.problems(d), label)
+        d = tempfile.mkdtemp()
+        ats = good_data(d)
+        with open(Path(d) / "log" / "observations.csv", "a", newline="") as fh:
+            fh.write("2026-11-01,Acme,workday,h,probed,nobody,we searched for it\r\n")
+        got = " | ".join(self.problems(d))
+        self.assertIn("unknown writer", got)
+        self.assertIn("first-person", got)
+
+    def test_a_tagline_quoted_from_a_site_is_not_first_person(self):
+        self.assertEqual(common.personal("Board titled 'Join Our Family of Companies'; hero reads 'We are hiring'"), "")
+        self.assertEqual(common.personal("tenant my-applications on my.vendor.example"), "")
 
     def test_a_missing_log_or_changed_header_is_reported(self):
         d = tempfile.mkdtemp()
@@ -502,21 +541,34 @@ class ValidatorCatchesBadRows(unittest.TestCase):
 
 
 class MarkingABoard(unittest.TestCase):
+    """Every mark is followed by the validator: a tool that leaves an invalid map is a bug."""
+
     def setUp(self):
         self.d = tempfile.mkdtemp()
         self.ats = good_data(self.d)
 
-    def row(self, name="workday.csv"):
-        return common.read_rows(self.ats / name)[1][0]
+    def row(self, name="workday.csv", n=0):
+        return common.read_rows(self.ats / name)[1][n]
 
     def log(self):
         return rows(Path(self.d) / "log" / "observations.csv")
 
-    def test_a_retired_board_is_kept_marked_and_skipped_by_the_probe(self):
-        marker.mark(self.ats, "workday", "Acme", "retired", "search answers 404 and the site redirects to a vendor page", by="sweep")
+    def valid(self):
+        old = indexer.DATA
+        indexer.DATA = Path(self.d)
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                indexer.main(["x"])
+        finally:
+            indexer.DATA = old
+        self.assertEqual(validator.validate(self.d)[0], [])
+
+    def test_a_retired_board_is_kept_cleared_of_its_verdict_and_skipped_by_the_probe(self):
+        marker.mark(self.ats, "workday", "Acme", "retired", "search answers 404 and the site redirects to a vendor page")
         r = self.row()
-        self.assertEqual((r["board_status"], r["company"]), ("retired", "Acme"))
-        self.assertEqual(self.log()[-1]["event"], "retired")
+        self.assertEqual((r["board_status"], r["company"], r["browserless"], r["verdict_source"]), ("retired", "Acme", "unknown", ""))
+        self.assertIn("last verdict yes", self.log()[-1]["detail"])
+        self.valid()
         seen = []
         probe.call = lambda url, *a, **k: (seen.append(url) or (503, "", url))
         with contextlib.redirect_stdout(io.StringIO()):
@@ -524,21 +576,62 @@ class MarkingABoard(unittest.TestCase):
         self.assertEqual(seen, [])
         marker.mark(self.ats, "workday", "Acme", "live", "the board answers again")
         self.assertEqual(self.row()["board_status"], "live")
+        self.valid()
+
+    def test_a_forced_probe_that_revives_a_retired_board_says_so_in_the_log(self):
+        marker.mark(self.ats, "workday", "Acme", "retired", "search answers 404")
+        answers = iter([(200, '{"total": 5, "jobPostings": [{"externalPath": "/job/x"}]}', "u"), (200, '{"jobPostingInfo": {"id": 1}}', "u")])
+        probe.call = lambda *a, **k: next(answers)
+        with contextlib.redirect_stdout(io.StringIO()):
+            probe.probe_file(self.ats / "workday.csv", "acme", False, 1.0, False, True)
+        self.assertEqual(self.row()["board_status"], "live")
+        self.assertIn("revived", [e["event"] for e in self.log()])
+        self.valid()
 
     def test_a_moved_board_keeps_its_history_and_loses_its_old_verdict(self):
-        marker.mark(self.ats, "workday", "Acme", "moved", "careers site now links a new tenant", by="sweep",
+        marker.mark(self.ats, "workday", "Acme", "moved", "careers site now links a new tenant",
                     to_host="acme2.wd1.myworkdayjobs.com", to_board_id="acme2", to_site="Jobs")
         r = self.row()
-        self.assertEqual((r["host"], r["browserless"], r["verdict_source"], r["open_jobs"]),
-                         ("acme2.wd1.myworkdayjobs.com", "untested", "", ""))
+        self.assertEqual((r["host"], r["browserless"], r["verdict_source"], r["open_jobs"], r["board_status"]),
+                         ("acme2.wd1.myworkdayjobs.com", "untested", "", "", "unverified"))
         self.assertIn("was workday acme.wd5.myworkdayjobs.com", self.log()[-1]["detail"])
+        self.valid()
 
-    def test_a_board_can_move_to_another_system(self):
+    def test_a_board_can_move_to_another_system_and_both_files_stay_valid(self):
         marker.mark(self.ats, "workday", "Acme", "moved", "Apply now leads to a different vendor", to_system="greenhouse",
                     to_host="boards.greenhouse.io", to_board_id="acme")
         self.assertEqual(common.read_rows(self.ats / "workday.csv")[1], [])
         r = self.row("greenhouse.csv")
         self.assertEqual((r["company"], r["browserless"], r["board_status"]), ("Acme", "unknown", "unverified"))
+        self.assertEqual([(e["event"], e["system"]) for e in self.log()][-2:], [("moved", "workday"), ("identified", "greenhouse")])
+        self.valid()
+
+    def test_filing_correcting_and_removing_by_hand(self):
+        common.write_rows(self.ats / "unidentified.csv", [common.blank_row(company="Gamma", source="list_one", browserless="unknown")])
+        marker.mark(self.ats, "icims", "Gamma", "filed", "a posting's Apply link leads to this portal", by="browser",
+                    source="list_one", to_host="careers-gamma.icims.com", to_board_id="careers-gamma")
+        self.assertEqual(common.read_rows(self.ats / "unidentified.csv")[1], [])
+        r = self.row("icims.csv")
+        self.assertEqual((r["identified_by"][:8], r["browserless"]), ("browser:", "unknown"))
+        self.valid()
+        marker.mark(self.ats, "icims", "Gamma", "corrected", "the portal name in the link was misread", to_board_id="jobs-gamma",
+                    to_host="jobs-gamma.icims.com")
+        self.assertEqual(self.row("icims.csv")["board_id"], "jobs-gamma")
+        self.valid()
+        marker.mark(self.ats, "icims", "Gamma", "removed", "the portal belongs to a different company of a similar name")
+        self.assertEqual(common.read_rows(self.ats / "icims.csv")[1], [])
+        self.assertEqual([e["event"] for e in self.log()][-3:], ["identified", "corrected", "removed"])
+        self.valid()
+
+    def test_two_sites_on_one_host_are_two_rows_picked_by_site(self):
+        marker.mark(self.ats, "workday", "Acme", "filed", "the careers page links a second site for campus roles", source="list_one",
+                    to_host="acme.wd5.myworkdayjobs.com", to_board_id="acme", to_site="Campus")
+        self.valid()
+        with self.assertRaises(ValueError):
+            marker.mark(self.ats, "workday", "Acme", "retired", "the site is gone")
+        marker.mark(self.ats, "workday", "Acme", "retired", "the campus site is gone", site="Campus")
+        self.assertEqual([r["board_status"] for r in common.read_rows(self.ats / "workday.csv")[1]], ["retired", "live"])
+        self.valid()
 
     def test_a_recorded_verdict_and_a_confirmation(self):
         marker.mark(self.ats, "lever", "Beta", "recorded", "the API answered 403 to a script", by="browser", verdict="blocked")
@@ -547,17 +640,55 @@ class MarkingABoard(unittest.TestCase):
         marker.mark(self.ats, "lever", "Beta", "confirmed", "board branding names the employer", by="browser")
         self.assertTrue(self.row("lever.csv")["confirmed_on"])
         self.assertEqual([e["event"] for e in self.log()][-2:], ["recorded", "confirmed"])
+        self.valid()
 
     def test_bad_input_is_refused_and_changes_nothing(self):
-        before = (self.ats / "workday.csv").read_bytes()
-        for kw in (dict(action="retired", detail=""), dict(action="retired", detail="I saw it was gone"),
-                   dict(action="exploded", detail="x"), dict(action="moved", detail="x"),
-                   dict(action="recorded", detail="x", verdict="yes")):
-            with self.assertRaises(ValueError):
+        snap = lambda: {p.name: p.read_bytes() for p in sorted(Path(self.d).rglob("*.csv"))}
+        before = snap()
+        bad = [dict(action="retired", detail=""), dict(action="retired", detail="   "),
+               dict(action="retired", detail="I saw it was gone"), dict(action="retired", detail="we checked and our search found nothing"),
+               dict(action="retired", detail="ask jo@acme.example.com"),  # leak-scan: allow
+               dict(action="retired", detail="call 555-010-9999"),  # leak-scan: allow
+               dict(action="exploded", detail="x"), dict(action="moved", detail="x"),
+               dict(action="moved", detail="x", to_system="../evil", to_host="h.example.com"),
+               dict(action="moved", detail="x", to_system="none", to_host="h.example.com"),
+               dict(action="moved", detail="x", to_system="New Vendor", to_host="h.example.com"),
+               dict(action="moved", detail="same board", to_host="acme.wd5.myworkdayjobs.com", to_board_id="acme", to_site="Careers"),
+               dict(action="moved", detail="no ids", to_host="x.wd1.myworkdayjobs.com"),
+               dict(action="recorded", detail="x", verdict="yes"), dict(action="retired", detail="x", on="2026-13-45"),
+               dict(action="retired", detail="x", on="2099-01-01"), dict(action="retired", detail="x", by="jo@acme.example.com"),  # leak-scan: allow
+               dict(action="filed", detail="x", source="../evil", to_host="h.example.com"),
+               dict(action="filed", detail="dup", source="list_one", to_host="acme.wd5.myworkdayjobs.com", to_board_id="acme", to_site="Careers")]
+        for kw in bad:
+            kw = dict(kw)
+            with self.assertRaises(ValueError, msg=str(kw)):
                 marker.mark(self.ats, "workday", "Acme", kw.pop("action"), kw.pop("detail"), **kw)
         with self.assertRaises(ValueError):
             marker.mark(self.ats, "workday", "Nobody", "retired", "gone")
-        self.assertEqual((self.ats / "workday.csv").read_bytes(), before)
+        with self.assertRaises(ValueError):
+            marker.mark(self.ats, "../evil", "Acme", "retired", "gone")
+        self.assertEqual(snap(), before)
+        self.assertFalse((Path(self.d) / "evil.csv").exists())
+
+    def test_text_that_looks_like_a_formula_or_spans_lines_is_flattened(self):
+        marker.mark(self.ats, "lever", "Beta", "confirmed", "=HYPERLINK(1)\nboard branding,\"quoted\" names the employer", by="browser")
+        self.assertFalse(self.row("lever.csv")["confirmed_by"].startswith("browser: ="))
+        self.assertNotIn("\n", self.log()[-1]["detail"])
+        self.assertEqual(marker.main(["x", str(self.ats), "lever", "Beta", "confirmed", "--detail", "--by"]), 2)
+        self.valid()
+
+    def test_marks_made_at_the_same_time_are_all_kept(self):
+        import threading
+        common.write_rows(self.ats / "lever.csv", [common.blank_row(company=f"Co{i}", source="list_one", host="jobs.lever.co",
+                          board_id=f"co{i}", identified_on="2026-10-30", identified_by="script: careers page", browserless="unknown")
+                          for i in range(8)])
+        common.append_log(self.ats, [{"date": "2026-10-30", "company": f"Co{i}", "system": "lever", "host": "jobs.lever.co",
+                                      "event": "identified", "by": "script", "detail": "x"} for i in range(8)])
+        ts = [threading.Thread(target=marker.mark, args=(self.ats, "lever", f"Co{i}", "confirmed", "board branding names the employer"))
+              for i in range(8)]
+        [t.start() for t in ts]
+        [t.join() for t in ts]
+        self.assertEqual(sum(1 for r in common.read_rows(self.ats / "lever.csv")[1] if r["confirmed_on"]), 8)
 
 
 class TheLogIsAppendOnlyAndTheProbeLeavesIdentityAlone(unittest.TestCase):
