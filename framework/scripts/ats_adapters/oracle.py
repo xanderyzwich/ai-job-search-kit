@@ -7,7 +7,7 @@ ExternalDescriptionStr). No reporting cap on the total is recorded.
 """
 import re
 
-from .base import UNPROVEN, Adapter, seg, text
+from .base import NOT_FLAGGED, UNPROVEN, Adapter, seg, text
 
 
 class RecruitingCloud(Adapter):
@@ -28,7 +28,8 @@ class RecruitingCloud(Adapter):
     skill = "oracle-recruiting-cloud.md"  # leak-scan: allow
     capabilities = {"keyword": "yes", "location_filter": UNPROVEN, "page_size": 25, "page_size_max": 200,
                     "count_cap": None, "paging": "offset", "max_offset": 10000, "min_delay": 1.0,
-                    "min_delay_source": "default", "description": "items[0].ExternalDescriptionStr"}
+                    "min_delay_source": "default", "description": "items[0].ExternalDescriptionStr",
+                    "identity": NOT_FLAGGED}
 
     def root(self, row):
         return f"https://{row['host']}/hcmRestApi/resources/latest"

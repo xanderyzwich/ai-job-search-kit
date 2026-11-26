@@ -13,13 +13,18 @@ nowhere else, so the three scripts cannot disagree about how a system is asked.
                      ids its requests need, its `capabilities`, and the name of its skill
   __init__.py        this file: the registry, and the tables assembled from the modules
 
-ADDING A SYSTEM IS THREE THINGS. (1) One module here, shaped like the others, ending in
-`ADAPTER = <its class>()`; its class declares `name` (the working file's name), `ids`,
-`capabilities` (only what was seen to work; everything else `unproven`) and `skill`.
-(2) Its module name in `SYSTEM_MODULES` below: the one line that registers it. (3) Nothing
-else in code: ats_common.ADAPTER_IDS, the probe's table and the README rows are all read from
-the registered modules. What it still owes outside this package (a skill, the README rows, a
-fixture test per call) is in framework/skills/framework-ripple-map.md.
+ADDING A SYSTEM IS ONE MODULE AND ONE LINE IN CODE. (1) One module here, shaped like the
+others, ending in `ADAPTER = <its class>()`; its class declares everything the checklist
+names (only what was seen to work; everything else `unproven`). (2) Its module name in
+`SYSTEM_MODULES` below: the one line that registers it. ats_common.ADAPTER_IDS, the probe's
+table and the README rows are all read from the registered modules. EVERY STEP, IN ORDER
+(the skill, each attribute the class declares, the README rows, the tests, the first probe),
+is under "When a system gets an adapter" in framework/ats_boards/README.md, which is the one
+full list; do not work from this paragraph alone.
+
+A CAPABILITY VALUE NO SYSTEM HAS HAD BEFORE is more than a module: its constant and docstring
+line in base.py, its name in the re-export list below, a branch in `readme_capability_row`
+when the README's table should word it, and the script that must act on it (with a test).
 
 PER SYSTEM (`ADAPTERS[<system>]`, the system being the working file's name):
   search(row, query="", offset=0)   -> Page: status, total, listings (title, job_id, url,
@@ -45,9 +50,9 @@ import time                      # noqa: F401  (re-exported: the scripts' tests 
 import urllib.request            # noqa: F401  (re-exported for the same reason)
 
 from . import base
-from .base import (HOST_RE, IP_RE, LOCAL, MAX_429, RETRY_AFTER_MAX, UA, UA_CLASS, UNPROVEN, WAIT_429,  # noqa: F401
-                   WHOLE_BOARD, Adapter, Page, Posting, _SameHost, ask_politely, call, fill, is_transient,
-                   jload, retry_after, seg, text, valid_host)
+from .base import (BY_EYE, HOST_RE, IP_RE, LOCAL, MAX_429, NOT_FLAGGED, READ_LIMIT, RETRY_AFTER_MAX, UA,  # noqa: F401
+                   UA_CLASS, UNPROVEN, WAIT_429, WHOLE_BOARD, Adapter, Cut, Page, Posting, _SameHost, ask_politely,
+                   call, fill, is_transient, jload, retry_after, seg, text, valid_host)
 
 # THE REGISTRY. One module per system, in the order the README's tables list them; a new
 # system adds its module's name here and nowhere else in code.
@@ -90,7 +95,7 @@ def readme_capability_row(system):
         paging += f" (rows stop at {c['max_offset']:,})"
     pace = f"{c['min_delay']}s, " + ("the spacing its skill records" if c["min_delay_source"] == "skill" else "the tools' default floor")
     desc = f"`{c['description']}`" if c["description"] != UNPROVEN else UNPROVEN
-    keyword = "local: none on the server, terms are matched against titles after one pull" if c["keyword"] == LOCAL else c["keyword"]
+    keyword = "local: none on the server, terms are matched against titles by whole word after one pull" if c["keyword"] == LOCAL else c["keyword"]
     return f"| `{system}` | {keyword} | {c['location_filter']} | {size} | {cap} | {paging} | {pace} | {desc} |"
 
 

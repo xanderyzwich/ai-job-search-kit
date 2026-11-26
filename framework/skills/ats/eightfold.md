@@ -50,9 +50,11 @@ public one.
 
 **Probe once at the start of each SWEEP and update this block with the date** —
 an absent row is not evidence that a browser is needed, and this block is the
-standing proof of that.
+standing proof of that. (This is the hand or agent sweep of one board. A sweep of
+the public map by script does not start with `ats_probe.py`: the harvester's first
+search of each board is that probe; see `framework/skills/ats-board-sweep.md`.)
 
-**Re-probe once per SWEEP, not per listing**, and update this block with the date. A surface's capability is stable within a sweep and not across months. **A capability change is reported, not self-written**: an agent returns it as `capability_delta` and a context that knows this repo's standards writes it here.
+**Re-probe once per SWEEP, not per listing**, and update this block with the date. A surface's capability is stable within a sweep and not across months. (For a map sweep by script, `framework/skills/ats-board-sweep.md`: the harvester's first search of a board is that check, and `framework/scripts/ats_probe.py` is NOT run before every sweep; this line is about the capability block above.) **A capability change is reported, not self-written**: an agent returns it as `capability_delta` and a context that knows this repo's standards writes it here.
 
 ---
 

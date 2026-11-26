@@ -113,8 +113,9 @@ step, which no script does.
 For those same boards `framework/scripts/ats_fetch_postings.py` is the fetch: the
 files it lists in `private/temp/<sweep_id>/fetch_index.json` (each a JSON file in the cache folder, with
 the description in `desc`) are `written`, and its `fetch_failures.jsonl` is
-`failed_urls`, each entry carrying its `kind` (`gone`, `unfetchable`,
-`retryable`) and what to do about it.
+`failed_urls`, each entry carrying its `kind` (`gone`, `unfetchable`, `refused`,
+`retryable`, or `unmatched` for an `--only` entry no record has) and what to do
+about it. A `refused` entry is never fetched again that day, by any tool.
 
 Acquire raw text. **Never use a summarising fetch tool for anything that will be
 scored** — a summary erases requirement counts and the signals that expose an

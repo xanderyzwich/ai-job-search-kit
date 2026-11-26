@@ -8,7 +8,7 @@ probe's own check of the response, not a recorded reading.
 """
 from datetime import datetime, timezone
 
-from .base import UNPROVEN, Adapter, seg, text
+from .base import NOT_FLAGGED, UNPROVEN, Adapter, seg, text
 
 
 class Eightfold(Adapter):
@@ -25,7 +25,8 @@ class Eightfold(Adapter):
     skill = "eightfold.md"
     capabilities = {"keyword": "yes", "location_filter": UNPROVEN, "page_size": 10, "page_size_max": 10,
                     "count_cap": None, "paging": "start", "max_offset": None, "min_delay": 2.5,
-                    "min_delay_source": "skill", "description": "data.jobDescription"}
+                    "min_delay_source": "skill", "description": "data.jobDescription",
+                    "identity": NOT_FLAGGED}
 
     def request(self, row, query="", offset=0, limit=None):
         return (f"https://{row['host']}/api/pcsx/search?domain={seg(row['board_id'])}"

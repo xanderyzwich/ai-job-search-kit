@@ -457,19 +457,23 @@ board for this search (a term that floods, a title vocabulary); a fact about the
 public site that would help anyone belongs in the system's framework skill instead.
 
 **`last_attempted`** is the date a run last ASKED this board for anything, and
-**`last_outcome`** is how that ended, one of four words:
+**`last_outcome`** is how that ended, one of five words:
 
 | `last_outcome` | means | what `--oldest` does next |
 |---|---|---|
 | `answered` | a search answered | the board goes to the back of the order |
-| `failed` | a timeout, a 5xx, a certificate that would not verify, or a 429 stop: nothing durable was learned | eligible again when its turn comes round |
-| `refused` | a 401 or 403 | NOT chosen again until the probe has re-checked the board |
-| `gone` | the board did not answer as that system's board: 404 or 410, a redirect elsewhere, another status that is not transient, or a response that is not the system's | NOT chosen again until the probe has re-checked the board |
+| `failed` | transient: a timeout, a 5xx, a certificate that would not verify, or a 429 stop. Nothing durable was learned | eligible again when its turn comes round |
+| `refused` | a 401 or 403 | HELD: not chosen again (see below). The refusal is recorded in the map with `ats_mark.py ... recorded --verdict blocked`; the board is not probed to confirm it |
+| `gone` | a 404 or 410, or a search redirected away | HELD |
+| `unusable` | the board answered with nothing a script can use: a 200 in a shape that is not the system's, a status that is neither transient nor one of the above (a 400, say), or a response too large to read in one response | HELD |
 
-"Re-checked" means the public map row's `last_checked` is a LATER date than
-`last_attempted` (whole days: a probe on the day of the attempt does not count). A run
-that names the employer is not held back. **`vocab_on`** is the date the board's
-vocabulary was read by the harvester's `--vocab` pass; blank means never.
+A HELD board is not chosen again by `--oldest` until the public map row's
+`last_checked` is a LATER date than `last_attempted`, or the row has left the searchable
+set. Dates are whole days: a check made on the day of the attempt does not count, and the
+plan states the date from which one does. A run that names the employer is not held
+back; its plan prints a warning with the earlier outcome and its date. **`vocab_on`**
+is the date the board's vocabulary was read by the harvester's `--vocab` pass; blank
+means never.
 
 **Who writes what.** `framework/scripts/ats_harvest.py` READS this file on every
 run, named or by rule, unless `--no-notes` is given: `terms` and `location_filter`
@@ -492,7 +496,8 @@ beside an older sweep's id; the same stamp BLANKS `listings_kept`, because the f
 there described the sweep before. A board that did not answer keeps its `last_swept`,
 `sweep_id`, `listings_seen` and `listings_kept` as they were. A vocabulary pass
 (`--vocab`) stamps `vocab_on` when the board answered, and the attempt, and never
-`last_swept`. A board that was not asked at all (its host was stopped earlier in the
+`last_swept`; a vocabulary pass that only `failed` stamps NOTHING, so it does not take
+the board's turn in the order. A board that was not asked at all (its host was stopped earlier in the
 run) is not stamped. It adds the row when the board has none. A dry run stamps
 nothing and says where a real run will.
 
@@ -500,8 +505,10 @@ Each stamp is made under a lock on the folder (a `.lock` file there, which the
 instance's `.gitignore` should cover along with `*.tmp`): the file is read again, only
 that board's row is changed, and it is written through a temp file, so an edit made
 while a run is in flight, by a person or by a harvest of another system, is kept. It
-never touches `terms`, `location_filter` or `quirks`, and it refuses a file with a
-ragged row. **A file whose header predates `last_attempted`, `last_outcome` and
+never touches `terms`, `location_filter` or `quirks`, and it refuses, before any request
+and without rewriting anything, a file with a ragged row, a file with two rows for one
+board (the key above), and a header that names a column twice; the message names the
+lines or the column. **A file whose header predates `last_attempted`, `last_outcome` and
 `vocab_on`** is read as if those columns were blank and is upgraded by the first stamp,
 under the same lock, every row and cell kept (`upgrade_notes` in the script does the
 same on its own). A file that lacks any of the other columns is refused. `terms`,

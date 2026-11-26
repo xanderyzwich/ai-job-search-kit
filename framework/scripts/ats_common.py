@@ -93,8 +93,11 @@ _NOT_NUMERAL = "".join(rf"(?<!{w} )" for w in _LABELS)      # "Phase I", "Level 
 # Quotation MARKS are taken out before the first-person check (the words inside stay and are
 # checked), so a verb cannot hide behind them: "I 'applied' here" reads as "I applied here".
 # An apostrophe inside a word (I've, recruiters') is not a quotation mark and is kept.
+# A contraction is caught with either apostrophe, the typewriter one and the typographic one
+# (I've and I\u2019ve, we're and we\u2019re): a word processor writes the second.
 QUOTE_MARKS = re.compile(r'["\u201c\u201d\u2018]|(?<!\w)[\'\u2019]|[\'\u2019](?!\w)')
-FIRST_PERSON = re.compile(_NOT_NUMERAL + r"\bI (?:" + _PAST + r"|was|am|have|had|will|would|can|made)\b|\bI'(?:ve|m|d|ll)\b"
+FIRST_PERSON = re.compile(_NOT_NUMERAL + r"\bI (?:" + _PAST + r"|was|am|have|had|will|would|can|made)\b|\bI['\u2019](?:ve|m|d|ll)\b"
+                          r"|\b[Ww]e['\u2019](?:ve|re|d|ll)\b"
                           r"|\b[Ww]e (?:" + _PAST + r"|were)\b"
                           r"|\b[Mm]y (?:earlier|own|note|notes|search|job search|sweep|tracker|application|applications|row|rows|"
                           r"recruiter|contact|contacts|resume|cv|interview|interviews|referral|manager|salary|offer|"

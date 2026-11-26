@@ -27,21 +27,29 @@ Usage (run from the repository root, like every command this script prints):
   --list          print the rows of that system a script can search today (browserless = yes,
                   board_status = live) and stop: the candidates to show the owner. Each row
                   carries the instance's own `last_swept`, `listings_seen`, `last_attempted` and
-                  `last_outcome` for that board, read from the notes file, and the rows are
+                  `last_outcome` for that board, read from the notes file (and its `board_id`
+                  where the system's API is one shared host, so the row's host tells nothing
+                  apart), and the rows are
                   sorted the board whose turn was longest ago first, with the NEVER-SWEPT ones
                   (no notes row, a blank `last_swept`, or a value that is not a date, which is
                   shown as unreadable) first of all. A notes file that does not exist yet means
-                  every board is never-swept. No request is made and nothing is written
+                  every board is never-swept. On a system whose capabilities say identity is
+                  `by-eye`, a row nobody has confirmed (a blank `confirmed_on`) is marked; that
+                  warns and holds nothing back. No request is made and nothing is written
   --oldest        how many boards to choose BY RULE instead of by name: the N searchable boards
                   of the system (browserless = yes, board_status = live, checked within
                   --max-age-days) whose turn was longest ago, never-swept first, ties broken by
                   company name so the same files always choose the same boards. N is required
                   (there is no default) and is a whole number from 1 to 50, in plain digits. Not
-                  combined with --company or --employers. See CHOOSING BY RULE below
+                  combined with --company or --employers. Where it can choose nothing because
+                  no row of the system is searchable yet, the plan says why and prints the
+                  probe command, as --list does. See CHOOSING BY RULE below
   --vocab         the VOCABULARY PASS instead of a harvest: see below. Takes --vocab-terms, not
                   --terms or --all
   --vocab-terms   text file of vocabulary words, one per line, # comments (default
-                  private/data/ats_boards/vocab.txt). This script holds no words of its own
+                  private/data/ats_boards/vocab.txt). This script holds no words of its own. A
+                  line that repeats an earlier word in another case is left out, and a line of
+                  several words is kept as it is; the plan says so for each
   --source        keep only rows whose `source` column in the map is this name (one published
                   list, for example); with --list or --oldest only. A name no row of the system
                   carries is refused, with the sources that are present
@@ -60,13 +68,15 @@ Usage (run from the repository root, like every command this script prints):
                   board, and its `location_filter` keeps only listings whose location text holds
                   one of its |-separated pieces. After EVERY board the run tried, the script
                   stamps that board's row: last_attempted and last_outcome (answered, refused,
-                  gone or failed) and updated_on; and, when the board answered a harvest,
+                  gone, unusable or failed) and updated_on; and, when the board answered a harvest,
                   last_swept, listings_seen, sweep_id (the --sweep-id, or BLANK when none was
                   given) and a BLANK listings_kept (the old figure described the previous
                   sweep). It adds the row if it is missing, adds the newer columns to a file
                   whose header predates them, and never touches terms, location_filter or
                   quirks. A `last_swept` or `last_attempted` that is not a date is read as never
-                  and the plan warns about it
+                  and the plan warns about it. A notes file with two rows for one board, or a
+                  header that names a column twice, is REFUSED before any request, with the
+                  lines or the column named, and nothing is rewritten
   --no-notes      read no notes and stamp none: no board's own terms or location filter is
                   applied, every board counts as never-swept, and nothing records the run. Not
                   with --notes
@@ -84,11 +94,16 @@ Usage (run from the repository root, like every command this script prints):
   --dry-run       print the plan (which boards, which terms, how many requests at most) and
                   stop: no request is made and nothing is written
 An option this script does not know is refused (exit 2), never ignored.
+EXIT CODES. 0: at least one board answered (or a dry run, --list or --help). 1: the run was
+made and NO board answered: the reports are written, the board issues say what to do, and
+there is nothing to dedup. 2: refused input, or nothing to search; nothing was written.
 
 WHICH ROWS ARE SEARCHED. Only rows with `browserless = yes` AND `board_status = live` whose
 `last_checked` is no older than --max-age-days. Anything else that was named is listed as
 skipped with the reason and what to do next (the exact ats_probe.py command where a re-check
-is the answer, "leave it" where the board refused a script). A name the map does not hold for
+is the answer, "leave it" where the board refused a script, and NEVER the probe again for a
+row the probe has already checked and could not place: its `method` is printed with the marks
+to choose from). A name the map does not hold for
 this system is reported, never guessed at. The OWNER picks the employers: there is no "every
 row" option. A run with nothing to search exits 2 and writes nothing, so --out stays usable.
 
@@ -107,16 +122,23 @@ THE ORDER, AND HOW THE RULE MOVES ON. A board's turn is the later of its `last_s
 no turn). Every board a run tries is stamped, so the next --oldest run chooses the ones
 after it. What the stamp says decides what happens next:
   answered   swept; it goes to the back of the order
-  failed     a timeout, a 5xx, a certificate that would not verify or a 429 stop: nothing
-             durable was learned, so it is eligible again when its turn comes round
-  refused    a 401/403. NOT chosen again by --oldest until the probe has re-checked it
-  gone       the board did not answer as this system's board (404/410, a redirect elsewhere,
-             another status that is not transient, or a shape that is not the system's). NOT
-             chosen again by --oldest until the probe has re-checked it
-"Re-checked" is the map row's `last_checked` being a LATER DATE than that attempt (dates are
-whole days, so a probe run on the day of the attempt does not count). The plan lists such
-boards as WAITING ON A RE-CHECK with the exact probe command. A run that names the employer
-(--company) is not held back by this: naming is the owner's explicit choice.
+  failed     transient: a timeout, a 5xx, a certificate that would not verify or a 429 stop.
+             Nothing durable was learned, so it is eligible again when its turn comes round
+  refused    a 401/403. HELD: not chosen again by --oldest (see below)
+  gone       a 404 or 410, or a search redirected away. HELD
+  unusable   the board answered, but not with anything this script can use: a 200 in a shape
+             that is not the system's, a status that is neither transient nor one of the
+             above (a 400, say), or a response too large to read in one response. HELD
+A HELD board is not chosen again until the map row's `last_checked` is a LATER DATE than that
+attempt, or the row has left the searchable set (a mark, or a probe verdict that is not
+`yes`). Dates are whole days, so a check made on the day of the attempt does not count, and
+the plan says so in dates: "a check made on or before <date> does not count; eligible after a
+probe dated <the next day> or later, or name it with --company". The plan lists such boards
+as WAITING ON A RE-CHECK, each with what to do: for a refusal, the ats_mark.py line that
+records it (a refused board is not asked again; see A REFUSAL IS RECORDED below); otherwise
+the probe command. A run that names the employer (--company) is not held back, because
+naming is the owner's explicit choice, but its plan, dry or real, prints a WARNING naming
+the earlier outcome and its date.
 
 THE VOCABULARY PASS (--vocab). What a board calls its jobs decides which terms find them. For
 each chosen board this asks ONE page per vocabulary word and records, per word, the total the
@@ -126,15 +148,22 @@ in its capabilities) it makes ONE request per board and counts the words in the 
 The request ceiling it prints is true: per board, one request per word (or one in all for a
 whole-board system) plus the one re-ask a 429 can cost. Run it ONCE per board, on that
 board's first sweep, not every sweep. It stamps `vocab_on`, `last_attempted` and
-`last_outcome` in the notes and never `last_swept`; it NEVER writes a board's `terms`: a
-person or the coordinating session reads the report and writes them. The words come from a
+`last_outcome` in the notes and never `last_swept`, so it takes no turn in the order; A PASS
+THAT ONLY FAILED (a transient failure) STAMPS NOTHING AT ALL, for the same reason: an attempt
+date would move the board to the back. It NEVER writes a board's `terms`: a
+person or the coordinating session reads the report and writes them. For a whole-board system
+the report also lists the titles that matched NO word (`unmatched_total`, `unmatched_titles`):
+those are the ones that show vocabulary the word list lacks. The words come from a
 private file; this public script contains none. Level drops are not applied (the report is
 about titles as the board writes them); excluded employers are still never contacted.
 
-LOCAL KEYWORD MATCHING. For a system whose API has no keyword search (`keyword` is `local`)
-a harvest pulls the board ONCE, whatever the number of terms, and keeps a listing for a term
-when its title holds every word of the term (case ignored). `listings_seen` then counts the
-listings that matched a term, and the board's own total is `board_total` in the report.
+LOCAL KEYWORD MATCHING IS BY WHOLE WORD. For a system whose API has no keyword search
+(`keyword` is `local`) a harvest pulls the board ONCE, whatever the number of terms, and keeps
+a listing for a term when every word of the term is in its title AS A WORD OF ITS OWN (case
+ignored, Unicode-aware word boundaries): a term is never found inside a longer word.
+`listings_seen`, and so `screened`, then count the listings that MATCHED A TERM, not the
+board; the board's own size is `board_total`, per board and in the totals, and the report's
+`screened_means` says which reading applies.
 
 DROPS HAPPEN HERE, BEFORE ANY POSTING IS FETCHED, AND ARE COUNTED. The rules are the
 instance's, read from its profile at run time; this script names the keys, never the values:
@@ -153,21 +182,39 @@ whole run (a browser's, ats_adapters.base.UA), never switched or varied after a 
 refused request is never sent again; a pause after every request, never under the system's own floor; a refusal (401/403)
 stops that HOST for the rest of the run and is reported; a first 429 is waited out once, for
 as long as its Retry-After asks and at least 30 seconds, and the page asked again; a 429 that
-asks for more than two minutes, or a board's second 429 in the run (in a row or not), stops
-the board and its host; nothing is retried around or bypassed; a redirect to another host is
+asks for more than two minutes, or a HOST's second 429 in the run (in a row or not, from one
+board or from two), stops that host and every board still to be asked on it; nothing is
+retried around or bypassed; a redirect to another host is
 not followed; TLS verification is never disabled; no sign-in, no form submission. The "at most
 N request(s)" in the plan counts every re-ask, so it is a true ceiling.
+
+A REFUSAL IS RECORDED, NOT RE-ASKED. When a board answers 401/403 its board issue gives the
+exact ats_mark.py line that writes the refusal into the map (`recorded --verdict blocked`,
+with the selectors when the employer has several boards). No probe command is printed as the
+next step: a probe would send the refused search again. The probe asks a refused board again
+only when the owner deliberately chooses to, on a later day.
 
 THE END OF A TERM'S RESULTS is an empty page or a page shorter than the page size, never the
 reported total alone (a total can be a reporting cap, or missing after the first page). When
 the rows read fall short of the largest total the board reported, the report's `truncated`
 says so; a total equal to a system's reporting cap is a floor, and `floors` says so.
 
-THIS SCRIPT NEVER WRITES TO THE MAP OR ITS LOG. A board that answers 404/410, or whose search
-is redirected to another host, goes into the report's `board_issues` with the probe command
-that re-checks it and the ats_mark.py command to run if the re-check agrees; a refusal goes
-there too (the probe records that verdict itself). A timeout, a 5xx or a certificate that
-will not verify is reported and changes nothing.
+THIS SCRIPT NEVER WRITES TO THE MAP OR ITS LOG, AND NO STOP IS SILENT. Every board that
+stopped is in the report's `board_issues` with a `kind`, what was seen (`seen`, a plain
+sentence) and what to do next: `recheck` (a probe command, present ONLY where a probe is the
+right next step), `then`, and sometimes `or`. The kinds:
+  refused     401/403. `then` is the ats_mark.py line that records it. No probe
+  gone        404/410. The probe re-check, then `ats_mark.py ... retired` if it agrees. Where
+              the system's module says what a 404 means (`not_found`: a wrong board token or
+              an employer that moved), no probe: the marks to choose from instead
+  redirected  the search points at another host or at plain http; it was not followed
+  unexpected  a 200 in a shape that is not the system's, or a status that is not an answer
+  too-large   the response is too large to read in one response; none of it was read. The
+              probe records such a row as `partial`
+  throttled   a 429 stop: do not run against that host again today
+  failed      two transient failures in a row: nothing to mark, eligible at its turn
+What the notes are stamped with: `refused` for refused; `gone` for gone and redirected;
+`unusable` for unexpected and too-large; `failed` for throttled and failed.
 
 THE BOUNDARY. --out, --terms, --vocab-terms, --notes (typed or the default, with --list too) and
 --employers are refused when they point inside the
@@ -187,7 +234,10 @@ keeps the boards that finished; the report says `complete: false` until the last
   harvest_report.json   per board: terms run, requests, pages, listings seen, duplicates,
                         drops, kept, floors, anything that stopped it; plus `skipped`,
                         `not_in_map`, `board_issues`, `complete` and totals. `screened` in the
-                        totals is the number the sweep ledger wants (listings seen, before drops).
+                        totals is the number the sweep ledger wants (listings seen, before
+                        drops; on a local-match system, listings that matched a term:
+                        `screened_means` says which, and `board_total` is the boards' size).
+                        `max_pages` is null for a whole-board system, which pages nothing.
                         Each board's `outcome` is what the notes were stamped with.
                         `selection` says how the boards were chosen: `rule` is `named`, or
                         `oldest` with `count`, `source`, `chosen` (each board and its
@@ -195,7 +245,8 @@ keeps the boards that finished; the report says `complete: false` until the last
                         `stale_not_considered`, `unusable_not_considered` and
                         `waiting_on_recheck`
   vocab_report.json     (--vocab only) per board and per word: the reported total and the titles
-                        on the page; `request_ceiling`, `complete`, and the same `selection`
+                        on the page; for a whole-board system also the titles no word matched;
+                        `request_ceiling`, `complete`, and the same `selection`
 A REAL RUN'S OUTPUT IS NOT TO BE PIPED THROUGH `head`: when the reader stops reading the run
 dies after the board in flight and leaves a folder marked `complete: false`. Send it to a file.
 """
@@ -208,7 +259,7 @@ import shlex
 import sys
 import time
 import urllib.parse
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -233,8 +284,9 @@ NOTES_ADDED = ("last_attempted", "last_outcome", "vocab_on")
 # the only columns this script writes; listings_kept is only ever BLANKED (it described the sweep before)
 NOTES_WRITES = ("last_swept", "sweep_id", "listings_seen", "listings_kept", "last_attempted", "last_outcome",
                 "vocab_on", "updated_on")
-OUTCOMES = ("answered", "refused", "gone", "failed")     # what `last_outcome` may hold
-NEEDS_RECHECK = ("refused", "gone")                      # --oldest does not choose these again before a probe re-check
+OUTCOMES = ("answered", "refused", "gone", "unusable", "failed")     # what `last_outcome` may hold
+# --oldest does not choose a board with one of these again until the probe has checked it on a later date
+NEEDS_RECHECK = ("refused", "gone", "unusable")
 VOCAB_TITLES = 25                # the most titles kept per word when the words are counted locally
 # the harvest row of framework/skills/agent-contracts.md first, then what the later steps need
 CONTRACT_FIELDS = ("company", "role", "url", "comp", "location", "remote", "posted", "live")
@@ -325,6 +377,22 @@ def read_lines(path, what):
     return out
 
 
+def read_words(path):
+    """The vocabulary words of a file, one per line. Returns (words, how many lines were left
+    out as a repeat of an earlier one in another case, how many hold more than one word).
+    Matching ignores case, so `Example` and `example` are one word and the second is dropped;
+    a line of several words is kept and counts a title only when it holds every one of them."""
+    words, seen, repeats = [], set(), 0
+    for line in read_lines(path, "--vocab-terms"):
+        key = " ".join(line.lower().split())
+        if key in seen:
+            repeats += 1
+            continue
+        seen.add(key)
+        words.append(line)
+    return words, repeats, sum(1 for w in words if len(w.split()) > 1)
+
+
 def check_terms(terms, adapter, where):
     for t in terms:
         if len(t) > TERM_MAX:
@@ -343,13 +411,28 @@ def read_notes(path):
         return list(NOTES_FIELDS), []
     with open(p, newline="", encoding="utf-8-sig") as fh:
         reader = csv.DictReader(fh)
-        fields, rows = list(reader.fieldnames or []), list(reader)
+        fields, rows, ends = list(reader.fieldnames or []), [], []
+        for row in reader:
+            rows.append(row)
+            ends.append(reader.line_num)             # the line a record ENDS on (a quoted cell can hold line breaks)
+    twice = sorted({c for c in fields if fields.count(c) > 1})
+    if twice:                                        # a rewrite would put ONE value in both columns: a hand-kept cell is lost
+        raise Refused(f"the notes file {path} names the column {', '.join(repr(c) for c in twice)} more than once in its header "
+                      "(line 1); keep one of them by hand first. Nothing was asked and nothing was rewritten")
     missing = [c for c in NOTES_FIELDS if c not in fields and c not in NOTES_ADDED]
     if missing:
         raise Refused(f"the notes file {path} lacks column(s) {missing}; its columns are in framework/CONTRACT.md")
-    for n, row in enumerate(rows, 2):
+    first = {}
+    for n, (row, line) in enumerate(zip(rows, ends), 2):
         if None in row or None in row.values():      # a rewrite would silently drop or invent a cell
             raise Refused(f"the notes file {path} has a ragged row (record {n}: wrong number of cells); fix it by hand first")
+        key = notes_key(row)
+        if key in first:                             # reads would take one row and the stamp the other
+            raise Refused(f"the notes file {path} has two rows for one board ({row['company']}, {row.get('system', '')}, host "
+                          f"{row['host'] or 'blank'}, board_id {row['board_id'] or 'blank'}, site {row['site'] or 'blank'}): the "
+                          f"records ending on lines {first[key]} and {line}. Merge them by hand first. Nothing was asked and "
+                          "nothing was rewritten")
+        first[key] = line
     return fields, rows
 
 
@@ -430,8 +513,9 @@ def unreadable(note, company):
 
 
 def waiting_on_recheck(row, note):
-    """True when the board refused or was gone at its last attempt and the probe has not
-    checked it on a later date since. --oldest does not choose such a board."""
+    """True when the board refused, was gone or was unusable at its last attempt and the probe
+    has not checked it on a later date since. --oldest does not choose such a board. Dates are
+    whole days: a check made on the day of the attempt does not count."""
     if ((note or {}).get("last_outcome") or "").strip() not in NEEDS_RECHECK:
         return False
     tried = note_date(note, "last_attempted")[0]
@@ -441,6 +525,19 @@ def waiting_on_recheck(row, note):
         return not date.fromisoformat(row["last_checked"]) > tried
     except (TypeError, ValueError):
         return True
+
+
+def counts_from(note):
+    """The first date a probe's check counts as a re-check: the day after the last attempt."""
+    tried = note_date(note, "last_attempted")[0]
+    return (tried + timedelta(days=1)).isoformat() if tried else ""
+
+
+def held_text(note):
+    """What a plan says of a board that is waiting on a re-check: the date rule, in dates."""
+    tried = note_date(note, "last_attempted")[0]
+    return (f"a check made on or before {tried.isoformat()} does not count; eligible after a probe dated {counts_from(note)} or "
+            "later, or name it with --company")
 
 
 def tried_text(note):
@@ -475,8 +572,12 @@ def stamp_notes(notes_path, system, board, sweep_id, vocab=False):
     touches `last_swept`). Under the lock on the notes folder the file is read again, so an
     edit made while the run was in flight (a person's, or another system's harvest) is kept:
     only this board's row changes, and in it only NOTES_WRITES. A file whose header predates
-    NOTES_ADDED gets those columns here."""
+    NOTES_ADDED gets those columns here. A VOCABULARY PASS THAT ONLY FAILED (a transient
+    failure) STAMPS NOTHING and returns False: an attempt date would take the board's turn in
+    the order, and a vocabulary pass takes none."""
     assert board["outcome"] in OUTCOMES, board["outcome"]
+    if vocab and board["outcome"] == "failed":
+        return False
     p = Path(notes_path)
     p.parent.mkdir(parents=True, exist_ok=True)
     today = common.today()
@@ -497,6 +598,7 @@ def stamp_notes(notes_path, system, board, sweep_id, vocab=False):
         elif board["answered"]:
             row.update(last_swept=today, sweep_id=sweep_id or "", listings_seen=str(board["listings_seen"]), listings_kept="")
         write_notes(p, fields, rows, bom)
+    return True
 
 
 def read_drop_rules(profile, explicit=False):
@@ -562,12 +664,29 @@ def probe_command(csv_path, company, row=None):
             + (which_board(row) if row else ""))
 
 
-def mark_command(ats_dir, system, row, action, detail, several):
+def mark_command(ats_dir, system, row, action, detail, several, extra=""):
     cmd = (f"python3 framework/scripts/ats_mark.py {shlex.quote(shown(ats_dir))} {system} "
-           f"{shlex.quote(row['company'])} {action} --detail {shlex.quote(detail)}")
+           f"{shlex.quote(row['company'])} {action}{extra} --detail {shlex.quote(detail)}")
     if several:                      # the employer has more than one board on this system: say which
         cmd += which_board(row)
     return cmd
+
+
+def blocked_command(ats_dir, system, row, several, detail="search refused to a script"):
+    """The line that writes a refusal into the map WITHOUT asking the board again."""
+    return mark_command(ats_dir, system, row, "recorded", detail, several, extra=" --verdict blocked")
+
+
+def where_text(system, row):
+    """A board in a list or a choice line: its host, and the ids that tell it from every other
+    board there (the board id always, where the system's API host is one shared host and the
+    row's host is only a front end many rows share)."""
+    bits = [row.get("host") or "no host"]
+    if adapters.ADAPTERS[system].api_host and row.get("board_id"):
+        bits.append(f"board_id {row['board_id']}")
+    if row.get("site"):
+        bits.append(f"site {row['site']}")
+    return ", ".join(bits)
 
 
 def board_text(system, row, several):
@@ -583,8 +702,10 @@ def board_text(system, row, several):
 
 def next_step(row, csv_path):
     """What to do about a row that is not searched because of its status or verdict:
-    (text, command or '')."""
+    (text, command or ''). No answer here leads back to itself: a row the probe has already
+    checked and could not place is never sent to the probe again."""
     probe = probe_command(csv_path, row["company"])
+    system = Path(csv_path).stem
     status, verdict = row["board_status"], row["browserless"]
     if status == "retired":
         return "leave it: someone saw this board gone. If it is seen working again, ats_mark.py (live) revives it", ""
@@ -595,9 +716,22 @@ def next_step(row, csv_path):
     if verdict == "n/a":
         return "leave it: there is no central board to search", ""
     if verdict == "partial" and status == "live":
-        return ("not swept by script: its search answers but a posting could not be fetched. "
-                "If that may have changed, re-probe it and run the dry run again"), probe
-    return "probe it (every board this employer has on the system; --host, --board-id or --site pick one), then run the dry run again", probe
+        return ("not swept by script: its search answers but a posting could not be fetched, or the board could not be read "
+                "whole (its `method` says which). Re-probe it only if that may have changed, then rebuild the overview "
+                "(build_ats_index.py) and run the dry run again"), probe
+    if row["last_checked"] and verdict == "unknown":
+        # the probe has ALREADY been here: sending the reader back to it would be a circle
+        said = common.clean_text(row.get("method", ""), 160) or "no method recorded"
+        gone = adapters.ADAPTERS[system].not_found if system in adapters.ADAPTERS else ""
+        if gone and "HTTP 404" in said:
+            what = f"{gone}. Correct the token (ats_mark.py corrected), or mark the board moved or retired"
+        else:
+            what = ("another probe will say the same until something changes. If the board is gone or moved, mark it "
+                    "(ats_mark.py retired / moved); if its ids are wrong, correct them (ats_mark.py corrected); if it needs a "
+                    "browser, record that (ats_mark.py recorded --verdict needs-browser)")
+        return f"do NOT probe it again as it stands: the probe checked it on {row['last_checked']} and wrote: {said}. {what}", ""
+    return ("probe it (every board this employer has on the system; --host, --board-id or --site pick one), rebuild the overview "
+            "(build_ats_index.py), then run the dry run again"), probe
 
 
 def map_rows(system, csv_path, source=None):
@@ -652,7 +786,7 @@ def select_oldest(system, csv_path, notes_rows, excluded, max_age, count, source
     """The `count` searchable boards of one system whose turn was longest ago, never-swept
     first, ties by company name. Excluded employers are left out BEFORE counting. Not chosen,
     and counted instead: a searchable row whose check is past --max-age-days, one whose ids are
-    unusable, and one that refused or was gone at its last attempt and has not been re-checked
+    unusable, and one that refused, was gone or was unusable at its last attempt and has not been re-checked
     by the probe since. Nothing here makes a request. Returns a dict: chosen [(row, turn or
     None, note)], excluded [rows], stale [(row, turn)], unusable [rows], waiting [(row, note)],
     pool (rows that could have been chosen), warnings [text], boards_of {company: how many
@@ -751,6 +885,11 @@ def make_plan(system, csv_path, names, default_terms, notes_rows, excluded, max_
         note = notes.get(notes_key(row, system), {})
         if picked is None:                       # --oldest already collected these for every candidate
             warnings += unreadable(note, row["company"])
+            if waiting_on_recheck(row, note):    # naming is allowed, and is never silent about what it overrides
+                tried = note_date(note, "last_attempted")[0]
+                warnings.append(f"{row['company']} ({board_text(system, row, boards > 1)}) was {note.get('last_outcome', '').strip()} "
+                                f"when last tried, on {tried.isoformat()}, and no probe dated after that has checked it "
+                                f"(last_checked {row['last_checked'] or 'blank'}): naming it asks that board again")
         own = [] if vocab else [t.strip() for t in (note.get("terms") or "").split("|") if t.strip()]
         if own:
             check_terms(own, adapter, f"the notes row for {row['company']}")
@@ -771,17 +910,38 @@ def capability_notes(system, pull_all, vocab=False):
     a, cap, out = adapters.ADAPTERS[system], adapters.CAPABILITIES[system], []
     if cap["keyword"] == adapters.UNPROVEN and not pull_all:
         out.append("keyword search is unproven for this system: check that the results change with the term")
-    if cap["keyword"] == adapters.LOCAL and not pull_all:
+    # a generated caution is left out where the module's own notes already state it (`notes_cover`)
+    if cap["keyword"] == adapters.LOCAL and not pull_all and "keyword" not in a.notes_cover:
         out.append("this system's API has no keyword search: each board is pulled ONCE and every "
-                   + ("word is counted in" if vocab else "term is matched against") + " the titles here "
-                   "(a title matches when it holds every word of the term)")
+                   + ("word is counted in" if vocab else "term is matched against") + " the titles here, by whole word "
+                   "(a title matches when every word of the term is in it as a word of its own, case ignored)")
     if cap["paging"] == adapters.UNPROVEN:
         out.append("no paging parameter is proven for this system: the first page of each term only, whatever --max-pages says")
-    if a.api_host:
+    if a.api_host and "api_host" not in a.notes_cover:
         out.append(f"every board of this system is asked on {a.api_host}" + (" unless its row names a host" if not a.ids else "")
                    + ": a refusal or a second 429 there stops the run for every board still to come")
     out += [n for n in a.notes if n not in out]
     return out
+
+
+def why_nothing(system, csv_path, every):
+    """The lines that say why a system has nothing a script can search, with the probe command
+    for the rows never checked. --list and an --oldest plan that could choose nothing print them."""
+    tally = {}
+    for r in every:
+        key = f"{r['browserless'] or 'blank'} / {r['board_status'] or 'blank'}"
+        tally[key] = tally.get(key, 0) + 1
+    said = ", ".join(f"{n} {k}" for k, n in sorted(tally.items(), key=lambda kv: (-kv[1], kv[0]))) or "no rows at all"
+    lines = [f"  nothing a script can search yet. The {len(every)} row(s) of {system} here are (browserless / board_status): {said}.",
+             "  A row becomes searchable when the probe proves it (a search AND a posting fetch that answer). To probe the rows "
+             "never checked, then rebuild the overview:",
+             f"      python3 framework/scripts/ats_probe.py {shlex.quote(shown(csv_path))} --only-unchecked",
+             "      python3 framework/scripts/build_ats_index.py"]
+    if every and not any(not r.get("last_checked") for r in every):
+        lines[1] = ("  Every row here has already been checked, so --only-unchecked would probe none: read each row's `method` for "
+                    "why it is not searchable before probing one again by name (--only).")
+        del lines[2:]
+    return lines
 
 
 # --- the run ------------------------------------------------------------------------------
@@ -802,22 +962,34 @@ def board_entry(row):
     return {"company": row["company"], "host": row["host"], "board_id": row["board_id"], "site": row["site"]}
 
 
+LATER = "the board is eligible again when its turn comes round, or a later run may name it with --company"
+
+
 def ask(system, target, pause, csv_path, issues, state, out, query, offset, label, page_no):
     """ONE search request of one board, with everything that can end the board or the term.
     Returns (page, verdict). verdict is 'ok' (the page answered as this system's board),
     'term' (a transient failure: this term is over, the next gets one try) or 'stop' (the
     board is finished for this run: out['stopped'] says why and out['stop_kind'] what kind of
-    stop it was). A refused request is never sent again: the one re-ask here is after a 429."""
+    stop it was). A refused request is never sent again: the one re-ask here is after a 429,
+    and the 429s are counted PER HOST, so a shared API host stops at its second one whichever
+    boards drew them. EVERY STOP ADDS A BOARD ISSUE: its kind, what was seen in a plain
+    sentence, and the next command (a probe only where a probe is the right next step)."""
     adapter = adapters.ADAPTERS[system]
     row, ats_dir = target["row"], Path(csv_path).parent
     several = target["several"]
     host = host_of(adapter.request(row)[0])
     board = common.board_key(row)
+    probe = probe_command(csv_path, row["company"], row if several else None)
+    if_yes = ("nothing to mark by hand: the probe writes what it finds (a verdict that is not `yes` takes the row out of the "
+              "searchable set, and its `method` says why). If it says `yes` again, --oldest takes the board once that probe is "
+              "dated after this attempt")
 
-    def issue(kind, saw, then, alt=""):
+    def issue(kind, saw, then, recheck="", alt=""):
         entry = {"company": row["company"], "system": system, "host": row["host"], "board_id": row["board_id"],
-                 "site": row["site"], "kind": kind, "seen": saw,
-                 "recheck": probe_command(csv_path, row["company"], row if several else None), "then": then}
+                 "site": row["site"], "kind": kind, "seen": saw}
+        if recheck:                          # only where a probe is the right next step
+            entry["recheck"] = recheck
+        entry["then"] = then
         if alt:
             entry["or"] = alt
         issues.append(entry)
@@ -827,13 +999,15 @@ def ask(system, target, pause, csv_path, issues, state, out, query, offset, labe
         return None, "stop"
 
     page, sent, stopped, waited = adapters.ask_politely(
-        lambda: adapter.search(row, query, offset, call=call), state["counts"], board, ASKED)
+        lambda: adapter.search(row, query, offset, call=call), state["counts"], host, ASKED)
     out["requests"] += sent
     time.sleep(pause)
     if waited:
         out["notes"].append(f"{label}: a 429 on page {page_no + 1} was waited out for {waited}s and the page asked again")
     if stopped:
         state["stopped_hosts"][host] = "this host answered 429 and was left alone"
+        issue("throttled", f"{host} answered 429: {stopped}",
+              f"nothing to mark and no probe: do not run against {host} again today; {LATER}")
         return stop(stopped)
     status = page.status
     asked_url = adapter.request(row, query, offset)[0]
@@ -844,35 +1018,52 @@ def ask(system, target, pause, csv_path, issues, state, out, query, offset, labe
         to = landed if elsewhere else ("plain http on the same host" if downgraded else "another address")
         saw = f"search is redirected to {to}"
         detail = public_detail(f"search redirects to {to}", "search redirects to another host")
-        issue("redirected", saw, mark_command(ats_dir, system, row, "retired", detail, several),
+        issue("redirected", saw, mark_command(ats_dir, system, row, "retired", detail, several), probe,
               "if the employer now uses another board, mark it moved instead of retired: "
               "ats_mark.py --help lists the --to-host, --to-board-id and --to-site it takes")
         return stop(saw + "; it was not followed and nothing was read from it", "gone")
     if status in (404, 410):
         saw = f"search answers HTTP {status}"
-        issue("gone", saw, mark_command(ats_dir, system, row, "retired", saw, several))
+        if adapter.not_found:
+            # this system's skill records what a 404 means: sending the probe would ask the same wrong address again
+            issue("gone", f"{saw}: {adapter.not_found}", mark_command(ats_dir, system, row, "retired", saw, several),
+                  alt="if the board id is wrong, correct it instead (ats_mark.py ... corrected, with the right --to-board-id); if "
+                      "the employer moved to another system, mark it moved (--to-system, with the new ids). ats_mark.py --help "
+                      "lists the options")
+        else:
+            issue("gone", saw, mark_command(ats_dir, system, row, "retired", saw, several), probe)
         return stop(saw, "gone")
     if status in (401, 403):
         state["stopped_hosts"][host] = f"this host refused a search (HTTP {status})"
-        issue("refused", f"search refused (HTTP {status})",
-              "nothing to mark by hand: the probe records a refusal itself (browserless = blocked)")
+        issue("refused", f"search refused (HTTP {status}); the board is not asked again",
+              blocked_command(ats_dir, system, row, several, f"search refused (HTTP {status}) to a script"))
         return stop(f"search refused (HTTP {status}); not retried, not worked around", "refused")
-    recheck = probe_command(csv_path, row["company"], row if several else None)
     if status != 200:
         if status == -1:
             why = "TLS certificate did not verify (verification is never disabled)"
         elif adapters.is_transient(status):
             why = "network error" if status == 0 else f"HTTP {status}"
         else:
-            return stop(f"search answered HTTP {status}; re-check the board: {recheck}", "gone")
+            saw = f"search answered HTTP {status}, which is not an answer this system's board gives"
+            issue("unexpected", saw, if_yes, probe)
+            return stop(f"search answered HTTP {status}; re-check the board: {probe}", "unusable")
         state["transient"][board] = state["transient"].get(board, 0) + 1
         out["notes"].append(f"{label}: {why} on page {page_no + 1}; a transient failure, nothing changed")
         if state["transient"][board] >= 2:
+            issue("failed", f"two transient failures in a row (the last: {why})",
+                  f"nothing to mark and no probe: nothing durable was learned; {LATER}")
             return stop("two transient failures in a row; left alone for this run, nothing changed")
         return None, "term"                             # this term is over; the next one gets one try
     state["transient"][board] = 0
+    if page.too_large:
+        saw = (f"search answered, but the response is too large to read in one response (more than {adapters.READ_LIMIT:,} "
+               "bytes); none of it was read")
+        issue("too-large", saw, "nothing to mark by hand: the probe records the row as `partial` (its search answers but cannot "
+              "be read whole), and the board is then left to a keyword front end or a browser pass, not to this script", probe)
+        return stop(f"{saw}; re-check the board: {probe}", "unusable")
     if not page.shape_ok:
-        return stop(f"search returned an unexpected shape; re-check the board: {recheck}", "gone")
+        issue("unexpected", "search answered 200 in a shape that is not this system's", if_yes, probe)
+        return stop(f"search returned an unexpected shape; re-check the board: {probe}", "unusable")
     out["answered"] = True
     out["pages"] += 1
     return page, "ok"
@@ -880,8 +1071,9 @@ def ask(system, target, pause, csv_path, issues, state, out, query, offset, labe
 
 def finish(out):
     """Set the board's `outcome`: the word its notes row is stamped with, or `not tried` for a
-    board that was never asked (which is not stamped). A stop that needs a re-check outranks an
-    earlier answer: a board that answered and then refused is `refused`."""
+    board that was never asked (which is not stamped). A stop that needs a re-check (refused,
+    gone, unusable) outranks an earlier answer: a board that answered and then refused is
+    `refused`."""
     kind = out.pop("stop_kind", "")
     if not out["tried"]:
         out["outcome"] = "not tried"
@@ -893,7 +1085,7 @@ def finish(out):
 def harvest_board(system, target, pause, level_rx, csv_path, records, dropped, issues, state):
     """Search one board for its terms. Appends kept listings to `records`, dropped ones to
     `dropped`, anything about the board itself to `issues`; returns the board's report entry.
-    `state` is the run's memory across boards: `counts` (429s per board), `transient` and
+    `state` is the run's memory across boards: `counts` (429s per HOST), `transient` and
     `stopped_hosts`. A board whose host was stopped earlier in the run is NOT TRIED: its entry
     says so (`tried` False, outcome `not tried`) and the caller does not stamp it."""
     adapter, cap = adapters.ADAPTERS[system], adapters.CAPABILITIES[system]
@@ -1017,7 +1209,9 @@ def harvest_board(system, target, pause, level_rx, csv_path, records, dropped, i
 def vocab_board(system, target, pause, csv_path, issues, state):
     """The vocabulary pass for one board: ONE page per word (or ONE request in all where the
     system returns the whole board), and per word the reported total and the titles on that
-    page. Nothing is dropped, kept or deduplicated: the entry is a description of the board."""
+    page. Nothing is dropped, kept or deduplicated: the entry is a description of the board.
+    For a whole-board system it also carries `unmatched_total` and `unmatched_titles`: the
+    titles that hold none of the words."""
     adapter, cap = adapters.ADAPTERS[system], adapters.CAPABILITIES[system]
     row = target["row"]
     local = cap["keyword"] == adapters.LOCAL
@@ -1037,6 +1231,11 @@ def vocab_board(system, target, pause, csv_path, issues, state):
             for word in target["queries"]:
                 titles = [item["title"] for item in page.listings if adapter.matches(item["title"], word)]
                 out["words"].append({"word": word, "total": len(titles), "titles": titles[:VOCAB_TITLES]})
+            # the whole board is in hand, so the titles NO word matched are known too, and they are
+            # the ones that show vocabulary the word list lacks
+            none = [item["title"] for item in page.listings
+                    if not any(adapter.matches(item["title"], word) for word in target["queries"])]
+            out["unmatched_total"], out["unmatched_titles"] = len(none), none[:VOCAB_TITLES]
         return finish(out)
     for word in target["queries"]:
         page, verdict = ask(system, target, pause, csv_path, issues, state, out, word, 0, word, 0)
@@ -1074,7 +1273,11 @@ def list_candidates(system, csv_path, max_age, notes_path, source=None):
         else "not read (--no-notes): every board is shown as never-swept"
     print("  the board whose turn was longest ago first, never-swept first of all; last_swept, listings_seen, last_attempted and "
           f"last_outcome are this instance's, {where}")
-    print("  last_swept | listings_seen | company | host | site | last_checked | open_jobs | last_attempted | last_outcome")
+    shared = bool(adapters.ADAPTERS[system].api_host)        # the row's host is then only a front end: the board id tells boards apart
+    by_eye = adapters.CAPABILITIES[system]["identity"] == adapters.BY_EYE
+    print("  last_swept | listings_seen | company | host | " + ("board_id | " if shared else "")
+          + "site | last_checked | open_jobs | last_attempted | last_outcome")
+    unconfirmed = 0
     for r, note in listed:
         try:
             age = (today - date.fromisoformat(r.get("last_checked", ""))).days
@@ -1082,24 +1285,26 @@ def list_candidates(system, csv_path, max_age, notes_path, source=None):
             age = None
         marks = "" if age is not None and 0 <= age <= max_age else f"   (not checked within {max_age} days: probe it before sweeping)"
         if waiting_on_recheck(r, note):
-            marks += "   (waiting on a re-check: --oldest will not choose it until the probe has checked it on a later date)"
+            marks += f"   (waiting on a re-check: --oldest will not choose it; {held_text(note)})"
+        if by_eye and not (r.get("confirmed_on") or "").strip():
+            unconfirmed += 1
+            marks += "   (identity not confirmed)"
         last, bad = note_date(note, "last_swept")
         tried, bad_tried = note_date(note, "last_attempted")
         swept = last.isoformat() if last else ("never" + (f" (unreadable last_swept {bad!r})" if bad else ""))
         attempted = tried.isoformat() if tried else (f"(unreadable last_attempted {bad_tried!r})" if bad_tried else "")
         print(f"  {swept} | {(note or {}).get('listings_seen', '') if last else ''} | "
-              f"{r['company']} | {r.get('host', '')} | {r.get('site', '')} | {r.get('last_checked', '')} | {r.get('open_jobs', '')} | "
+              f"{r['company']} | {r.get('host', '')} | " + (f"{r.get('board_id', '')} | " if shared else "")
+              + f"{r.get('site', '')} | {r.get('last_checked', '')} | {r.get('open_jobs', '')} | "
               f"{attempted} | {((note or {}).get('last_outcome') or '') if tried else ''}{marks}")
     if not listed:
-        tally = {}
-        for r in every:
-            key = f"{r['browserless'] or 'blank'} / {r['board_status'] or 'blank'}"
-            tally[key] = tally.get(key, 0) + 1
-        said = ", ".join(f"{n} {k}" for k, n in sorted(tally.items(), key=lambda kv: (-kv[1], kv[0]))) or "no rows at all"
-        print(f"  nothing a script can search yet. The {len(every)} row(s) of {system} here are (browserless / board_status): {said}.")
-        print("  A row becomes searchable when the probe proves it (a search AND a posting fetch that answer). To probe the rows "
-              "never checked:")
-        print(f"      python3 framework/scripts/ats_probe.py {shlex.quote(shown(csv_path))} --only-unchecked")
+        for line in why_nothing(system, csv_path, every):
+            print(line)
+    if unconfirmed:
+        print(f"  NOTE: {unconfirmed} row(s) are marked `identity not confirmed`: on this system a 200 does not prove a board is the "
+              "employer's, and no code can. Compare the sample titles the probe printed with the employer and record a match "
+              "(ats_mark.py ... confirmed --detail \"sample titles match the employer\"); a board whose titles are another "
+              "company's is removed or corrected. This is a warning: a sweep is not held back by it")
     print(f"ats_harvest: {len(listed)} row(s). The owner picks: by name (--company / --employers), or by rule with --oldest N, "
           "which takes the first N of this order that it may choose. Left out of that count: excluded employers, rows with "
           f"incomplete ids, rows not checked within --max-age-days ({max_age}) and boards waiting on a re-check; the dry run prints "
@@ -1201,9 +1406,10 @@ def run(argv):
     terms = []
     if vocab:
         if not Path(words_file).is_file():
-            raise Refused(f"the vocabulary file {shown(words_file)} does not exist. It is the instance's own list of single words "
-                          "(one per line); this script holds none. Write it, or give another with --vocab-terms")
-        terms = read_lines(words_file, "--vocab-terms")
+            raise Refused(f"the vocabulary file {shown(words_file)} does not exist. It is the instance's own list of words, one "
+                          "per line (a line of several words counts a title only when it holds every one of them); this "
+                          "script holds none. Write it, or give another with --vocab-terms")
+        terms, word_repeats, word_phrases = read_words(words_file)
         if not terms:
             raise Refused(f"{shown(words_file)} holds no vocabulary words")
         check_terms(terms, adapter, "the vocabulary file")
@@ -1251,6 +1457,12 @@ def run(argv):
         print(f"  NOTE: {n}")
     if vocab:
         print(f"  vocabulary: {len(terms)} word(s) from {shown(words_file)}; no listing is kept or dropped, and no board's `terms` is written")
+        if word_repeats:
+            print(f"  NOTE: {word_repeats} line(s) of the vocabulary file repeat an earlier word in another case and were left out "
+                  "(case is ignored when words are matched)")
+        if word_phrases:
+            print(f"  NOTE: {word_phrases} line(s) of the vocabulary file hold more than one word: such a line is asked as it is, "
+                  "and where the words are counted here it counts a title only when the title holds every one of them")
     print(f"  drop rules: {len(level_words)} level word(s), {len(excluded)} excluded employer(s)"
           + (" (level words are not applied in a vocabulary pass)" if vocab else ""))
     for n in rule_notes:
@@ -1268,6 +1480,13 @@ def run(argv):
               "and nothing is stamped")
     for w in warnings:
         print(f"  WARNING: {w}")
+    if cap["identity"] == adapters.BY_EYE:
+        loose = [t["row"]["company"] for t in targets if not (t["row"].get("confirmed_on") or "").strip()]
+        if loose:
+            print(f"  NOTE: {len(loose)} board(s) in this plan have no `confirmed_on` ({', '.join(loose[:5])}"
+                  + (", ..." if len(loose) > 5 else "") + "): on this system a 200 does not prove a board is the employer's, and no "
+                  "code can. Compare the probe's sample titles with the employer and record a match with ats_mark.py (confirmed). "
+                  "A warning only: the run goes ahead")
     if oldest:
         # the choice, printed BEFORE any request, in a dry run and in a real one alike
         short = "" if len(chosen["chosen"]) == oldest else f" (only {len(chosen['chosen'])} could be chosen)"
@@ -1276,18 +1495,30 @@ def run(argv):
               f"{len(chosen['excluded'])} excluded employer(s) left out before counting")
         for k, (r, _, note) in enumerate(chosen["chosen"], 1):
             last = swept_on(note)
-            print(f"    {k}. {r['company']} ({r['host']}" + (f", site {r['site']}" if r["site"] else "")
-                  + f"): last swept {last.isoformat() if last else 'never'}{tried_text(note)}")
+            print(f"    {k}. {r['company']} ({where_text(system, r)}): last swept {last.isoformat() if last else 'never'}{tried_text(note)}")
         csv_shown = shlex.quote(shown(csv_path))
+        if not chosen["pool"] and not (chosen["waiting"] or chosen["stale"] or chosen["unusable"] or chosen["excluded"]):
+            for line in why_nothing(system, csv_path, map_rows(system, csv_path, source)):     # the reason, as --list gives it
+                print(line)
         if chosen["waiting"]:
-            print(f"  WAITING ON A RE-CHECK: {len(chosen['waiting'])} board(s) that refused or were gone when last tried. They are not "
-                  "chosen again until the probe has checked them on a LATER date than that attempt (or the owner names one with "
-                  "--company). The probe command for each:")
+            print(f"  WAITING ON A RE-CHECK: {len(chosen['waiting'])} board(s) that refused, were gone or were unusable when last "
+                  "tried. They are not chosen again until the probe has checked them on a LATER date than that attempt (dates are "
+                  "whole days), or the owner names one with --company. What to do about each:")
             for r, note in chosen["waiting"]:
                 tried = note_date(note, "last_attempted")[0]
-                several = chosen["boards_of"].get(norm(r["company"]), 0) > 1      # name the ONE board to re-check
-                print(f"      {r['company']} ({r['host']}" + (f", site {r['site']}" if r["site"] else "") + f"): {note.get('last_outcome')} on "
-                      f"{tried.isoformat()}, last_checked {r['last_checked'] or 'blank'}: {probe_command(csv_path, r['company'], r if several else None)}")
+                several = chosen["boards_of"].get(norm(r["company"]), 0) > 1      # name the ONE board
+                outcome = (note.get("last_outcome") or "").strip()
+                print(f"      {r['company']} ({where_text(system, r)}): {outcome} on {tried.isoformat()}, last_checked "
+                      f"{r['last_checked'] or 'blank'}: {held_text(note)}")
+                if outcome == "refused":
+                    print("          record the refusal in the map (no request is made); a refused board is not asked again unless "
+                          "the owner deliberately chooses to, on a later day:")
+                    print(f"          {blocked_command(Path(csv_path).parent, system, r, several)}")
+                elif outcome == "gone" and adapter.not_found:
+                    print(f"          a mark is the next step here, not a probe ({adapter.not_found}): correct, move or retire it "
+                          "with ats_mark.py (the board issue of that run printed the commands; ats_mark.py --help lists them)")
+                else:
+                    print(f"          {probe_command(csv_path, r['company'], r if several else None)}")
         if chosen["stale"]:
             print(f"  NOT CONSIDERED: {len(chosen['stale'])} searchable board(s) whose last_checked is past --max-age-days {max_age} "
                   "(or has no usable date). Refresh them with the probe, then run the dry run again:")
@@ -1335,6 +1566,11 @@ def run(argv):
         return 0
 
     level_rx = word_rx(level_words)
+    local, whole = cap["keyword"] == adapters.LOCAL, cap["paging"] == adapters.WHOLE_BOARD
+    screened_means = "" if vocab else (
+        "listings whose title matched a term, before any drop: this system has no server-side search, so the board is pulled "
+        "whole and only matching listings are counted (the boards' own size is `board_total`)" if local and not pull_all
+        else "listings the searches returned, before any drop")
     records, dropped, issues, boards, notes_problems = [], [], [], [], []
     state = {"counts": {}, "stopped_hosts": {}, "transient": {}}
     stamped = 0
@@ -1345,14 +1581,16 @@ def run(argv):
         totals = {k: sum(b[k] for b in boards) for k in counted}
         if not vocab:
             totals["screened"] = totals["listings_seen"]
+            if local:                            # the boards' own size, which `screened` is NOT on such a system
+                totals["board_total"] = sum(b.get("board_total", 0) for b in boards)
         totals["excluded_employers"] = sum(1 for s in skipped if s.get("excluded"))
         totals["boards_searched"] = sum(1 for b in boards if b["answered"])
         totals["boards_stopped"] = sum(1 for b in boards if b["stopped"])
         report = {"system": system, "date": common.today(), "sweep_id": opts["--sweep-id"] or "",
                   "complete": complete, "boards_planned": len(targets), "boards_done": len(boards),
                   "pull": "vocabulary" if vocab else ("all" if pull_all else "terms"), "delay": pause,
-                  "max_pages": 1 if vocab else max_pages, "max_age_days": max_age,
-                  "request_ceiling": most, "selection": selection, "capabilities": cap,
+                  "max_pages": 1 if vocab else (None if whole else max_pages), "max_age_days": max_age,
+                  "request_ceiling": most, "selection": selection, "capabilities": cap, "screened_means": screened_means,
                   "drop_rules": {"level_words": len(level_words), "excluded_employers": len(excluded), "notes": rule_notes},
                   "totals": totals, "employers": [{k: v for k, v in b.items() if k not in ("answered", "tried")} for b in boards],
                   "skipped": [{k: v for k, v in s.items() if k != "excluded"} for s in skipped],
@@ -1369,15 +1607,23 @@ def run(argv):
         return totals
 
     for t in targets:
+        had = len(issues)
         if vocab:
             b = vocab_board(system, t, pause, csv_path, issues, state)
         else:
             b = harvest_board(system, t, pause, level_rx, csv_path, records, dropped, issues, state)
         boards.append(b)
+        if b["outcome"] == "failed" and len(issues) == had:
+            # every term met a transient failure and none was a stop: still a board that gave nothing, and not silent
+            issues.append({**board_entry(t["row"]), "system": system, "kind": "failed",
+                           "seen": "no request of this board was answered in this run (" + ("; ".join(b["notes"]) or "transient failures") + ")",
+                           "then": f"nothing to mark and no probe: nothing durable was learned; {LATER}"})
         if notes_file and b["tried"]:                   # every board that was asked, whatever it answered
             try:
-                stamp_notes(notes_file, system, b, opts["--sweep-id"], vocab=vocab)
-                stamped += 1
+                if stamp_notes(notes_file, system, b, opts["--sweep-id"], vocab=vocab):
+                    stamped += 1
+                else:                                   # a vocabulary pass that only failed: no stamp, so it takes no turn
+                    b["notes"].append("the vocabulary pass failed here and stamped nothing, so the board keeps its place in the order")
             except (Refused, OSError) as e:
                 notes_problems.append(f"{b['company']}: its notes row was not stamped ({e})")
         write_all(complete=False)                       # after EVERY board: an interrupt keeps what finished
@@ -1400,8 +1646,13 @@ def run(argv):
             for w in b["words"]:
                 total = "?" if w["total"] is None else str(w["total"])
                 print(f"      {w['word']:<28} {total:>7}  {len(w['titles'])}" + (f"   ({w['note']})" if w.get("note") else ""))
+            if "unmatched_total" in b:
+                print(f"      {'(matched no word)':<28} {b['unmatched_total']:>7}  {len(b['unmatched_titles'])}   (in the report as "
+                      "`unmatched_titles`: the titles that show vocabulary the word list lacks)")
     else:
-        print(f"ats_harvest: {totals['requests']} request(s), {totals['listings_seen']} listing(s) seen (screened), "
+        seen_as = (f"{totals['listings_seen']} listing(s) matched a term (screened; the boards hold {totals['board_total']} in all)"
+                   if "board_total" in totals and not pull_all else f"{totals['listings_seen']} listing(s) seen (screened)")
+        print(f"ats_harvest: {totals['requests']} request(s), {seen_as}, "
               f"{totals['duplicates']} duplicate(s), {totals['dropped_level']} dropped by level word, "
               f"{totals['dropped_location']} by location filter, {totals['kept']} kept")
     for b in boards:
@@ -1410,15 +1661,25 @@ def run(argv):
     for line in notes_problems:
         print(f"  NOTES: {line}")
     if issues:
-        print(f"  BOARD ISSUES ({len(issues)}): nothing was marked. Re-check each with the probe, then mark what it confirms:")
+        print(f"  BOARD ISSUES ({len(issues)}): nothing was marked. For each, what was seen and what to do next, in order (a probe "
+              "is named only where a probe is the right next step):")
         for i in issues:
-            print(f"    {i['company']} ({i['host']}): {i['seen']}")
-            print(f"      1. {i['recheck']}")
-            print(f"      2. {i['then']}")
+            print(f"    {i['company']} ({where_text(system, i)}) [{i['kind']}]: {i['seen']}")
+            steps = [i[k] for k in ("recheck", "then") if i.get(k)]
+            for n, step in enumerate(steps, 1):
+                print(f"      {n}. {step}")
             if i.get("or"):
-                print(f"         {i['or']}")
-        print("    --oldest will not choose a board that refused or was gone again until that probe re-check is on a later date")
+                print(f"         or: {i['or']}")
+        print("    --oldest will not choose a board that refused, was gone or was unusable again until a probe dated AFTER today has "
+              "checked it (a check made today does not count), or its row has left the searchable set; a board that only failed "
+              "is eligible at its turn. After any probe or mark: python3 framework/scripts/build_ats_index.py")
     did = f"; stamped {stamped} notes row(s) in {shown(notes_file)}" if notes_file else "; no notes were stamped (--no-notes)"
+    if not totals["boards_searched"]:
+        # every board stopped (or was never asked): there is nothing to dedup, and the run must not end like one that worked
+        print(f"  wrote {shown(out_dir / ('vocab_report.json' if vocab else 'harvest_report.json'))}{did}")
+        print(f"  next: NO BOARD ANSWERED, so there is nothing to {'read' if vocab else 'dedup or fetch'}. Act on the board issues "
+              "above; this folder is used (one run, one folder), so a later run takes a fresh --out")
+        return 1
     if vocab:
         print(f"  wrote {shown(out_dir / 'vocab_report.json')}{did}")
         print("  next: read the report, then write each board's own `terms` in its notes row by hand where the default terms would "

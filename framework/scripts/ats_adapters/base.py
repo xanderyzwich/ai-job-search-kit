@@ -31,6 +31,16 @@ that system's module. The keys:
                    repository measured a pace for those systems
   description      where the posting fetch carries the job description, as that system's skill
                    records it, or `unproven` (ats_fetch_postings.py then fetches nothing for it)
+  identity         `by-eye` where the system's skill records that a board id can answer 200 for
+                   ANOTHER company, so no code can prove a row is the employer's: the probe prints
+                   sample titles, a person compares them and records it (ats_mark.py confirmed),
+                   and the harvester marks rows nobody has confirmed. `not-flagged` everywhere
+                   else: no such caution is recorded, which is not a claim that a probe proves it
+
+THE READ LIMIT. `call` reads at most READ_LIMIT bytes of a response. A body that is longer is
+NEVER READ IN PART: it comes back as a `Cut` (a str that says it was cut), `Adapter.search`
+turns it into a Page with `too_large` set and no listings, and the scripts say "too large to
+read in one response" in so many words; it is not reported as a wrong shape.
 
 THE USER AGENT IS ONE CONSTANT, `UA`, AND IT IS A BROWSER'S. It is the string fetch_jds.py
 sends, read from that script so there is one definition. The probe, the harvester and the
@@ -39,14 +49,20 @@ switched, rotated or varied after a 401/403, a CAPTCHA, a login wall or a robots
 code path here sends a refused request again with other headers. `call` builds its headers in
 one place and a refusal (401/403) is handed back on the first answer, whatever `tries` says.
 `UA_CLASS` is the word the probe writes into a verdict's `method`, so a reader of the map can
-tell which user agent a verdict was earned with.
+tell which user agent a verdict was earned with. (ats_identify.py is not one of the three: it
+sends its own identifying user agent and reads robots.txt for it.)
 
 AN ADAPTER MAY DECLARE ITS OWN API HOST (`api_host`). For most systems the row's `host` is
 where the API answers. Where it is not (a vendor with one shared API host for every
 employer, or a system with one fixed site), the module names the API host and the scripts do
 not require the row's `host` to be a host name. The per-host stop rules then act on that
 shared host: one refusal or a second 429 ends the run for every remaining board of the
-system. That is the cautious reading and it is kept.
+system. That is the cautious reading and it is kept. The stops are counted PER HOST in all
+three scripts (a host that is one board's own is stopped with that board).
+
+LOCAL KEYWORD MATCHING IS BY WHOLE WORD (`Adapter.matches`): every word of the term must be
+in the title as a word of its own, case ignored, with Unicode-aware word boundaries. A term
+is never found inside a longer word.
 
 The same care applies to the field names a listing is read from. Those marked `unproven` in
 a module's comments are read with `.get` and left blank when absent, so a wrong guess costs a
@@ -72,8 +88,15 @@ UNPROVEN = "unproven"
 LOCAL = "local"                  # `keyword`: no server-side search; terms are matched against titles after ONE pull
 WHOLE_BOARD = "whole-board"      # `paging`: one request returns every listing
 WAIT_429 = 30            # seconds a 429 is waited out when it names no wait of its own
-RETRY_AFTER_MAX = 120    # a 429 that asks for longer than this is not waited out: the board is left alone
-MAX_429 = 2              # 429s one board (or one host, for posting fetches) may give in a whole run
+RETRY_AFTER_MAX = 120    # a 429 that asks for longer than this is not waited out: the host is left alone
+MAX_429 = 2              # 429s one HOST may give in a whole run (the probe, the harvester and the fetcher all count per host)
+READ_LIMIT = 3_000_000   # bytes of one response that are read; a longer body is a `Cut` and is never read in part
+BY_EYE, NOT_FLAGGED = "by-eye", "not-flagged"      # `identity` in a system's capabilities
+
+
+class Cut(str):
+    """A response body that was longer than READ_LIMIT: what was read of it, marked as cut.
+    Nothing parses it; `Adapter.search` reports the page as too large."""
 
 
 def retry_after(headers):
@@ -120,7 +143,8 @@ def call(url, body=None, accept="application/json", tries=3, ua=UA, info=None, s
     the headers of a re-ask after a 429 are the same ones (one user agent for the whole run). `info`, when given,
     receives `retry_after` (the seconds a 429 asked for, or None). `same_host=True` does not
     follow a redirect to another host or down to http: the 3xx comes back with the address it
-    pointed at as final_url."""
+    pointed at as final_url. A 200 whose body is longer than READ_LIMIT bytes comes back as a
+    `Cut`: the caller reports it as too large and reads none of it."""
     headers = {"User-Agent": ua, "Accept": accept}       # built ONCE: a re-ask cannot carry other headers
     data = None
     if body is not None:
@@ -133,7 +157,9 @@ def call(url, body=None, accept="application/json", tries=3, ua=UA, info=None, s
             req = urllib.request.Request(url, data, headers)
             opener = _SAME_HOST.open if same_host else urllib.request.urlopen
             with opener(req, timeout=30) as r:
-                return r.status, r.read(3_000_000).decode("utf8", "replace"), r.geturl()
+                raw = r.read(READ_LIMIT + 1)             # one byte more than is kept: enough to know it was cut
+                body = raw[:READ_LIMIT].decode("utf8", "replace")
+                return r.status, Cut(body) if len(raw) > READ_LIMIT else body, r.geturl()
         except urllib.error.HTTPError as e:
             if e.code == 429:
                 asked = retry_after(e.headers)
@@ -158,12 +184,13 @@ def ask_politely(send, counts, key, info):
     """One request with the 429 manners the harvester and the posting fetcher share.
 
     `send()` makes the request (through a `call` with tries=1 that fills `info`) and returns
-    something with a `.status`. `counts[key]` is how many 429s that board or host has given in
-    this run. A first 429 is waited out ONCE: for as long as its Retry-After asks (never
+    something with a `.status`. `counts[key]` is how many 429s that HOST has given in this run
+    (every caller passes the host that was asked, so a shared API host is counted once for all
+    its boards). A first 429 is waited out ONCE: for as long as its Retry-After asks (never
     sooner), or WAIT_429 seconds when it names none or names less; the same request is then
-    sent again. The run stops asking that board when a 429 asks for more than RETRY_AFTER_MAX
-    seconds, or at its MAX_429th 429 of the run, consecutive or not. So a board costs at most
-    ONE request more than the pages asked of it.
+    sent again. The run stops asking that host when a 429 asks for more than RETRY_AFTER_MAX
+    seconds, or at its MAX_429th 429 of the run, consecutive or not. So a host costs at most
+    ONE request more than what was asked of it.
 
     Returns (result, requests made, why to stop or '', seconds waited)."""
     result = send()
@@ -171,7 +198,7 @@ def ask_politely(send, counts, key, info):
         return result, 1, "", 0
     counts[key] = counts.get(key, 0) + 1
     if counts[key] >= MAX_429:
-        return result, 1, "a second 429 in this run: the board was left alone for the rest of it", 0
+        return result, 1, "a second 429 in this run from this host: it was left alone for the rest of it", 0
     asked = (info or {}).get("retry_after")
     if asked is not None and asked > RETRY_AFTER_MAX:
         return result, 1, (f"a 429 asked for a wait of {asked}s, more than the {RETRY_AFTER_MAX}s a run waits: "
@@ -181,7 +208,7 @@ def ask_politely(send, counts, key, info):
     result = send()
     if result.status == 429:
         counts[key] += 1
-        return result, 2, "a second 429 in this run: the board was left alone for the rest of it", wait
+        return result, 2, "a second 429 in this run from this host: it was left alone for the rest of it", wait
     return result, 2, "", wait
 
 
@@ -216,19 +243,22 @@ class Page:
     """One page of search results. `raw` is the result list exactly as the response held it;
     `listings` is the parsed form of every item in it that could be read."""
 
-    def __init__(self, status, final_url="", shape_ok=False, total=None, raw=None, listings=None):
+    def __init__(self, status, final_url="", shape_ok=False, total=None, raw=None, listings=None, too_large=False):
         self.status, self.final_url, self.shape_ok = status, final_url, shape_ok
         self.total, self.raw, self.listings = total, raw if raw is not None else [], listings or []
+        self.too_large = too_large       # a 200 whose body was longer than READ_LIMIT: nothing of it was read
 
     def count(self):
         return len(self.raw) if isinstance(self.raw, list) else 0
 
 
 class Posting:
-    """One posting fetch. `ok` means the body parsed as the posting, not merely a 200."""
+    """One posting fetch. `ok` means the body parsed as the posting, not merely a 200; `why`
+    says what was wrong with a 200 that was not the posting ('' when it was, or when the
+    status already says it)."""
 
-    def __init__(self, status, ok=False, final_url="", data=None):
-        self.status, self.ok, self.final_url, self.data = status, ok, final_url, data
+    def __init__(self, status, ok=False, final_url="", data=None, why=""):
+        self.status, self.ok, self.final_url, self.data, self.why = status, ok, final_url, data, why
 
 
 class Adapter:
@@ -245,6 +275,10 @@ class Adapter:
     api_host = ""        # the host this system's API answers on when that is NOT the row's `host` (see the docstring)
     min_delay_evidence = ""   # where min_delay_source is `skill`: the words of the skill that record the spacing
     notes = ()           # cautions about this system, printed in a plan and copied verbatim into the map's README
+    notes_cover = ()     # which of the plan's GENERATED cautions the notes above already state, so a plan does not print
+    #                      them twice: "keyword" (no server-side search: one pull, local match), "api_host" (a shared host)
+    not_found = ""       # what a 404/410 of a board's SEARCH means on this system, where the skill records that it is
+    #                      not a bad minute; the harvester then prints the marks to choose from, and no probe command
     search_doc = ()      # (verb, URL template, JSON body template or "", how to page) for the README
     fetch_doc = ""       # URL template of the posting fetch, for the README
     ids = ()             # the columns of a map row this system's requests need (ats_common.ADAPTER_IDS is built from these)
@@ -282,12 +316,18 @@ class Adapter:
             return ""
         return "" if valid_host(row.get("host")) else "host is not a plain hostname"
 
+    def same_place(self, final):
+        """True when an answer may be read as this system's given where the request ENDED. A
+        module whose API is one fixed host overrides this (the answer must come from that host
+        over https); for the rest the scripts' own redirect rules decide."""
+        return True
+
     def matches(self, title, term):
-        """LOCAL keyword match, for a system whose API has no search: the title holds every
-        word of the term, case ignored (as a whole word or as part of one). An empty term
-        matches every title."""
-        low = str(title or "").lower()
-        return all(w in low for w in str(term or "").lower().split())
+        """LOCAL keyword match, for a system whose API has no search: every word of the term is
+        in the title AS A WHOLE WORD, case ignored (Unicode-aware word boundaries: a term is
+        never found inside a longer word). An empty term matches every title."""
+        title = str(title or "")
+        return all(re.search(r"(?<!\w)" + re.escape(w) + r"(?!\w)", title, re.I) for w in str(term or "").split())
 
     def sample(self, page, most=5):
         """Up to `most` titles of a search page, for a person to compare with the employer."""
@@ -308,6 +348,8 @@ class Adapter:
         status, payload, final = call(url, body) if body is not None else call(url)
         if status != 200:
             return Page(status, final)
+        if isinstance(payload, Cut):         # longer than the read limit: never parsed, never read in part
+            return Page(status, final, too_large=True)
         shape_ok, total, raw = self.read(jload(payload))
         if not shape_ok:
             return Page(status, final)
@@ -328,11 +370,20 @@ class Adapter:
     def posting_ok(self, row, key, status, payload, final):
         raise NotImplementedError
 
+    def posting_problem(self, row, key, status, data, final):
+        """What was wrong with a 200 that was not the posting, in words for the probe's
+        `method`; '' when it was the posting. A module that can say more than `fetch_miss`
+        overrides this (and `posting_ok` is then its negation)."""
+        return "" if self.posting_ok(row, key, status, data, final) else self.fetch_miss
+
     def fetch(self, row, listing, call=call):
         key = listing["fetch_key"]
         status, payload, final = call(self.fetch_url(row, key))
+        if status == 200 and isinstance(payload, Cut):
+            return Posting(status, False, final, None, "the posting is too large to read in one response")
         data = jload(payload) if status == 200 else None
-        return Posting(status, self.posting_ok(row, key, status, data, final), final, data)
+        why = self.posting_problem(row, key, status, data, final) if status == 200 else ""
+        return Posting(status, status == 200 and not why, final, data, why)
 
     def describe(self, data):
         """What a fetched posting says, read ONLY from fields this system's skill establishes:

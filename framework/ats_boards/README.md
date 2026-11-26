@@ -37,8 +37,8 @@ Every row needs a `source`; a row with a blank one is left out of every overview
 | `../scripts/ats_adapters/` | The one definition of how each searchable system is asked and read, as a package: **one module per system** (its search and posting-fetch requests, the response parsing, where a posting carries its description, the ids its requests need, and its `capabilities`: what that API is known to do), a shared `base.py` (the one HTTP function, the one user agent, how a 429 is waited out, the redirect and refusal handling) and an `__init__.py` that registers the modules and assembles `ADAPTERS`, `CAPABILITIES`, `CAPS` and `ADAPTER_IDS`. A module may declare its own API host (`api_host`) where that is not the row's `host`. The probe, the harvester and the posting fetcher all `import ats_adapters`; the three per-system tables below are rendered from it. |
 | `../scripts/ats_harvest.py` | Sweeps the map: searches the boards an owner picked (by name, or by rule with `--oldest N`: the N whose turn was longest ago) for that owner's terms and writes the listings to a private folder. `--list` prints the rows a script can search today, the one whose turn was longest ago first. `--vocab` is the vocabulary pass: one page per word of a private word list, to see what a board calls its jobs before its first sweep. It reads these files and never writes them (see "Sweeping from the map"). |
 | `../scripts/ats_fetch_postings.py` | The step after a harvest: fetches the postings a harvest kept (or the ones the coordinator lists after dedup) through the same adapters and writes each job description to a private cache, with a completion gate that tells a closed posting and a system it cannot read from a failure worth another try. It never reads or writes these files. |
-| `../scripts/test_ats_boards.py`, `../scripts/test_ats_harvest.py`, `../scripts/test_ats_fetch_postings.py` | Offline tests: the first covers the identifier, the probe, the marker, the index and the validator, the second the adapter package (every module registered, every registered system with its rows below) and the harvester, the third the posting fetcher (`python3 -m unittest test_ats_boards test_ats_harvest test_ats_fetch_postings` from `framework/scripts/`; no network, and every boundary-guard test runs against a temp folder standing in for the repository). Run them after changing any of these scripts. |
-| `../scripts/ats_probe.py` | Step two: the writer of a VERDICT (the hand-recorded exception is under "Rules" below) (`yes`, `partial`, `blocked`, `needs-browser`) and of the count, fetch result, date and method that go with it. It is run to prove a board the first time, to re-check a board a sweep reported, and to refresh rows whose check is old; it is not a step of every sweep (see "Probe and rebuild"). |
+| `../scripts/test_ats_boards.py`, `../scripts/test_ats_harvest.py`, `../scripts/test_ats_fetch_postings.py` | Offline tests: the first covers the identifier, the probe, the marker, the index and the validator, the second the adapter package (every module registered, every registered system with its rows below), the harvester and the probe's shared-host rules, the third the posting fetcher (`python3 -m unittest test_ats_boards test_ats_harvest test_ats_fetch_postings test_fetch_jds` from `framework/scripts/`; no network, and every boundary-guard test runs against a temp folder standing in for the repository). Run them after changing any of these scripts. `../scripts/test_fetch_jds.py` holds the offline tests of the fallback script's refusal rule and input forms. |
+| `../scripts/ats_probe.py` | Step two: the writer of a VERDICT (the hand-recorded exception is under "Rules" below) (`yes`, `partial`, `blocked`, `needs-browser`) and of the count, fetch result, date and method that go with it. It is run to prove a board the first time, to re-check a board a sweep reported gone or unusable (never one that refused: a refusal is recorded, not re-asked), and to refresh rows whose check is old; it is not a step of every sweep (see "Probe and rebuild"). A 401/403 from a host, or its second 429, stops that host for the rest of the run; a real run ends by printing the `build_ats_index.py` command, because the overviews are stale until it is run. |
 | `data/identify_validation.csv` | A dated check of the identifier against fifty employers whose answers were known on that date: what it found, and a verdict per company. It is a record of that run; a later browser pass corrected a few of the reference answers, and the file is not rewritten. |
 | `../scripts/build_ats_index.py` | Regenerates one overview per `source` (`data/<source>.csv`) from the per-system files. `--check` reports whether they are current. An optional `<data dir>` first argument rebuilds a copy or a private folder of the same shape; anything else on the command line is refused and nothing is written. |
 
@@ -55,7 +55,7 @@ employers' jobs, not for a vendor's API.) Those files say how; this folder says 
 | `source` | The published list the row came from: `fortune_500` (the largest employers by revenue) or `sp500` (the S&P 500 constituents). Each source has its own overview file. |
 | `careers_url` | The public careers page. |
 | `host` | The host the board was identified on. For most systems that is also the host the API answers on; a system whose adapter declares its own API host (see "Reading a system's file") is asked there instead, and its rows keep the public front-end host here. |
-| `board_id` | The system's own id: Workday tenant, Oracle site code (a number such as `CX_1001`, or the site's own name such as `careers`), Eightfold domain, Taleo portal, BrassRing partner id, Paradox account, Phenom tenant. Blank where the system needs none. <!-- leak-scan: allow --> |
+| `board_id` | The system's own id: Workday tenant, Oracle site code (a number such as `CX_1001`, or the site's own name such as `careers`), Eightfold domain, Greenhouse board token, Taleo portal, BrassRing partner id, Paradox account, Phenom tenant. Blank where the system needs none. <!-- leak-scan: allow --> |
 | `site` | Workday site name (the path segment after the tenant); BrassRing site id. Blank where the system has no second id. |
 | `front_end` | Host of the employer's marketing careers site when it differs from `host`. Many large employers put a front end (Radancy, Jibe, Phenom, a search widget) over a vendor's applicant system; `host` is always the applicant system's own host (the one an API is probed against, or, for a system with one shared API host, that vendor's hosted board), never the employer's marketing front end. Phenom can be either: when the applicant system behind a Phenom site is known (even if Apply appears to stay on the Phenom site), that system is `host` and Phenom is `front_end`, because the system behind is what a script can search; when it is not known, the Phenom board itself goes in `host`. |
 | `board_status` | Is the board still there? `live` (a search last answered on `status_on`, or someone saw a retired board working again on that date), `unverified` (never seen answering, or the probe's last search got a real non-answer: the probe sets this, with no date, when a `live` board answers `blocked`, `needs-browser` or `unknown`; a timeout, a 5xx or a certificate that would not verify changes nothing), or `retired` (someone saw it gone; the row is kept, marked, with its verdict cleared, never deleted). |
@@ -83,12 +83,13 @@ holds the list for the browser pass (each row's `notes` say what the script trie
 leaves it when a later run or a person places the employer.
 
 `browserless` is one of: **`yes`** (search AND single-posting fetch both worked on
-`last_checked`), **`partial`** (one of the two did), **`blocked`** (the server
+`last_checked`), **`partial`** (the search answered and a posting could not be fetched, or was not the posting asked for, or
+the board is too large to read in one response; `method` says which), **`blocked`** (the server
 refused the search to a script, recorded and never worked around; this says nothing about
 whether the board can be IDENTIFIED, since a site that refuses a script usually serves a
 browser normally), **`needs-browser`** (browser-issued
 tokens, a login redirect, or JS-only rendering), **`untested`** (identified, adapter
-exists, not yet probed), **`unknown`** (system not identified, no adapter yet, or the probe could not complete, for example a TLS certificate that would not verify, which is recorded and never bypassed),
+exists, not yet probed), **`unknown`** (system not identified; or no adapter yet; or a row filed before its system had an adapter and not probed since, which has a blank `last_checked` and is probed like an `untested` one; or the probe could not place the board, for example a 404, a response in another shape, or a TLS certificate that would not verify, which is recorded and never bypassed: such a row has a `last_checked` and a `method` that says what was seen),
 **`n/a`** (no central board).
 
 ## Rules that keep this public
@@ -119,7 +120,9 @@ exists, not yet probed), **`unknown`** (system not identified, no adapter yet, o
   a 403 as `blocked`. What does not bend: it is one user agent for the whole run, never
   switched, rotated or varied after a 401/403, a CAPTCHA, a login wall or a robots rule; a
   refused request is never sent again, with those headers or any other; nothing signs in and
-  nothing is retried around a refusal.
+  nothing is retried around a refusal. A refusal stops that host for the rest of the run in
+  all three, and is then RECORDED, not re-asked (see "Sweeping from the map"). The identifier
+  is not one of the three: it sends its own identifying user agent (see "Identifying a board").
 - **Which user agent earned a verdict is written in the row.** Every verdict the probe writes
   ends its `method` with `browser UA`. A verdict whose `method` has no such marker was earned
   with the earlier script user agent, before 2026-11-25. Those verdicts stand until the row
@@ -204,7 +207,9 @@ employer's); scans the careers page; hops once to the real jobs site when the ca
 is only marketing; reads a Phenom front end's search-results page; and finally opens one
 posting from the sitemap and reads where Apply goes. What it places is filed with no verdict;
 what it cannot place is recorded as `unidentified` with what it tried, so the browser pass
-has a list. It is polite by construction: one request per host per interval, `robots.txt`
+has a list. It is polite by construction: it sends its own identifying user agent (not the
+browser one the probe, the harvester and the posting fetcher share) and honours `robots.txt`
+for it; one request per host per interval, `robots.txt`
 read first and honoured for every path including a redirect's target, a host that refuses
 twice left alone, a vendor's own pages never visited, and a certificate that will not verify
 recorded and never bypassed. A row whose note says "link only; the tenant name does not match
@@ -293,7 +298,9 @@ from them, and nothing that is needed is left unwritten. In this order:
      `host`, existing rows keep the front-end host they were identified on, and the per-host
      stop rules act on the shared host: one refusal, or a second 429, ends the run for every
      remaining board of the system. That is intended; say it in `notes`;
-   - `capabilities`, every key (the list is in `base.py`'s docstring): only what the skill
+   - `capabilities`, every key (the list is in `base.py`'s docstring; `identity` is `by-eye`
+     where the skill records that a board id can answer for another company, else
+     `not-flagged`): only what the skill
      records, anything else `unproven`. `keyword` is `yes`, `unproven`, or `local` when the API
      has no keyword search at all (the harvester then pulls the board ONCE per run and matches
      every term against the titles itself, never one request per term). `paging` is the
@@ -303,7 +310,19 @@ from them, and nothing that is needed is left unwritten. In this order:
      carries the job description only when the skill names it;
    - the search: `request`, `read`, `listing` (and `usable` where a fetch key has a shape,
      `query_problem` where a term can hold something the request cannot carry);
-   - the fetch: `fetch_url`, `posting_ok`; and `describe`, ONLY when `description` names a
+   - `key_field` and `key_default`, beside `key_example` on one line: the field of a search
+     result that a fetch needs, and what stands in when it is absent. A module without
+     `key_field` probes as "no fetchable id" (`partial`) and no test fails by name. `first_key`
+     is overridden where the key needs normalising (a number that must become text);
+   - where the row's `host` may not be the public posting host: a public posting host of its
+     own (Greenhouse's `front_end`), used for EVERY posting URL the module builds, with a line
+     in `notes` saying that form is unproven for rows on another front end;
+   - `same_place`, where the API is one fixed host: an answer counts only when it came from
+     that host over https; and `not_found`, where the skill records what a 404 of a board's
+     search means (the harvester then prints marks, not a probe command);
+   - the fetch: `fetch_url`, `posting_ok` (or `posting_problem`, which says in words what was
+     wrong with a 200 that was not the posting; the probe writes those words into `method`
+     and never `yes`); and `describe`, ONLY when `description` names a
      field. Without `describe` the posting fetcher fetches nothing for the system and hands its
      public URLs to `fetch_jds.py` instead, which is the right result for an unproven field;
    - `search_doc`, `fetch_doc` and `key_example` (the README rows below are rendered from them,
@@ -313,13 +332,19 @@ from them, and nothing that is needed is left unwritten. In this order:
    - `skill` (the skill's file name), and `notes`: one line per caution a person running a
      sweep must know (a shared host, a board token that can belong to another company, a
      posting API that answers for closed postings). `method_note` adds to the probe's `method`
-     where a 200 does not prove identity, and the probe then prints sample titles.
+     where a 200 does not prove identity, and the probe then prints sample titles (declare
+     `identity` as `by-eye` with it: a test holds the two together). `notes_cover` names the
+     generated plan cautions (`keyword`, `api_host`) that the module's own notes already
+     state, so a plan prints each once.
 3. **One line:** its module name in `SYSTEM_MODULES` in `../scripts/ats_adapters/__init__.py`.
    Nothing else in the scripts changes: `ADAPTER_IDS` in `ats_common.py` is read from the
    package (the package never imports `ats_common.py`, so there is no cycle), and the probe,
    the harvester and the posting fetcher take every registered system as it is. A capability
-   VALUE no system has had before is the exception: the harvester must be taught it, with a
-   test.
+   VALUE no system has had before is the exception (as `local`, `whole-board` and `by-eye`
+   were): the script that must act on it is taught it, with a test; the value gets a constant
+   and a docstring line in `base.py`, its name in the re-export list of `__init__.py`, a
+   branch in `readme_capability_row` when the table below should word it, and a sentence in
+   the capability paragraph below the tables.
 4. **This README:** its row in each of the three tables under "Reading a system's file",
    copied from what the package renders (`readme_system_row`, `readme_request_row`,
    `readme_capability_row`); every line of its `notes`, word for word, in the list under those
@@ -334,7 +359,14 @@ from them, and nothing that is needed is left unwritten. In this order:
    one-row request, the documented request, the capability keys, the README rows and notes,
    the ids, the pace evidence and the skill pointer are all checked for every registered
    system from the registry, and the tests already fail when a module is not registered or a
-   registered system lacks any of them.
+   registered system lacks any of them. **One more file may need a hand:**
+   `../scripts/test_ats_boards.py` uses named systems as its examples of a system with NO
+   adapter (its fixture rows, the planted `yes` "in a system the probe has no adapter for",
+   and the move test, which asserts its target is not in `ADAPTER_IDS`). When one of those
+   systems gets an adapter those tests fail: repoint them at a system that still has none.
+   Pick it from the list of systems with no adapter under "Reading a system's file" (any name
+   there that `ats_common.ADAPTER_IDS` does not hold), and replace the old name throughout
+   that file.
 7. **The rows that already exist are not edited.** A row filed before the adapter existed
    says `browserless = unknown`, not `untested` (the identifier seeds `untested` only for a
    system that has an adapter at the time). The probe takes both alike.
@@ -350,11 +382,16 @@ from them, and nothing that is needed is left unwritten. In this order:
    `--only-unchecked` picks up every row never checked (a blank `last_checked`, whatever its
    `browserless`), and nothing about how each row was identified or confirmed is touched. A row
    carrying a `recorded` verdict (a board that refused a script) is skipped unless forced by
-   name. Where the adapter's `notes` say a 200 is not identity, read the sample titles the
-   first real run prints under each row and compare them with the employer; a row whose titles
-   are another company's is `removed` or `corrected` with `ats_mark.py`.
-9. **Then the checks every framework change owes:** the three test files (`python3 -m unittest
-   test_ats_boards test_ats_harvest test_ats_fetch_postings` from `framework/scripts/`),
+   name. Where the adapter's `notes` say a 200 is not identity (`identity` is `by-eye`), read
+   the sample titles the first real run prints under each row and compare them with the
+   employer; a row whose titles are another company's is `removed` or `corrected` with
+   `ats_mark.py`, and a row whose titles ARE the employer's is recorded as such, with the line
+   the probe prints: `ats_mark.py ... confirmed --detail "sample titles match the employer"`.
+   Until then the harvester's `--list` marks the row `identity not confirmed`. A host that
+   refuses (401/403) or answers 429 twice is not asked again in that run: the rows left are
+   listed as not asked, and are probed on a later day.
+9. **Then the checks every framework change owes:** the test files (`python3 -m unittest
+   test_ats_boards test_ats_harvest test_ats_fetch_postings test_fetch_jds` from `framework/scripts/`),
    `leak_scan.py` (a vendor's name that is also an employer in the map needs the line marker
    the existing modules carry), `lint_skills.py`, a `CHANGELOG.md` entry, and the review
    agents. The context map picks the module up by itself at the next session start.
@@ -406,13 +443,15 @@ system's skill before changing the value in that system's adapter module:
 | `oracle` | yes | unproven | 25 (up to 200) | none recorded | `offset` (rows stop at 10,000) | 1.0s, the tools' default floor | `items[0].ExternalDescriptionStr` | <!-- leak-scan: allow -->
 | `eightfold` | yes | unproven | 10 | none recorded | `start` | 2.5s, the spacing its skill records | `data.jobDescription` |
 | `amazon-jobs` | unproven | unproven | 25 | 10,000 | unproven | 1.0s, the tools' default floor | unproven |
-| `greenhouse` | local: none on the server, terms are matched against titles after one pull | unproven | the whole board | none recorded | none: one request returns every listing | 1.0s, the tools' default floor | unproven |
+| `greenhouse` | local: none on the server, terms are matched against titles by whole word after one pull | unproven | the whole board | none recorded | none: one request returns every listing | 1.0s, the tools' default floor | unproven |
 
 All three tables are rendered from the `ats_adapters` package and `test_ats_harvest.py` fails
 when they differ from it, so change the system's module and copy its rows here, never the other
 way round. **Keyword search** is `yes`, `unproven`, or `local`: the API has no keyword search,
 so the harvester pulls the board once per run and matches every term against the titles
-itself (a title matches when it holds every word of the term), never one request per term.
+itself, by WHOLE WORD (a title matches when every word of the term is in it as a word of its
+own, case ignored, with Unicode-aware word boundaries: a term is never found inside a longer
+word), never one request per term.
 **Paging** names the parameter, or says there is none because one request returns the whole
 board.
 No system has a proven server-side location parameter, so the harvester filters on the
@@ -423,7 +462,12 @@ bursts); "the tools' default floor" is the tools' own minimum, not an observatio
 nothing here has measured a pace for those systems. **Posting description** is where the
 posting fetch carries the job description, as the system's skill records it; the posting
 fetcher reads that field and fetches nothing for a system marked `unproven` (it writes those
-postings' public URLs to a list for `fetch_jds.py` instead).
+postings' public URLs to a list for `fetch_jds.py` instead). One capability is not in the
+table: **`identity`**, which is `by-eye` for a system whose board id can answer 200 for
+another company (the cautions below say which) and `not-flagged` for the rest. Where it is
+`by-eye` the probe prints sample titles, a person compares them and records a match with
+`ats_mark.py ... confirmed`, and the harvester marks the rows nobody has confirmed. It warns;
+it never holds a sweep back.
 
 **Where the API host is not the row's `host`.** `host` is where the board was identified.
 For most systems that is also where the API answers. A module may declare its own API host
@@ -431,15 +475,18 @@ instead (where the row's `host` is never asked, the request table shows the fixe
 place of `{host}`): the row's `host` is then the public front end and is not required to be a
 host name. Every board of such a system is asked on that
 one host, so the per-host stop rules stop every remaining board after one refusal or a second
-429. That is kept, because it is the cautious reading of a refusal.
+429 (counted per host, whichever boards drew them, in the probe, the harvester and the
+fetcher alike). That is kept, because it is the cautious reading of a refusal.
 
 **Cautions, per system** (each module's `notes`, word for word; a plan prints them):
 
 - `greenhouse`: every employer's board is asked on ONE shared API host, so a refusal (401/403) or a second 429 from it stops the run for every remaining board of this system
-- `greenhouse`: the API has no keyword search: the board is pulled once per run and each term is matched against the titles (a title matches when it holds every word of the term), so a term found only in a description finds nothing
-- `greenhouse`: a 200 with a plausible count does not prove the token belongs to the employer: compare the sample titles the probe prints with the employer before trusting a row
+- `greenhouse`: the API has no keyword search: the board is pulled once per run and each term is matched against the titles by WHOLE WORD (a title matches when every word of the term is in it as a word of its own, case ignored), so a term found only in a description, or only inside a longer word, finds nothing
+- `greenhouse`: a 200 with a plausible count does not prove the token belongs to the employer: compare the sample titles the probe prints with the employer, and record a match with ats_mark.py (confirmed), before trusting a row
 - `greenhouse`: the single-posting API returns closed postings and carries no status, so a posting that fetches is not proof it is open; only ids that came from a harvest listing are fetched
-- `greenhouse`: a board too large to read in one response is reported as an unexpected shape, never read in part
+- `greenhouse`: a board too large to read in one response is reported as too large and never read in part: the probe records such a row as partial, and it is left to a keyword front end or a browser pass
+- `greenhouse`: a 404 from a board's list means the token is wrong or the employer moved to another system: it is corrected, moved or retired with ats_mark.py, not probed again
+- `greenhouse`: every public posting URL is built as job-boards.greenhouse.io/<token>/jobs/<id>, the one form the skill establishes, whatever host the row carries; for a row on another front-end host that form is unproven
 
 Be a polite client when you do: never faster than the system's pace floor above, wait out a
 429 for as long as it asks, and stop on a refusal. Some APIs stop counting at a round number
@@ -451,8 +498,9 @@ Every system that is not in the tables above has no adapter yet (`successfactors
 `phenom`, `jobvite`, `ashby`, `cornerstone`, `jazzhr`, `ttcportals`, `custom`). Their rows say
 which system and board an employer uses and stay `unknown` until an adapter exists (a few
 carry a hand-recorded verdict, as described above). A system that has just got its adapter
-has rows that still say `unknown` until the probe has been run on its file; the harvester's
-`--list` says so and prints the probe command. Treat those
+has rows that still say `unknown`, with a blank `last_checked`, until the probe has been run
+on its file; the harvester's `--list`, and an `--oldest` plan, say so and print the probe
+command. Treat those
 as claims, not checks. Two things about SuccessFactors and front ends: a SuccessFactors
 `career?company=X` URL answers for any value, so the employer's own career-site host is the
 checkable surface; and `ttcportals` rows name a hosted front end whose applicant system is not
@@ -493,11 +541,26 @@ python3 framework/scripts/ats_fetch_postings.py private/temp/<sweep_id>/harvest.
   re-check is the answer, "leave it" where the board refused a script. A name this system's
   file does not hold is reported, never guessed at, and a run with nothing left to search exits
   2 and writes nothing. A row checked within the limit is searched without a probe first.
-- **Neither script writes here.** A board that answers 404 or 410, or whose search is redirected
-  to another host (the redirect is not followed), is put in the report's `board_issues` with the
-  probe re-check and the `ats_mark.py ... retired` line to run if the re-check agrees, plus a
-  note for the case where the employer moved to another board. A refusal is listed there too;
-  the probe records that verdict itself. A timeout or a 5xx is reported and changes nothing.
+- **Neither script writes here, and no stop is silent.** Every board that stopped is in the
+  report's `board_issues` with a `kind`, what was seen in one plain sentence, and what to do
+  next; a probe command is given only where a probe is the right next step. A board that
+  answers 404 or 410, or whose search is redirected to another host (the redirect is not
+  followed), gets the probe re-check and the `ats_mark.py ... retired` line to run if the
+  re-check agrees, plus a note for the case where the employer moved to another board; where
+  a system's module records what a 404 means (on Greenhouse: the token is wrong or the
+  employer moved systems) it gets the marks to choose from and no probe. A response in
+  another shape, a status that is not an answer, or a response too large to read in one
+  response (said in those words, and never read in part) gets the probe re-check. A timeout,
+  a 5xx or a 429 stop is reported, with nothing to mark, and changes nothing.
+- **A refusal is recorded, not re-asked.** A board that answers 401 or 403 gets the exact
+  `ats_mark.py <data/ats> <system> "<Company>" recorded --verdict blocked --detail "..."`
+  line (with `--host`, `--board-id` or `--site` when the employer has several boards) and no
+  probe command: a probe would send the refused search again. The probe asks a refused board
+  again only when the owner deliberately chooses to, on a later day (`ats_probe.py ... --only
+  "<Company>" --force`, since a recorded verdict is otherwise left alone).
+- **Exit codes of the harvester:** 0 when at least one board answered, 1 when the run was made
+  and none did (the reports are written; there is nothing to dedup), 2 for refused input or
+  nothing to search.
 - **The employers are picked by the owner**, by name or by rule; there is no option that sweeps
   every row. Terms come from a private file, and an empty one is refused: pulling a whole board
   is the separate, explicit `--all`, still limited to `--max-pages` pages.
@@ -505,14 +568,18 @@ python3 framework/scripts/ats_fetch_postings.py private/temp/<sweep_id>/harvest.
   `private/data/ats_boards/board_notes.csv` unless `--notes` gives another path, and not at all
   with `--no-notes`. A board's own `terms` and `location_filter` there are applied; every board
   the run tried is stamped with `last_attempted` and `last_outcome` (`answered`, `refused`,
-  `gone` or `failed`), and with `last_swept` too when it answered. A dry run says where a real
-  run will stamp. A date there that cannot be read counts as never, and the plan warns.
+  `gone`, `unusable` or `failed`), and with `last_swept` too when it answered. A dry run says
+  where a real run will stamp. A date there that cannot be read counts as never, and the plan
+  warns. A notes file with two rows for one board, or a header that names a column twice, is
+  refused before any request, with the lines or the column named, and nothing is rewritten.
 - **`--list` shows what could be swept, and in what order a rule would take it.** Every row a
   script can search, with the instance's own `last_swept`, `listings_seen`, `last_attempted`
   and `last_outcome` for that board, sorted the board whose turn was longest ago first and the
   never-swept ones (no notes row, a blank `last_swept`, or one that is not a date) first of
   all. No notes file yet means every board is never-swept. A row not checked within
-  `--max-age-days` is listed and marked, and so is a board waiting on a re-check. The top of
+  `--max-age-days` is listed and marked, and so is a board waiting on a re-check (with the
+  date from which a check counts) and, on a system whose identity is `by-eye`, a row nobody
+  has confirmed. For a system with one shared API host the board id is shown too. The top of
   the list is not always what a rule takes: excluded employers, rows with incomplete ids,
   stale rows and waiting boards are left out, and the dry run prints the real choice. For a
   system none of whose rows is searchable yet it says so, with the counts and the probe
@@ -528,22 +595,30 @@ python3 framework/scripts/ats_fetch_postings.py private/temp/<sweep_id>/harvest.
   exactly which boards the rule chose and each one's last sweep date, and the real run prints
   the same list before its first request.
 - **How the rule moves on, and when it does not.** A board's turn is the later of its
-  `last_swept` and its `last_attempted`. A board that answered goes to the back of the order.
-  One that only `failed` (a timeout, a 5xx, a certificate, a 429 stop) is eligible again when
-  its turn comes round. One that `refused`, or was `gone` (404 or 410, a redirect elsewhere,
-  another status that is not transient, or a response that is not the system's), is NOT chosen
-  again by `--oldest` until the probe has re-checked it: until the row's `last_checked` is a
-  later date than that attempt. The plan lists those boards as waiting on a re-check, each
-  with its probe command. Naming such an employer with `--company` is the owner's explicit
-  choice and is not held back.
+  `last_swept` and its `last_attempted` (an answered attempt later than the last sweep is a
+  vocabulary pass and takes no turn). A board that answered goes to the back of the order.
+  One that only `failed` (transient: a timeout, a 5xx, a certificate, a 429 stop) is eligible
+  again when its turn comes round. One that `refused` (401/403), was `gone` (404 or 410, or
+  redirected away) or was `unusable` (a response that is not the system's, a status that is
+  not an answer such as a 400, or a response too large to read in one response) is HELD: not
+  chosen again by `--oldest` until the row's `last_checked` is a later date than that attempt,
+  or the row has left the searchable set. Dates are whole days, so a check made on the day of
+  the attempt does not count, and the plan says so in dates on each held board's line ("a
+  check made on or before <date> does not count; eligible after a probe dated <the next day>
+  or later, or name it with --company"), with what to do: the mark that records a refusal,
+  or the probe command. Naming such an employer with `--company` is the owner's explicit
+  choice and is not held back, but the plan, dry and real, prints a WARNING with the earlier
+  outcome and its date.
 - **`--vocab` is the vocabulary pass**, run once per board, on that board's first sweep. For
   each chosen board it asks one page per word of the instance's own word list
   (`private/data/ats_boards/vocab.txt`, or `--vocab-terms`; the script holds no words) and
   writes, per word, the total the board reported and the titles on that page to
   `vocab_report.json`, with a printed table. For a system that returns the whole board in one
-  request it makes one request per board and counts the words in the titles itself. Its
-  request ceiling is one per word per board (or one per board), plus the one re-ask a 429 can
-  cost. It stamps `vocab_on` and the attempt, never `last_swept`, and never writes a board's
+  request it makes one request per board and counts the words in the titles itself, by whole
+  word, and also lists the titles that matched NO word (the ones that show vocabulary the
+  list lacks). Its request ceiling is one per word per board (or one per board), plus the one
+  re-ask a 429 can cost. It stamps `vocab_on` and the attempt, never `last_swept`; a pass that
+  only failed stamps nothing, so it does not take the board's turn. It never writes a board's
   `terms`: a person or the coordinating session reads the report and writes them.
 - **`--source <name>`** narrows `--list` and `--oldest` to the rows of one published list (the
   `source` column). A name no row of the system carries is refused, with the sources present.
@@ -554,27 +629,38 @@ python3 framework/scripts/ats_fetch_postings.py private/temp/<sweep_id>/harvest.
 - **One politeness for the probe, the harvester and the fetcher**: one user agent for the whole
   run, never varied (see "Rules that keep this public"), a pause after every request (never
   under a second, and never under a system's `Pace floor` above, whatever `--delay` says), a
-  stop on a refusal (in the harvester and the fetcher, for that host for the rest of the run),
+  stop on a refusal (in all three, for that host for the rest of the run; the probe lists the
+  rows it therefore did not ask),
   no sign-in, no bypass, and no refused request sent again. A 429 is never retried sooner than
-  its `Retry-After` asks; the harvester and the fetcher wait it out once (at least 30 seconds),
-  and stop asking a board at its second 429 of the run or when one asks for more than two
-  minutes. The "at most N request(s)" each prints counts those re-asks. A total equal to a
+  its `Retry-After` asks; all three wait it out once (at least 30 seconds),
+  and stop asking a HOST at its second 429 of the run, whichever boards drew them, or when one
+  asks for more than two minutes. `fetch_jds.py`, the fallback for a system the fetcher cannot
+  read, shares the user agent and the refusal rule (a 401/403 is not retried and stops that
+  host for its run) and none of the rest: it follows redirects to other hosts and does not
+  read `Retry-After`. The "at most N request(s)" each prints counts those re-asks. A total equal to a
   count cap is reported as a floor.
 - **The end of a term's results is an empty or a short page**, not the reported total; when the
   rows read fall short of the total, or the page limit ends the pull, the report's `truncated`
   says so.
-- **The fetcher's gate knows three kinds of failure.** `gone` (the posting answered 404 or
-  410: it closed) and `unfetchable` (a system whose posting description is `unproven` above)
-  are not counted against the completion rate; each is listed by name with what to do (drop
-  it from the survivors list; score it from the public page or skip it). Everything else is
-  `retryable` and counted, and so is an `--only` entry that matches no record of the harvest.
-  A `--limit` run ends PARTIAL, never COMPLETE. "Run it again" is printed only when something
-  is retryable. For the unfetchable ones it writes `fallback_urls.json`, a plain list of
-  their public URLs that `fetch_jds.py` takes as it is.
+- **The fetcher's gate gives every failure a `kind`, one of five.** `gone` (the posting
+  answered 404 or 410: it closed) and `unfetchable` (a system whose posting description is
+  `unproven` above) are not counted against the completion rate; each is listed by name with
+  what to do (drop it from the survivors list; score it from the public page or skip it).
+  `refused` (the host answered 401 or 403, to this posting or to an earlier one of the run)
+  is counted, is never `retryable`, and is never the subject of "run it again": the run says
+  not to ask that host again today. `retryable` is everything else that was asked or could
+  not be, and is counted; `unmatched` is an `--only` entry that matches no record of the
+  harvest, and is counted too. A `--limit` run ends PARTIAL, never COMPLETE. "Run it again"
+  is printed only when something is retryable, and a failure that repeats unchanged on a
+  second run is to be taken out of the list, not asked a third time. For the unfetchable
+  ones it writes `fallback_urls.json`, a plain list of their public URLs that `fetch_jds.py`
+  takes as it is.
 - **A cache file is named by the end of the posting's URL**, so two employers' postings can
   share a name. The fetcher compares the `url` inside a cached file with the record's on a hit
   and before a write, gives a posting whose name is taken by another the same name plus a
-  short hash of its whole URL, and lists the file name of every posting in `fetch_index.json`.
+  short hash of its whole URL (looking under both names for a hit first, so one posting is
+  never stored twice), and lists the file name of every posting in `fetch_index.json`. A file
+  the fallback wrote there has `fetch_jds.py`'s six keys only.
 - **A report says how the boards were chosen.** `selection` in `harvest_report.json` is
   `named`, or `oldest` with the count, the source, each board chosen with its last sweep date,
   and how many were left out as excluded, stale, unusable or waiting on a re-check.
@@ -589,9 +675,13 @@ python3 framework/scripts/ats_fetch_postings.py private/temp/<sweep_id>/harvest.
 
 The probe is run for three things, and a sweep is not one of them:
 
-1. **To prove a board the first time:** a row that is `untested` or `unknown` gets its verdict.
-2. **To re-check a board after the harvester reported an issue with it,** before anything is
-   marked with `ats_mark.py`. One 404 can be a bad minute.
+1. **To prove a board the first time:** a row that is `untested` or `unknown` and has never
+   been checked gets its verdict.
+2. **To re-check a board where the harvester's board issue names a probe command,** before
+   anything is marked with `ats_mark.py`. One 404 can be a bad minute. Never for a board that
+   refused: a refusal is recorded with `ats_mark.py ... recorded --verdict blocked`, and the
+   probe asks such a board again only when the owner deliberately chooses to, on a later day
+   (`--only "Company Name" --force`).
 3. **To refresh rows whose `last_checked` is older than the harvester's `--max-age-days`**
    (30 by default); the harvester's plan prints the command.
 
@@ -613,4 +703,18 @@ Adapters exist for the systems in the tables under "Reading a system's file" (on
 `../scripts/ats_adapters/`); the system is the file name. A file of any other system is left
 exactly as it is. A probe cannot prove that a board belongs to the employer: where a module's
 cautions say a 200 is not identity, the run prints a few sample titles under the row for a
-person to compare, and the `method` records how many were shown.
+person to compare, the `method` records how many were shown, and the run prints the
+`ats_mark.py ... confirmed` line that records a match.
+
+**After a real probe run, rebuild.** The run's closing line is the `build_ats_index.py`
+command: the overviews are generated from the working files and are stale, and the validator
+fails, until it is run.
+
+**What the probe will not write.** `yes` is written only when the posting it fetched is the
+posting it asked for; on Greenhouse that is a JSON object whose `id` is the id asked for,
+answered by the API host over https, and anything else is `partial` with a `method` that says
+what was wrong. A list or a fetch that landed on another host, or on plain http, is not an
+answer. A board too large to read in one response is `partial` (its search answers but cannot
+be read whole), never `unknown`. **A host that refuses (401/403), or answers 429 twice, is
+not asked again in that run:** the rows on it that were not yet asked keep everything they
+had and are listed as not asked.

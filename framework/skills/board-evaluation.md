@@ -65,7 +65,10 @@ skip the browser, which is the largest available speedup on any board.
 with no keyword at all, or with the full title family run side by side:
 engineer, developer, software, application, architect, systems, platform.**
 Record the hit count per term. Narrow only after you know which words this
-board actually uses.
+board actually uses. For a board in the public ATS map a script does this pass:
+`framework/scripts/ats_harvest.py --vocab` asks the board for each word of the
+instance's own word list and reports the counts and titles (`ats-board-sweep.md`,
+step 5).
 
 The reason: titles are an employer's vocabulary, not the candidate's, and one
 missing word makes a whole inventory invisible while the search looks like it

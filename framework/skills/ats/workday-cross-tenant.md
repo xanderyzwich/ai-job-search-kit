@@ -19,7 +19,7 @@ sweeping any Workday tenant's listings (`*.myworkdayjobs.com`).
 | individual JD | **fetches** — tenant CXS per-job GET (2026-11-17, verified on a tenant) |
 | application form | **not readable anonymously** — Apply sits behind a per-tenant account |
 
-**Re-probe once per SWEEP, not per listing**, and update this block with the date. A surface's capability is stable within a sweep and not across months. **A capability change is reported, not self-written**: an agent returns it as `capability_delta` and a context that knows this repo's standards writes it here.
+**Re-probe once per SWEEP, not per listing**, and update this block with the date. A surface's capability is stable within a sweep and not across months. (For a map sweep by script, `framework/skills/ats-board-sweep.md`: the harvester's first search of a board is that check, and `framework/scripts/ats_probe.py` is NOT run before every sweep; this line is about the capability block above.) **A capability change is reported, not self-written**: an agent returns it as `capability_delta` and a context that knows this repo's standards writes it here.
 
 ---
 

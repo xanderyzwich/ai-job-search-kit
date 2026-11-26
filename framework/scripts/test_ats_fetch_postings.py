@@ -180,6 +180,8 @@ class WhatIsWritten(Fixture):
             # nothing is asked, nothing is cached, and the run does NOT say "safe to score": it says nothing was fetched
             self.assertEqual((rc, self.calls, list(self.cache.iterdir())), (0, [], []), system)
             self.assertIn("COMPLETE, WITH NOTHING FETCHED -- none of the selected postings can be fetched by this script.", out)
+            self.assertIn("fetched 0/0 (nothing this script can fetch was selected)", out)     # not "0/0 (100.0%)"
+            self.assertNotIn("100.0%", out)
             self.assertNotIn("safe to score", out)
             self.assertNotIn("un it again", out)                              # running again cannot change it
             self.assertIn(f"{system}: where its posting carries the description is unproven", out)
@@ -219,6 +221,22 @@ class WhatIsWritten(Fixture):
         self.write(record("workday", 1))
         self.go()
         self.assertFalse((self.sweep / "fallback_urls.json").exists())
+        # the list holds ONLY the unfetchable: a closed posting, a refused one and a failed one are never handed to fetch_jds.py
+        self.calls.clear()
+        self.write(record("workday", 5), record("workday", 6, host="second.wd1.myworkdayjobs.com"),
+                   record("workday", 7, host="third.wd1.myworkdayjobs.com"), record(unproven[0], 8))
+        self.go(respond=lambda url: (404, "", url) if "example.wd5" in url else ((403, "", url) if "second." in url else (503, "", url)))
+        self.assertEqual(sorted(f["kind"] for f in self.failed()), ["gone", "refused", "retryable", "unfetchable"])
+        self.assertEqual(json.loads((self.sweep / "fallback_urls.json").read_text()), [record(unproven[0], 8)["url"]])
+        # after fetch_jds.py has FAILED on one of them, the command is not re-printed as if nothing had happened
+        self.write(record("workday", 1), record(unproven[0], 8), record(unproven[0], 9))
+        (self.sweep / "fallback_failures.jsonl").write_text(
+            json.dumps({"url": record(unproven[0], 8)["url"], "attempts": ["HTTP200", "no-JobPosting"]}) + "\n"
+            + json.dumps({"url": "https://elsewhere.example.com/jobs/1", "attempts": ["HTTP403"]}))
+        rc, out = self.go()
+        self.assertIn("1 of these ALREADY FAILED in fetch_jds.py (private/temp/sweep/fallback_failures.jsonl says why for each)", out)
+        (self.sweep / "fallback_failures.jsonl").unlink()
+        self.assertNotIn("ALREADY FAILED", self.go()[1])
 
     def test_a_posting_with_no_description_is_a_failure_never_an_empty_file(self):
         self.write(record(n=1), record(n=2), record(n=3), record(n=4))
@@ -228,6 +246,13 @@ class WhatIsWritten(Fixture):
         modes = [" > ".join(f["attempts"]) for f in self.failed()]
         self.assertIn("HTTP200 > no-description (the field jobPostingInfo.jobDescription is absent or empty)", modes[0])
         self.assertEqual(modes[2:], ["HTTP200 > not-a-posting"] * 2)
+        # a 200 that could not be read does not heal by asking again: its own what-to-do says where it goes if it repeats
+        self.assertEqual({(f["kind"], f["what_to_do"]) for f in self.failed()}, {("retryable", fetch.NOT_TRANSIENT)})
+        self.assertIn("take it out of the survivors list", fetch.NOT_TRANSIENT)
+        self.assertIn("One that repeats unchanged on a second run is not transient", out)
+        self.write(record(n=1))
+        self.go(respond=lambda url: (503, "", url))
+        self.assertEqual(self.failed()[0]["what_to_do"], fetch.WHAT_TO_DO["retryable"])
 
 
 class OnlyAndResume(Fixture):
@@ -268,6 +293,17 @@ class OnlyAndResume(Fixture):
         only.write_text("# nothing\n")
         self.assertEqual(self.go("--only", str(only))[0], 2)
         self.assertEqual(self.go("--only", str(self.sweep / "absent.txt"))[0], 2)
+
+    def test_a_complete_line_still_names_an_only_entry_that_matched_nothing(self):
+        recs = [record(n=n) for n in range(1, 20)]
+        self.write(*recs)
+        only = self.sweep / "survivors.txt"
+        only.write_text("\n".join([r["url"] for r in recs] + ["https://example.wd5.myworkdayjobs.com/Careers/job/typo"]))
+        rc, out = self.go("--only", str(only))
+        # 19 of 20 is at the required rate, so the run IS complete; its closing line must not hide the entry that matched nothing
+        self.assertEqual((rc, len(self.calls)), (0, 19))
+        self.assertIn("COMPLETE -- safe to score. 19 description(s) in the cache. Listed above and NOT in the cache; 1 --only entry that "
+                      "matched no record.", out)
 
     def test_a_rerun_resumes_from_the_cache_and_a_failures_file_works_as_only(self):
         recs = [record(n=n) for n in range(1, 4)]
@@ -387,6 +423,30 @@ class OnlyAndResume(Fixture):
         self.assertEqual((self.cache / plain).read_text(), "not json")
         self.assertEqual(len(list(self.cache.iterdir())), 3)
 
+    def test_a_posting_stored_under_its_hashed_name_is_found_there_when_the_plain_name_is_free(self):
+        tail = "/job/Example-City-Exampleland/Example-Engineer-in-a-long-named-team-at-a-long-named-place_R-0012345"
+        a = {**record(n=1), "host": "first.wd1.myworkdayjobs.com", "company": "Example Holdings", "fetch_key": tail,
+             "url": "https://first.wd1.myworkdayjobs.com/Careers" + tail, "api_url": "https://first.wd1.myworkdayjobs.com/wday/cxs/example/Careers" + tail}
+        b = {**a, "host": "second.wd1.myworkdayjobs.com", "company": "Second Example",
+             "url": "https://second.wd1.myworkdayjobs.com/Careers" + tail, "api_url": "https://second.wd1.myworkdayjobs.com/wday/cxs/example/Careers" + tail}
+        plain = jds.cache_name(a["url"])
+        # run 1: the first posting FAILS (so the plain name stays free on disk) and the second, met after it, is
+        # stored under its hashed name
+        self.write(a, b)
+        self.go(respond=lambda url: (503, "", url) if "first.wd1" in url else (200, json.dumps(WD), url))
+        hashed, = [p.name for p in self.cache.iterdir()]
+        self.assertNotEqual(hashed, plain)
+        # run 2, the records in the OTHER order: the second posting is a hit on its hashed file, not fetched again
+        # into the free plain name (two files, one url)
+        self.calls.clear()
+        self.write(b, a)
+        rc, out = self.go()
+        self.assertEqual(self.calls, [a["api_url"]])
+        files = {p.name: json.loads(p.read_text())["url"] for p in self.cache.iterdir()}
+        self.assertEqual(sorted(files.values()), sorted([a["url"], b["url"]]))                # two postings, two files, no url twice
+        self.assertEqual(files[hashed], b["url"])
+        self.assertEqual([(i["company"], i["status"]) for i in self.index()], [("Second Example", "cached"), ("Example Holdings", "new")])
+
     def test_a_file_that_appears_under_the_name_during_the_run_is_not_overwritten(self):
         rec = record(n=1)
         self.write(rec)
@@ -436,7 +496,39 @@ class Politeness(Fixture):
             self.assertEqual(modes, [f"HTTP{status} > refused; not retried, not worked around"]
                              + [f"not asked: this host refused a posting fetch (HTTP {status}) earlier in this run"] * 2)
             self.assertIn(f"STOPPED example.wd5.myworkdayjobs.com: this host refused a posting fetch (HTTP {status})", out)
+            # A REFUSAL IS ITS OWN KIND, never `retryable`: the posting that was refused and the ones on that host
+            # that were then not asked. Nothing in the run says to run it again; it says not to, today
+            self.assertEqual([(f["kind"], "do NOT run this again against that host today" in f["what_to_do"]) for f in self.failed()],
+                             [("refused", True)] * 3)
+            self.assertNotIn("un it again", out)
+            self.assertIn("REFUSED, COUNTED against the rate.", out)
+            self.assertIn("3 posting(s) are on a host that REFUSED: do not run this again against that host today.", out)
+            self.assertIn("fetched 1/4 (25.0%)", out)                      # counted against the rate
             (self.cache / jds.cache_name(recs[3]["url"])).unlink()
+        # mixed with something that MAY pass later: "run it again" is said of that one only, and after the refused are out
+        self.calls.clear()
+        rc, out = self.go(respond=lambda url: (403, "", url) if "example.wd5" in url else (503, "", url))
+        self.assertEqual([f["kind"] for f in self.failed()], ["refused"] * 3 + ["retryable"])
+        self.assertIn("1 failure(s) may pass on another try: run it again to resume from the cache (only after the refused ones below "
+                      "are out of the list).", out)
+        self.assertIn("3 posting(s) are on a host that REFUSED", out)
+        # a host stopped for 429s is NOT refused: its postings stay retryable
+        self.calls.clear()
+        rc, out = self.go(respond=lambda url: (429, "", url, 900))
+        self.assertEqual({f["kind"] for f in self.failed()}, {"retryable"})
+        self.assertNotIn("REFUSED", out)
+
+    def test_every_list_of_the_kinds_of_failure_names_all_five(self):
+        self.assertEqual(fetch.KINDS, ("gone", "unfetchable", "refused", "retryable", "unmatched"))
+        self.assertEqual(set(fetch.WHAT_TO_DO), set(fetch.KINDS))
+        docs = {"the fetcher's docstring": fetch.__doc__,
+                "agent-contracts.md": (HERE.parent / "skills" / "agent-contracts.md").read_text(encoding="utf-8"),
+                "ats-board-sweep.md": (HERE.parent / "skills" / "ats-board-sweep.md").read_text(encoding="utf-8"),
+                "the map's README": (HERE.parent / "ats_boards" / "README.md").read_text(encoding="utf-8")}
+        for where, text in docs.items():
+            for kind in fetch.KINDS:
+                self.assertRegex(text, rf"(`{kind}`|\n  {kind}  )", f"{where} does not name the kind {kind}")
+        self.assertNotIn("three kinds of failure", " ".join(" ".join(docs.values()).lower().split()))
 
     def test_a_429_is_waited_out_once_and_a_second_stops_the_host(self):
         recs = [record(n=n) for n in range(1, 5)]
@@ -548,6 +640,11 @@ class Politeness(Fixture):
                          [["HTTP404"]] + [["redirected to other.vendor.example; not followed"]] * 2
                          + [["redirected to plain http on the same host; not followed"]])
         self.assertEqual([f["kind"] for f in self.failed()], ["gone", "retryable", "retryable", "retryable"])
+        # only a 404 or a 410 is a closed posting: a 400 (or any other status) is a failure that counts
+        for status, kind in ((410, "gone"), (400, "retryable"), (418, "retryable"), (500, "retryable")):
+            self.write(record(n=1))
+            self.go(respond=lambda url: (status, "", url))
+            self.assertEqual([f["kind"] for f in self.failed()], [kind], status)
 
     def test_the_request_is_one_try_with_the_one_user_agent_and_no_cross_host_redirect(self):
         self.assertFalse(hasattr(fetch, "UA"))                    # no user agent of its own: the package's one is sent

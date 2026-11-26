@@ -159,7 +159,9 @@ answered by a human re-reading the file, and so it mostly does not get asked.
 (A harvest of the public ATS board map is fetched with
 `framework/scripts/ats_fetch_postings.py` instead: those postings are JSON from
 each system's own API, which `fetch_jds.py` cannot read. It fills a cache of the
-same shape and keeps the same gate, so both rules below hold for it too. The one
+same shape and keeps a gate of the same kind (it leaves closed postings and
+systems it cannot read out of the rate and lists them, and it never says "run it
+again" of a posting whose host refused), so both rules below hold for it too. The one
 case in which a map board's postings come to `fetch_jds.py` is a system that
 fetcher cannot read: it then writes their public URLs to `private/temp/<sweep_id>/fallback_urls.json`,
 a plain list this script takes as it is; `ats-board-sweep.md` has the command.)

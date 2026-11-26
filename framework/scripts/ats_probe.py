@@ -13,19 +13,29 @@ WHAT COUNTS AS SEARCHABLE. A board is `yes` only when BOTH worked on the day of
 the check: an anonymous search that returned a total, and a fetch of one real
 posting taken from that search's own result, whose body parsed as the posting.
 A search result that carries no usable id cannot be fetched and is `partial`; a
-200 that is really a redirect to some other page is not a fetch.
+200 that is really a redirect to some other page is not a fetch. Where a system's module can
+say what was wrong with a 200 (`posting_problem`: on Greenhouse the posting must be a JSON
+object whose `id` is the id asked for, answered by the API host over https), the row is
+`partial` and its `method` says so; a list that landed on another host, or on plain http, is
+not an answer at all. A board whose list is too large to read in one response ANSWERS but
+cannot be read whole: it is `partial`, with a `method` that says "too large to read in one
+response", and stays `live`.
 
 VALUES OF `browserless`
   yes            search AND single-posting fetch both worked on last_checked
-  partial        search worked, fetch did not (the method says why)
+  partial        search worked, and the fetch did not, or was not the posting asked for, or
+                 the board is too large to read in one response (the method says which)
   blocked        the server refused the SEARCH (401/403).
                  RECORDED, NEVER WORKED AROUND: the request is not sent again, the user agent
                  is not changed and nothing is retried with other headers
   needs-browser  needs browser-issued tokens, a login redirect, or JS to render
   untested       system identified, adapter exists, not yet probed
-  unknown        system not identified, no adapter for it yet, or its TLS certificate
-                 would not verify on a never-checked row (recorded with the reason,
-                 verification never disabled), or the probe otherwise could not complete
+  unknown        system not identified; or no adapter for it yet; or a row filed before its
+                 system had an adapter and not probed since (a blank last_checked: it is
+                 probed like an `untested` one); or its TLS certificate would not verify on a
+                 never-checked row (recorded with the reason, verification never disabled); or
+                 the probe could not place the board (a 404, another shape, an answer from
+                 another host): such a row has a last_checked and a method saying what was seen
   n/a            no central board exists
 
 HAND-RECORDED AND RETIRED ROWS ARE LEFT ALONE. A row whose `verdict_source` is `recorded` carries a verdict
@@ -36,9 +46,10 @@ forced probe of one revives it if a search answers and otherwise writes NOTHING 
 stays retired, with no verdict). And a row that someone retires, records or corrects WHILE a
 run is in flight keeps that mark: each write re-reads the row under the folder's lock first.
 
-A TRANSIENT FAILURE CHANGES NOTHING. A network error, a 5xx, a 429 that outlasted
-the backoff (it is retried no sooner than its Retry-After asks, and not at all when
-that is more than two minutes), or an adapter crash on an odd response says nothing about whether the
+A TRANSIENT FAILURE CHANGES NOTHING. A network error, a 5xx, a 429 stop (a first 429 is
+waited out once, no sooner than its Retry-After asks and at least thirty seconds, and asked
+again; a second one from that host, or one that asks for more than two minutes, stops the
+host), or an adapter crash on an odd response says nothing about whether the
 board is searchable, so the row keeps its earlier verdict and date and the run
 prints what happened. Overwriting a good verdict with "unknown" because a server
 had a bad minute, and stamping today's date on it, would be a false check. (A
@@ -55,19 +66,34 @@ harvester and the posting fetcher share.
 
 WHEN TO RUN IT. Not before every sweep: the harvester's first search of a board is the check
 that the board still answers. The probe is for (a) proving a board the first time (a row that
-is `untested` or `unknown` gets its verdict), (b) re-checking a board after the harvester
-reported an issue with it, BEFORE anything is marked with ats_mark.py, and (c) refreshing rows
-whose last_checked is older than the harvester's --max-age-days.
+is `untested` or `unknown` and has never been checked gets its verdict), (b) re-checking a
+board where the harvester's board issue names a probe command, BEFORE anything is marked with
+ats_mark.py, and (c) refreshing rows whose last_checked is older than the harvester's
+--max-age-days. NOT for a board that refused the harvester: a refusal is recorded with
+`ats_mark.py ... recorded --verdict blocked`, and this script asks such a board again only
+when the owner deliberately chooses to, on a later day (--only "<Company>" --force).
+AFTER A REAL RUN the overviews are stale until build_ats_index.py is run: the run's closing
+line is that command.
 
-THE USER AGENT is a browser's, the one string every map tool sends (ats_adapters.base.UA,
-which is fetch_jds.py's). It is one user agent for the whole run: never switched, rotated or
+A HOST THAT SAYS NO IS LEFT ALONE FOR THE REST OF THE RUN. After a 401/403 from a host (to a
+search or to a posting fetch), or after its second 429 of the run (or one that asks for more
+than two minutes), no row on that host is asked again in this run, in this file or the next:
+each is printed as "not asked", keeps every cell it had, and is listed at the end. Where a
+system's API is one shared host for every employer, that is every remaining row of the system.
+
+THE USER AGENT is a browser's, the one string the probe, the harvester and the posting
+fetcher send (ats_adapters.base.UA, which is fetch_jds.py's; the identifier, ats_identify.py,
+sends its own identifying string and is not one of them). It is one user agent for the whole
+run: never switched, rotated or
 varied after a refusal, a CAPTCHA, a login wall or a robots rule, and a refused request is
 never sent again. Every verdict this script writes ends its `method` with "browser UA"; a
 verdict whose method lacks that marker was earned with the earlier script user agent.
 
-IDENTITY IS NOT PROVEN BY A PROBE. Where an adapter says so (a vendor whose board token can
-belong to another company), the run prints a few sample titles under the row and the method
-records how many were shown: a person compares them with the employer. Nothing here can.
+IDENTITY IS NOT PROVEN BY A PROBE. Where a system's capabilities say `identity` is `by-eye`
+(a vendor whose board token can belong to another company), the run prints a few sample
+titles under the row and the method records how many were shown: a person compares them
+with the employer. Nothing here can. The run prints, with them, the ats_mark.py line that
+RECORDS a match (`confirmed`); until someone runs it the harvester's --list marks the row.
 
 WHAT THIS SCRIPT WRITES. Only a row's verdict columns (browserless, verdict_source = probe,
 open_jobs, job_fetch_ok, last_checked, method) and the board status that follows from them:
@@ -110,8 +136,10 @@ or a crash keeps the work already done. CRLF, column order preserved.
 """
 import csv
 import functools
+import shlex
 import sys
 import time
+import urllib.parse
 from datetime import date
 from pathlib import Path
 
@@ -126,8 +154,28 @@ HAND_RECORDED = "recorded "      # a method that begins so was written by a pers
 # and the posting fetcher.
 # `call` is a name of THIS module on purpose: every probe passes it to the adapter, so the
 # one HTTP function the probe uses can be replaced in one place (the offline tests do).
-UA, call, CAPS = adapters.UA, adapters.call, adapters.CAPS
+UA, CAPS = adapters.UA, adapters.CAPS
 is_transient, jload, seg, valid_host = adapters.is_transient, adapters.jload, adapters.seg, adapters.valid_host
+ASKED = {}                       # what the last request's 429 asked for (`retry_after`), filled by ats_adapters.call
+
+
+def call(url, body=None, accept="application/json"):
+    """One request, never retried here: a 429 comes back so the run can count it per host
+    (ats_adapters.ask_politely waits a first one out once and stops the host at its second)."""
+    return adapters.call(url, body, accept, tries=1, info=ASKED)
+
+
+def host_of(url):
+    try:
+        return (urllib.parse.urlparse(url).hostname or "").lower()
+    except ValueError:
+        return ""
+
+
+def new_state():
+    """A run's memory across rows AND files: 429s per host, the hosts that are stopped for the
+    rest of the run (host -> why), and the rows that were therefore not asked."""
+    return {"counts": {}, "stopped": {}, "not_asked": []}
 
 
 class Result:
@@ -137,6 +185,7 @@ class Result:
         self.verdict, self.total, self.fetched = verdict, total, fetched
         self.method, self.transient, self.tls = method, transient, tls
         self.sample = []         # a few titles the search returned, printed for a person; never written to the map
+        self.stop = None         # (host, why) when this row's answer stops that host for the rest of the run
 
 
 def search_failed(status, what):
@@ -165,13 +214,32 @@ def fetch_result(total, ok, method, status=None, note=""):
     return Result("partial", t, "no", f"{method} ({why})")
 
 
-def probe_system(ats, row, pause):
+def probe_system(ats, row, pause, state=None):
     """One search with an EMPTY query and one row asked for, then a fetch of the posting that
-    search itself returned. The adapter builds and reads both requests."""
+    search itself returned. The adapter builds and reads both requests. `state` is the run's
+    memory (new_state()): the 429s are counted per HOST there, and a result whose `stop` is
+    set tells the caller to leave that host alone for the rest of the run."""
     a = adapters.ADAPTERS[ats]
-    page = a.search(row, limit=1, call=call)
+    state = state if state is not None else new_state()
+    host = host_of(a.request(row, limit=1)[0])
+    page, _, stopped, _ = adapters.ask_politely(lambda: a.search(row, limit=1, call=call), state["counts"], host, ASKED)
+    if stopped:
+        res = Result(method=f"{a.label} search HTTP 429 ({stopped}), not re-verified", transient=True)
+        res.stop = (host, "answered 429 and was left alone")
+        return res
     if page.status != 200:
-        return search_failed(page.status, a.label)
+        res = search_failed(page.status, a.label)
+        if page.status in (401, 403):
+            res.stop = (host, f"refused a search (HTTP {page.status})")
+        return res
+    if not a.same_place(page.final_url):
+        # an answer that did not come from the host that was asked is not this system's answer
+        return Result("unknown", method=f"{a.label} search did not end on {host} over https (it was redirected): not an answer")
+    if page.too_large:
+        # the search ANSWERS; it cannot be read whole. `partial` keeps the board `live` and out of
+        # the searchable set, and no table sends such a row back to the probe
+        return Result("partial", "", "no", f"{a.label} search answered, but the response is too large to read in one response "
+                                           f"(more than {adapters.READ_LIMIT:,} bytes): none of it was read")
     if not page.shape_ok:
         return Result("unknown", method=f"{a.name} search returned an unexpected shape")
     note = a.method_note(page)
@@ -181,27 +249,37 @@ def probe_system(ats, row, pause):
         res = fetch_result(page.total, False, method, note="no fetchable id in the search result")
     else:
         time.sleep(pause)
-        post = a.fetch(row, {"fetch_key": key}, call=call)
-        res = fetch_result(page.total, post.ok, method, post.status, "" if post.status != 200 else a.fetch_miss)
+        fetch_host = host_of(a.fetch_url(row, key)) or host
+        post, _, stopped, _ = adapters.ask_politely(lambda: a.fetch(row, {"fetch_key": key}, call=call), state["counts"], fetch_host, ASKED)
+        if stopped:
+            # the search answered; a 429 stop on the fetch says nothing durable about the board
+            res = Result(method=f"{a.label} posting fetch HTTP 429 ({stopped}), not re-verified", transient=True)
+            res.stop = (fetch_host, "answered 429 and was left alone")
+            return res
+        # `yes` only when the adapter says the body IS the posting asked for; otherwise say what was wrong
+        res = fetch_result(page.total, post.ok, method, post.status,
+                           (post.why or a.fetch_miss) if post.status == 200 and not post.ok else "")
+        if post.status in (401, 403):
+            res.stop = (fetch_host, f"refused a posting fetch (HTTP {post.status})")
     if note:
         res.sample = a.sample(page)
     return res
 
 
-def probe_workday(row, pause):
-    return probe_system("workday", row, pause)
+def probe_workday(row, pause, state=None):
+    return probe_system("workday", row, pause, state)
 
 
-def probe_oracle(row, pause):  # leak-scan: allow
-    return probe_system("oracle", row, pause)  # leak-scan: allow
+def probe_oracle(row, pause, state=None):  # leak-scan: allow
+    return probe_system("oracle", row, pause, state)  # leak-scan: allow
 
 
-def probe_eightfold(row, pause):
-    return probe_system("eightfold", row, pause)
+def probe_eightfold(row, pause, state=None):
+    return probe_system("eightfold", row, pause, state)
 
 
-def probe_amazon(row, pause):
-    return probe_system("amazon-jobs", row, pause)
+def probe_amazon(row, pause, state=None):
+    return probe_system("amazon-jobs", row, pause, state)
 
 
 # One probe per registered adapter, all of them `probe_system`: a system added to the adapter
@@ -216,12 +294,16 @@ def hand_recorded(row):
     return row.get("verdict_source") == "recorded" or row["method"].startswith(HAND_RECORDED)
 
 
-def probe_file(path, only, dry, pause, unchecked_only=False, force=False, pick=None, matched=None):
+def probe_file(path, only, dry, pause, unchecked_only=False, force=False, pick=None, matched=None, state=None):
     """Probe one per-system file. The system is the FILE NAME, so a row cannot
     disagree with the file that holds it. Returns rows probed, or -1 on a bad file.
     `pick` narrows --only to the rows with those ids ({column: value}); `matched`, when given,
     is a list that gets one entry per row --only (and `pick`) selected, so the caller can tell
-    a name that matched nothing."""
+    a name that matched nothing. `state` (new_state()) is shared by every file of one run: a
+    host that refused (401/403), or drew its second 429, is NOT ASKED AGAIN in that run; the
+    rows on it that were not yet asked are left exactly as they are and listed in
+    state["not_asked"]."""
+    state = state if state is not None else new_state()
     ats = path.stem
     adapter = ADAPTERS.get(ats)
     if adapter is None:
@@ -276,16 +358,26 @@ def probe_file(path, only, dry, pause, unchecked_only=False, force=False, pick=N
         if adapters.ADAPTERS[ats].host_problem(row):
             print(f"{row['company']:<28} skipped: host {row['host']!r} is not a plain hostname")
             continue
+        shared = adapters.ADAPTERS[ats].api_host          # the API answers there, not on the row's (front-end) host
+        asked_host = host_of(adapters.ADAPTERS[ats].request(row, limit=1)[0])
         if dry:
             which = ""
-            if boards_of[row["company"].lower()] > 1:       # the employer has several boards here: say which
+            if shared or boards_of[row["company"].lower()] > 1:   # several boards, or one host for every board: say which
                 which = "".join(f", {col} {row[col]}" for col in ("board_id", "site") if row[col])
-            print(f"would probe {row['company']} ({ats} {row['host']}{which})")
+            print(f"would probe {row['company']} ({ats} {asked_host if shared else row['host']}{which})")
+            continue
+        if asked_host in state["stopped"]:
+            # the host said no (or 429 twice) earlier in this run: the row is not asked and keeps what it has
+            print(f"{row['company']:<28} {ats:<11} not asked     {asked_host} {state['stopped'][asked_host]} earlier in this run; "
+                  "the row is unchanged", flush=True)
+            state["not_asked"].append(f"{row['company']} ({ats}" + (f", board_id {row['board_id']}" if row["board_id"] else "") + ")")
             continue
         try:
-            res = adapter(row, pause)
+            res = adapter(row, pause, state)
         except Exception as e:   # an odd response must not cost the rest of the run
             res = Result(method=f"adapter error {type(e).__name__}, not re-verified", transient=True)
+        if res.stop:
+            state["stopped"].setdefault(*res.stop)
         if res.tls and (row.get("board_status") == "live"
                         or (row["last_checked"] and row["browserless"] not in ("untested", "unknown"))):
             # a certificate failure can be THIS machine's trust store or a proxy, and
@@ -295,9 +387,7 @@ def probe_file(path, only, dry, pause, unchecked_only=False, force=False, pick=N
             res.transient = True
         if res.transient:
             print(f"{row['company']:<28} {ats:<11} unchanged     {res.method}", flush=True)
-            if "429" in res.method:
-                time.sleep(30)   # a refusing host gets longer, not the next row at once
-            time.sleep(pause)
+            time.sleep(pause)    # a host that drew a 429 stop is not asked again in this run at all (state["stopped"])
             continue
         # every verdict says which user agent earned it; one without this marker predates it
         method = f"{res.method}; {adapters.UA_CLASS}"
@@ -352,6 +442,12 @@ def probe_file(path, only, dry, pause, unchecked_only=False, force=False, pick=N
         if res.sample:
             print(f"{'':<28} sample titles, to compare with the employer by eye (a 200 is not identity): "
                   + " | ".join(res.sample), flush=True)
+            if adapters.CAPABILITIES[ats]["identity"] == adapters.BY_EYE and not row.get("confirmed_on"):
+                which = "".join(f" {opt} {shlex.quote(row[col])}" for opt, col in (("--host", "host"), ("--board-id", "board_id"), ("--site", "site"))
+                                if row[col]) if boards_of[row["company"].lower()] > 1 else ""
+                print(f"{'':<28} if they are this employer's, record it (nothing else can): python3 framework/scripts/ats_mark.py "
+                      f"{shlex.quote(str(path.parent))} {ats} {shlex.quote(row['company'])} confirmed --detail "
+                      f"\"sample titles match the employer\"{which}", flush=True)
         time.sleep(pause)
     return probed
 
@@ -405,9 +501,9 @@ def main(argv):
     if pause < MIN_DELAY:
         print(f"ats_probe: --delay below {MIN_DELAY}s is refused; these are other people's servers")
         return 2
-    total, matched = 0, []
+    total, matched, state = 0, [], new_state()
     for path in paths:
-        n = probe_file(path, only, dry, pause, unchecked_only, force, pick, matched)
+        n = probe_file(path, only, dry, pause, unchecked_only, force, pick, matched, state)
         if n < 0:
             return 2
         total += n
@@ -418,6 +514,15 @@ def main(argv):
         return 2
     if not dry:
         print(f"ats_probe: probed {total} row(s) across {len(paths)} file(s)")
+        for host, why in sorted(state["stopped"].items()):
+            print(f"  STOPPED {host}: it {why}; it was not asked again in this run, and is not to be asked again today")
+        if state["not_asked"]:
+            print(f"  NOT ASKED ({len(state['not_asked'])}), left exactly as they were: " + "; ".join(state["not_asked"]))
+        # the overviews are generated from the working files: until this runs they are stale and the validator fails
+        folders = list(dict.fromkeys(p.resolve().parent.parent for p in paths if p.resolve().parent.name == "ats"))
+        for folder in folders:
+            arg = "" if folder == common.DATA.resolve() else f" {shlex.quote(str(folder))}"
+            print(f"ats_probe: the overview is stale until it is rebuilt: python3 framework/scripts/build_ats_index.py{arg}")
     return 0
 
 

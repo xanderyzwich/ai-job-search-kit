@@ -6,7 +6,10 @@ Where each fact comes from: framework/skills/ats/greenhouse.md, "Boards API" (co
 requisition of a board and `.../jobs/<id>` returns one posting; the token is the row's
 `board_id`; job ids are numeric; `location.name` is the employer's own label; `updated_at` is
 not a posting date (so `posted` is left blank). The public posting address
-`job-boards.greenhouse.io/<token>/jobs/<id>` is the form that skill names.
+`job-boards.greenhouse.io/<token>/jobs/<id>` is the form that skill names, and it is the ONLY
+form this adapter builds: a row whose `host` is another front end (an older vendor host, an
+employer's own careers domain) gets the same address, which is unproven for such a row. A
+URL is never invented on a host the skill does not name.
 
 WHAT IS NOT ESTABLISHED, AND IS THEREFORE NOT CLAIMED.
   the description   The skill says the single posting "returns the full JD" and that
@@ -14,27 +17,43 @@ WHAT IS NOT ESTABLISHED, AND IS THEREFORE NOT CLAIMED.
                     the text. So `description` is `unproven`, `describe` reads nothing, and
                     ats_fetch_postings.py fetches no posting of this system (it writes the
                     public URLs for fetch_jds.py instead). `?content=true` is not sent: the
-                    harvest reads titles only, and it would multiply the response.
+                    harvest reads titles only, and it would multiply the response. No real
+                    single-posting response has been read into this repository.
   the JSON keys     `jobs`, `id` and `title` are not named by the skill. They are read with
                     `.get`: a wrong key gives "unexpected shape", no fetchable id or a blank
-                    title, never a wrong value.
+                    title, never a wrong value. A single posting counts as THE posting only
+                    when it is a JSON object whose `id` is the id that was asked for: if the
+                    key is named otherwise the probe writes `partial` and says why, never `yes`.
   keyword search    The API has none. `keyword` is `local`: the board is pulled ONCE and each
-                    term is matched against the titles by the harvester. (The skill records a
+                    term is matched against the titles by the harvester, by whole word. (The skill records a
                     server-rendered keyword page on the front end, which matches on the
                     posting's content; it is HTML, and this adapter does not read it.)
 
 THE API HOST IS SHARED. Every employer's board is asked on `boards-api.greenhouse.io`, not on
 the row's `host` (the public front end), so `api_host` is declared and the per-host stop rules
-act on that one host: one refusal ends the run for every remaining board. That is intended.
+act on that one host: one refusal, or its second 429, ends the run for every remaining board.
+That is intended. An answer counts only when it came from that host over https: a list or a
+posting that landed anywhere else is not an answer (`same_place`).
+
+A 404 IS NOT A BAD MINUTE HERE. The skill: "a 404 means a different token or a different ATS".
+So `not_found` is declared, and the harvester prints the marks to choose from (corrected,
+moved, retired) for a board whose list answers 404, and no probe command.
+
+A BOARD TOO LARGE FOR ONE RESPONSE. The skill records that the whole-board list of a large
+employer can exceed a fetch size limit. A response longer than base.READ_LIMIT is never read
+in part: the harvester reports it as too large, the probe records the row `partial` (its
+search answers but cannot be read whole), and the board is left to the keyword front end the
+skill describes, by hand or by browser.
 
 IDENTITY AND LIVENESS (the skill's two cautions). A 200 with a plausible count does not prove
 the token belongs to the employer: the probe prints sample titles for a person to compare, and
 no code can prove it. The single-posting API returns closed postings and carries no status, so
-a posting that fetches is not proof it is open.
+a posting that fetches is not proof it is open. `identity` is `by-eye` in the capabilities.
 """
 import re
+import urllib.parse
 
-from .base import LOCAL, UNPROVEN, WHOLE_BOARD, Adapter, seg, text, valid_host
+from .base import BY_EYE, LOCAL, UNPROVEN, WHOLE_BOARD, Adapter, seg, text
 
 
 class Greenhouse(Adapter):
@@ -43,7 +62,10 @@ class Greenhouse(Adapter):
     fetch_miss = "fetch did not parse as the posting asked for"
     key_field, key_default, key_example = "id", None, "77"
     api_host = "boards-api.greenhouse.io"
-    front_end = "job-boards.greenhouse.io"       # the public posting host the skill names, when the row has none
+    front_end = "job-boards.greenhouse.io"       # the public posting host the skill names: EVERY posting URL is built on it
+    not_found = ("on this system a 404 is a wrong board token or an employer that moved to another system, not a bad "
+                 "minute and not proof the board closed: do not probe it again")
+    notes_cover = ("keyword", "api_host")
     search_doc = ("GET", "https://boards-api.greenhouse.io/v1/boards/{board_id}/jobs", "",
                   "no paging and no search term: one request returns the whole board, and terms are matched against "
                   "the titles locally")
@@ -53,17 +75,24 @@ class Greenhouse(Adapter):
     skill = "greenhouse.md"
     capabilities = {"keyword": LOCAL, "location_filter": UNPROVEN, "page_size": None, "page_size_max": None,
                     "count_cap": None, "paging": WHOLE_BOARD, "max_offset": None, "min_delay": 1.0,
-                    "min_delay_source": "default", "description": UNPROVEN}
+                    "min_delay_source": "default", "description": UNPROVEN,
+                    "identity": BY_EYE}
     notes = (
         "every employer's board is asked on ONE shared API host, so a refusal (401/403) or a second 429 from it stops "
         "the run for every remaining board of this system",
         "the API has no keyword search: the board is pulled once per run and each term is matched against the titles "
-        "(a title matches when it holds every word of the term), so a term found only in a description finds nothing",
+        "by WHOLE WORD (a title matches when every word of the term is in it as a word of its own, case ignored), so "
+        "a term found only in a description, or only inside a longer word, finds nothing",
         "a 200 with a plausible count does not prove the token belongs to the employer: compare the sample titles the "
-        "probe prints with the employer before trusting a row",
+        "probe prints with the employer, and record a match with ats_mark.py (confirmed), before trusting a row",
         "the single-posting API returns closed postings and carries no status, so a posting that fetches is not proof "
         "it is open; only ids that came from a harvest listing are fetched",
-        "a board too large to read in one response is reported as an unexpected shape, never read in part",
+        "a board too large to read in one response is reported as too large and never read in part: the probe records "
+        "such a row as partial, and it is left to a keyword front end or a browser pass",
+        "a 404 from a board's list means the token is wrong or the employer moved to another system: it is corrected, "
+        "moved or retired with ats_mark.py, not probed again",
+        "every public posting URL is built as job-boards.greenhouse.io/<token>/jobs/<id>, the one form the skill "
+        "establishes, whatever host the row carries; for a row on another front-end host that form is unproven",
     )
 
     def base(self, row):
@@ -92,10 +121,9 @@ class Greenhouse(Adapter):
         jid = jid if self.usable(jid) else ""
         where = item.get("location")
         where = text(where.get("name")) if isinstance(where, dict) else ""   # `location.name`: the employer's own label
-        front = row.get("host") if valid_host(row.get("host")) else self.front_end
         return {"title": text(item.get("title")),                            # unproven key name
                 "job_id": jid,
-                "url": f"https://{front}/{seg(row['board_id'])}/jobs/{jid}" if jid else "",
+                "url": f"https://{self.front_end}/{seg(row['board_id'])}/jobs/{jid}" if jid else "",
                 "location": where,
                 "posted": "",                 # `updated_at` is not a posting date (the skill), so none is claimed
                 "fetch_key": jid, "api_url": self.fetch_url(row, jid) if jid else ""}
@@ -103,9 +131,30 @@ class Greenhouse(Adapter):
     def fetch_url(self, row, key):
         return f"{self.base(row)}/{seg(key)}"
 
+    def same_place(self, final):
+        """True when an answer came from the shared API host over https: anything else (another
+        host, plain http) is not this system's answer, whatever it holds."""
+        try:
+            got = urllib.parse.urlparse(str(final or ""))
+        except ValueError:
+            return False
+        return got.scheme == "https" and (got.hostname or "").lower() == self.api_host
+
+    def posting_problem(self, row, key, status, data, final):
+        """THE posting is a JSON object whose `id` is the id asked for, answered by the API host
+        over https. Anything else says what was wrong, and the probe writes `partial`."""
+        if not self.same_place(final):
+            return "the posting fetch did not end on the API host over https, so it is not an answer"
+        if not isinstance(data, dict):
+            return "the posting fetch did not return a JSON object"
+        if "id" not in data or data["id"] is None:
+            return "the posting carried no id, so it cannot be told from an error object"
+        if text(data["id"]) != str(key):
+            return "the posting carried another id than the one asked for"
+        return ""
+
     def posting_ok(self, row, key, status, data, final):
-        # a JSON object, and where it carries an id, the id that was asked for
-        return isinstance(data, dict) and bool(data) and text(data.get("id", key)) == str(key)
+        return status == 200 and not self.posting_problem(row, key, status, data, final)
 
     def method_note(self, page):
         return (f"{len(self.sample(page))} sample title(s) shown to the run; "

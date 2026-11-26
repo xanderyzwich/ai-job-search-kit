@@ -8,7 +8,7 @@ carries, and no paging parameter or keyword search is established.
 import re
 import urllib.parse
 
-from .base import UNPROVEN, Adapter, Posting, call, seg, text
+from .base import NOT_FLAGGED, UNPROVEN, Adapter, Posting, call, seg, text
 
 
 class AmazonJobs(Adapter):
@@ -24,7 +24,8 @@ class AmazonJobs(Adapter):
     ids = ()
     capabilities = {"keyword": UNPROVEN, "location_filter": UNPROVEN, "page_size": 25, "page_size_max": 25,
                     "count_cap": 10000, "paging": UNPROVEN, "max_offset": None, "min_delay": 1.0,
-                    "min_delay_source": "default", "description": UNPROVEN}
+                    "min_delay_source": "default", "description": UNPROVEN,
+                    "identity": NOT_FLAGGED}
 
     def host(self, row):
         return row["host"] or self.api_host

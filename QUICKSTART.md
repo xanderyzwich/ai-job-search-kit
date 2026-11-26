@@ -80,8 +80,10 @@ Later, if you sweep large employers' own boards from the public board map
 (`framework/skills/ats-board-sweep.md`), two optional lists in this file are
 what that sweep drops on (`role_criteria.level_avoid_words`,
 `constraints.excluded_employers`), and the search terms come from a file you
-write yourself, `private/data/ats_boards/terms.txt`, one term per line. Nothing
-creates that file for you and there is no template: the terms are your search.
+write yourself, `private/data/ats_boards/terms.txt`, one term per line (and, for
+a board's first sweep, a second hand-written file beside it, `vocab.txt`, the
+words the vocabulary pass counts). Nothing creates either file for you and there
+is no template: the words are your search.
 
 ## 4. Generate `experience_summary.md` — the part that isn't mechanical
 

@@ -43,7 +43,8 @@ per system, is `description` in ats_adapters.CAPABILITIES. A posting whose descr
 is absent or empty is a failure, never an empty file. A fetched description is not proof the
 posting is still open: some posting APIs answer for closed postings.
 
-EVERY FAILURE IS ONE OF THREE KINDS, and the kind decides what it does to the gate:
+EVERY FAILURE HAS A `kind`, and the kind decides what it does to the gate. The values of `kind`
+in fetch_failures.jsonl are exactly these five (KINDS):
   gone          the posting answered 404 or 410: it closed. NOT counted against the rate.
                 Listed by name. Drop it from the survivors list and count it as closed
   unfetchable   the record's system is one whose posting description is `unproven` in
@@ -51,36 +52,50 @@ EVERY FAILURE IS ONE OF THREE KINDS, and the kind decides what it does to the ga
                 rate. Listed by name. Score it from the public page, or skip it: the public
                 URLs of these records are written to fallback_urls.json, a plain JSON list
                 that fetch_jds.py takes as it is
-  retryable     everything else (a refusal, a 429 stop, a timeout, a 5xx, a redirect, a
-                posting with no description, a record this script cannot ask for). COUNTED
-                against the rate
-An --only entry that matches no record is listed as `unmatched` and COUNTED against the rate.
+  refused       the host answered 401 or 403 to this posting, or had already refused another
+                one in this run (the host is stopped at its first refusal, so the rest on it
+                are not asked). COUNTED against the rate. NEVER "run it again": the request
+                is not to be sent again today, with these headers or any other. Take these
+                out of the survivors list, or leave them to the browser pass
+  retryable     everything else that was asked or could not be (a 429 stop, a timeout, a 5xx,
+                a redirect, a posting with no description, a record this script cannot ask
+                for). COUNTED against the rate. A 200 that could not be read (no description,
+                not the posting) does not heal by itself: its `what_to_do` says to take it out
+                and send its URL to the browser pass if it repeats unchanged on a second run
+  unmatched     an --only entry that matches no record of the harvest. COUNTED against the rate
 
 THE COMPLETION GATE. The rate is postings in the cache over (selected records, minus gone,
 minus unfetchable, plus unmatched --only entries). Below --require-rate the run prints NOT
 COMPLETE and exits 1, so a partial set of descriptions cannot be handed to scoring looking
-whole. "Run it again" is printed only when something is retryable: running again never heals
-a closed posting or an unproven system. At or above the rate it prints COMPLETE (exit 0), or
-PARTIAL (exit 0) when --limit cut the selection. With nothing selected it exits 2 and writes
-nothing.
+whole. "Run it again" is printed only when something is retryable, and never of a refused
+posting: for those it says not to run against that host again today. Running again never
+heals a closed posting, an unproven system or a refusal. At or above the rate it prints
+COMPLETE (exit 0), or PARTIAL (exit 0) when --limit cut the selection; the closing line names
+everything that is NOT in the cache (gone, unfetchable, refused, failed, an unmatched --only
+entry). With nothing selected it exits 2 and writes nothing.
 
 THE CACHE FILE. Named by fetch_jds.cache_name() on the record's `url` (the public posting
 address), so the two scripts name the same posting the same way. That name is the END of the
 URL, so two employers' postings can share it: the cached file's own `url` is compared with
 the record's on a hit and again before a write, and a name already used by a DIFFERENT url
-gets the same name plus a short hash of the whole url. The name actually used for every
+gets the same name plus a short hash of the whole url (both names are looked at for a hit
+before a free one is taken, so one posting is never stored twice). The name actually used for every
 posting is in fetch_index.json (url, job_id, company, file, and whether it was new or already
-cached) and a disambiguated name is printed. A record that appears twice is fetched once. The
-file holds what fetch_jds.py writes (url, title, org, desc, salary, posted) plus location,
-remote, job_id, system and api_url. `desc` is the description exactly as the API gave it
-(usually HTML), as fetch_jds.py keeps the page's own; `salary` is null because no system has
-a pay field (the pay text, when there is any, is in the description).
+cached) and a disambiguated name is printed. A record that appears twice is fetched once. A
+file THIS script wrote holds what fetch_jds.py writes (url, title, org, desc, salary, posted)
+plus location, remote, job_id, system and api_url. `desc` is the description exactly as the
+API gave it (usually HTML), as fetch_jds.py keeps the page's own; `salary` is null because no
+system has a pay field (the pay text, when there is any, is in the description). A file that
+fetch_jds.py wrote into the same cache (the fallback) has only that script's six keys, its
+`desc` is the public page's and its `salary` may hold something; fetch_index.json lists both
+kinds as `cached`.
 
 A POLITE CLIENT, THE SAME RULES AS THE HARVESTER. One user agent for the whole run (a
 browser's, ats_adapters.base.UA), never switched or varied after a refusal, and a refused
 request is never sent again; a pause after every request, never under the system's own floor;
-no retry around a failure (run it again: the cache resumes); a refusal (401/403) stops that
-HOST for the rest of the run; a first 429 is waited out once, for as long as its Retry-After
+no retry around a failure (a later run resumes from the cache); a refusal (401/403) stops that
+HOST for the rest of the run, is its own kind of failure (`refused`) and is never the subject
+of "run it again"; a first 429 is waited out once, for as long as its Retry-After
 asks and at least 30 seconds, and the posting asked again; a 429 that asks for more than two
 minutes, or a host's second 429 in the run, stops the host; two transient failures in a row
 stop the host (any answer that is not transient in between starts the count again); a
@@ -115,8 +130,13 @@ DEFAULT_DELAY = 1.5
 DEFAULT_RATE = 0.95
 VALUE_OPTS = ("--cache", "--only", "--failures", "--require-rate", "--delay", "--limit")
 ASKED = {}                       # what the last request's 429 asked for (`retry_after`), filled by ats_adapters.call
-GONE, UNFETCHABLE, RETRYABLE, UNMATCHED = "gone", "unfetchable", "retryable", "unmatched"
+GONE, UNFETCHABLE, REFUSED, RETRYABLE, UNMATCHED = "gone", "unfetchable", "refused", "retryable", "unmatched"
+KINDS = (GONE, UNFETCHABLE, REFUSED, RETRYABLE, UNMATCHED)       # every value `kind` can hold in fetch_failures.jsonl
+NOT_TRANSIENT = ("a posting that answers 200 without being readable does not heal by asking again: if this repeats unchanged on a "
+                 "second run, take it out of the survivors list, note it, and send its public URL to the browser pass")
 WHAT_TO_DO = {
+    REFUSED: "the host refused (401/403): do NOT run this again against that host today, and never with other headers. Take these "
+             "out of the survivors list, or leave them to the browser pass",
     GONE: "the posting closed: drop it from the survivors list and count it as closed; running again will not bring it back",
     UNFETCHABLE: "this script cannot read it: score it from the public page (fetch_jds.py on fallback_urls.json, or the browser "
                  "pass) or skip it",
@@ -132,7 +152,8 @@ class Refused(Exception):
 
 def call(url, body=None, accept="application/json"):
     """One request, never retried here; a redirect to another host is not followed. The user
-    agent is the one every map tool sends (ats_adapters.base.UA) and nothing here varies it."""
+    agent is the one the probe, the harvester and this script send (ats_adapters.base.UA) and
+    nothing here varies it."""
     return adapters.call(url, body, accept, tries=1, info=ASKED, same_host=True)
 
 
@@ -271,11 +292,12 @@ def cache_file(cache, url, taken):
     `url` is this url, never a name alone."""
     plain = fetch_jds.cache_name(url)
     other = plain[:-len(".json")] + "_" + hashlib.sha256(url.encode("utf-8")).hexdigest()[:10] + ".json"
-    for name in (plain, other):
-        there = cached_url(Path(cache) / name)
-        if there == url:
+    held = {name: cached_url(Path(cache) / name) for name in (plain, other)}
+    for name in (plain, other):                  # a hit under EITHER name first: a free plain name must not hide a
+        if held[name] == url:                    # posting already stored under its hashed one (two files, one url)
             return Path(cache) / name, True
-        if there is None and taken.get(name, url) == url:
+    for name in (plain, other):
+        if held[name] is None and taken.get(name, url) == url:
             return Path(cache) / name, False
     # both names are held by other postings (a hash clash on top of a name clash): never overwrite
     raise Refused(f"the cache names {plain} and {other} are both in use by other postings; clear the cache folder's stale files")
@@ -290,7 +312,8 @@ def fetch_one(rec, state, pause):
     url = a.fetch_url(row, rec["fetch_key"])
     asked = host_of(url)
     if asked in state["stopped_hosts"]:
-        return None, [f"not asked: {state['stopped_hosts'][asked]} earlier in this run"], RETRYABLE
+        # a posting on a host that REFUSED is refused too: "run it again" must never be said of it
+        return None, [f"not asked: {state['stopped_hosts'][asked]} earlier in this run"], REFUSED if asked in state["refused_hosts"] else RETRYABLE
     attempts = []
 
     def send():
@@ -317,7 +340,8 @@ def fetch_one(rec, state, pause):
         return None, attempts + [f"redirected to {to}; not followed"], RETRYABLE
     if status in (401, 403):
         state["stopped_hosts"][asked] = f"this host refused a posting fetch (HTTP {status})"
-        return None, attempts + [f"HTTP{status}", "refused; not retried, not worked around"], RETRYABLE
+        state["refused_hosts"].add(asked)
+        return None, attempts + [f"HTTP{status}", "refused; not retried, not worked around"], REFUSED
     if status != 200:
         if status == -1:
             attempts.append("TLS certificate did not verify (verification is never disabled)")
@@ -426,11 +450,13 @@ def run(argv):
     cut = selected - len(records)                        # what --limit left unattempted
 
     def failure(r, url, kind, attempts):
+        # a 200 that could not be read is counted like any retryable failure, but it will not heal by itself
+        stuck = kind == RETRYABLE and any(a.startswith(("not-a-posting", "no-description")) for a in attempts)
         return {"url": url, "job_id": r.get("job_id", "") if isinstance(r.get("job_id", ""), str) else "",
                 "company": r.get("company", "") if isinstance(r.get("company", ""), str) else "",
                 "title": next((r[k] for k in ("title", "role") if isinstance(r.get(k), str) and r[k]), ""),
                 "system": r.get("system") if isinstance(r.get("system"), str) else "",
-                "kind": kind, "attempts": attempts, "what_to_do": WHAT_TO_DO[kind]}
+                "kind": kind, "attempts": attempts, "what_to_do": NOT_TRANSIENT if stuck else WHAT_TO_DO[kind]}
 
     todo, failures, index, taken, renamed = [], [], [], {}, []
     cached = 0
@@ -497,7 +523,7 @@ def run(argv):
         return 0
 
     cache.mkdir(parents=True, exist_ok=True)
-    state = {"counts": {}, "stopped_hosts": {}, "transient": {}, "requests": 0}
+    state = {"counts": {}, "stopped_hosts": {}, "refused_hosts": set(), "transient": {}, "requests": 0}
     ok = 0
     try:
         for i, (r, url, path) in enumerate(todo, 1):
@@ -525,14 +551,15 @@ def run(argv):
             fallback_path.unlink()                       # an old list must not describe a newer run
 
     have = ok + cached
-    gone, unfetchable, retryable = count(GONE), count(UNFETCHABLE), count(RETRYABLE)
+    gone, unfetchable, retryable, refused = count(GONE), count(UNFETCHABLE), count(RETRYABLE), count(REFUSED)
     eligible = len(records) - gone - unfetchable + len(unmatched)
     rate = have / eligible if eligible else 1.0
-    print(f"\nfetched {have}/{eligible} ({rate:.1%})  new={ok} already-cached={cached} failed={retryable + len(unmatched)}  "
+    said = f"{have}/{eligible} ({rate:.1%})" if eligible else "0/0 (nothing this script can fetch was selected)"
+    print(f"\nfetched {said}  new={ok} already-cached={cached} failed={retryable + refused + len(unmatched)}  "
           f"gone={gone} unfetchable={unfetchable} (neither counted against the rate)  requests={state['requests']}")
     for h, why in sorted(state["stopped_hosts"].items()):
         print(f"  STOPPED {h}: {why}")
-    counted = [f for f in failures if f["kind"] in (RETRYABLE, UNMATCHED)]
+    counted = [f for f in failures if f["kind"] in (RETRYABLE, REFUSED, UNMATCHED)]
     if counted:
         tally = {}
         for f in counted:
@@ -553,9 +580,19 @@ def run(argv):
     listed(UNFETCHABLE, "UNFETCHABLE, not counted against the rate. This script cannot read these: score them from the public page, "
                         "or skip them")
     if unfetchable and fallback:
+        fallback_failures = failures_path.parent / "fallback_failures.jsonl"
         print(f"    their public URLs are in {shown(fallback_path)}, a plain JSON list fetch_jds.py takes as it is:")
         print(f"    python3 framework/scripts/fetch_jds.py {shlex.quote(shown(fallback_path))} --cache {shlex.quote(shown(cache))} "
-              f"--failures {shlex.quote(shown(failures_path.parent / 'fallback_failures.jsonl'))}")
+              f"--failures {shlex.quote(shown(fallback_failures))}")
+        tried = set(read_only(fallback_failures)) & set(fallback) if fallback_failures.is_file() else set()
+        if tried:
+            # fetch_jds.py has been here: printing the command alone would read as "do it again"
+            print(f"    {len(tried)} of these ALREADY FAILED in fetch_jds.py ({shown(fallback_failures)} says why for each). Read it "
+                  "before running that command again: a page that refused, or that carries no JobPosting block, will not "
+                  "change by asking again and goes to the browser pass or is skipped")
+    listed(REFUSED, "REFUSED, COUNTED against the rate. The host answered 401 or 403 (to one of these; the rest on it were then not "
+                    "asked). Do NOT run this again against that host today, and never with other headers: take these out of the "
+                    "survivors list, or leave them to the browser pass")
     listed(UNMATCHED, "UNMATCHED, COUNTED against the rate. --only names these and no record of the harvest has them: correct each "
                       "against harvest.json, or take it out of the --only file")
     print(f"  failures written to {failures_path} ({len(failures)}), and the file name of every cached posting to {index_path.name}")
@@ -564,11 +601,19 @@ def run(argv):
         print("DO NOT SCORE THIS SET AS THE WHOLE HARVEST. The gaps are not random (a stopped host is one")
         print("employer's postings), so anything counted off it is skewed.")
         if retryable:
-            print(f"{retryable} failure(s) may pass on another try: run it again to resume from the cache.")
+            print(f"{retryable} failure(s) may pass on another try: run it again to resume from the cache"
+                  + (" (only after the refused ones below are out of the list)." if refused else ".")
+                  + " One that repeats unchanged on a second run is not transient: take it out of the survivors list and send "
+                    "its URL to the browser pass.")
+        if refused:
+            print(f"{refused} posting(s) are on a host that REFUSED: do not run this again against that host today. Take them out "
+                  "of the survivors list (or leave them to the browser pass) before any other run.")
         if unmatched:
             print(f"{len(unmatched)} --only entr{'y' if len(unmatched) == 1 else 'ies'} matched no record: running again will not change that; fix the list.")
         return 1
-    left_out = "".join(f"; {n} {what}" for n, what in ((gone, "gone"), (unfetchable, "unfetchable")) if n)
+    left_out = "".join(f"; {n} {what}" for n, what in (
+        (gone, "gone"), (unfetchable, "unfetchable"), (refused, "refused (not to be asked again today)"), (retryable, "failed"),
+        (len(unmatched), f"--only entr{'y' if len(unmatched) == 1 else 'ies'} that matched no record")) if n)
     tail = f" Listed above and NOT in the cache{left_out}." if left_out else ""
     if cut:
         print(f"PARTIAL -- {have} description(s) in the cache for the first {len(records)} of {selected} selected; "

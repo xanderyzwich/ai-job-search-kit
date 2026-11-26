@@ -5,7 +5,7 @@ Where each fact comes from: framework/skills/ats/workday-cross-tenant.md (search
 paging, 20 a page; jobPostingInfo holds title, location, remoteType, postedOn and
 jobDescription). The 2,000 reporting cap was seen by the probe and is in the map's README.
 """
-from .base import UNPROVEN, Adapter, seg, text
+from .base import NOT_FLAGGED, UNPROVEN, Adapter, seg, text
 
 
 class Workday(Adapter):
@@ -22,7 +22,8 @@ class Workday(Adapter):
     skill = "workday-cross-tenant.md"
     capabilities = {"keyword": "yes", "location_filter": UNPROVEN, "page_size": 20, "page_size_max": 20,
                     "count_cap": 2000, "paging": "offset", "max_offset": None, "min_delay": 1.0,
-                    "min_delay_source": "default", "description": "jobPostingInfo.jobDescription"}
+                    "min_delay_source": "default", "description": "jobPostingInfo.jobDescription",
+                    "identity": NOT_FLAGGED}
 
     def base(self, row):
         return f"https://{row['host']}/wday/cxs/{seg(row['board_id'])}/{seg(row['site'])}"
