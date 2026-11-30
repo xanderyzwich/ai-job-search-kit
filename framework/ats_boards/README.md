@@ -465,7 +465,8 @@ fetcher reads that field and fetches nothing for a system marked `unproven` (it 
 postings' public URLs to a list for `fetch_jds.py` instead). One capability is not in the
 table: **`identity`**, which is `by-eye` for a system whose board id can answer 200 for
 another company (the cautions below say which) and `not-flagged` for the rest. Where it is
-`by-eye` the probe prints sample titles, a person compares them and records a match with
+`by-eye` the probe prints sample titles, a reader (a person or the coordinating session,
+never code) compares them and records a match with
 `ats_mark.py ... confirmed`, and the harvester marks the rows nobody has confirmed. It warns;
 it never holds a sweep back.
 
@@ -703,7 +704,7 @@ Adapters exist for the systems in the tables under "Reading a system's file" (on
 `../scripts/ats_adapters/`); the system is the file name. A file of any other system is left
 exactly as it is. A probe cannot prove that a board belongs to the employer: where a module's
 cautions say a 200 is not identity, the run prints a few sample titles under the row for a
-person to compare, the `method` records how many were shown, and the run prints the
+reader to compare (a person or the coordinating session, never code), the `method` records how many were shown, and the run prints the
 `ats_mark.py ... confirmed` line that records a match.
 
 **After a real probe run, rebuild.** The run's closing line is the `build_ats_index.py`

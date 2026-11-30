@@ -52,8 +52,8 @@ search answers but cannot be read whole), and the board is left to the keyword f
 skill describes, by hand or by browser.
 
 IDENTITY AND LIVENESS (the skill's two cautions). A 200 with a plausible count does not prove
-the token belongs to the employer: the probe prints sample titles for a person to compare, and
-no code can prove it. The single-posting API returns closed postings and carries no status, so
+the token belongs to the employer: the probe prints sample titles for a reader (a person or the
+coordinating session) to compare, and no code can prove it. The single-posting API returns closed postings and carries no status, so
 a posting that fetches is not proof it is open. `identity` is `by-eye` in the capabilities.
 """
 import html

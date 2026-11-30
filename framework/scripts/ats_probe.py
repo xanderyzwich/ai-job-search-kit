@@ -91,8 +91,8 @@ verdict whose method lacks that marker was earned with the earlier script user a
 
 IDENTITY IS NOT PROVEN BY A PROBE. Where a system's capabilities say `identity` is `by-eye`
 (a vendor whose board token can belong to another company), the run prints a few sample
-titles under the row and the method records how many were shown: a person compares them
-with the employer. Nothing here can. The run prints, with them, the ats_mark.py line that
+titles under the row and the method records how many were shown: a reader (a person or
+the coordinating session, never code) compares them with the employer. Nothing here can. The run prints, with them, the ats_mark.py line that
 RECORDS a match (`confirmed`); until someone runs it the harvester's --list marks the row.
 
 WHAT THIS SCRIPT WRITES. Only a row's verdict columns (browserless, verdict_source = probe,

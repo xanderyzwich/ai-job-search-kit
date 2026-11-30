@@ -695,7 +695,7 @@ class OneModulePerSystem(unittest.TestCase):
             self.assertIs(adapters.CAPABILITIES[name], a.capabilities, name)   # one dict, so the harvester and the adapter agree
             self.assertIs(a.cap, a.capabilities, name)
             self.assertEqual(set(a.capabilities), keys, name)
-            # identity is flagged `by-eye` exactly where the module also makes the probe show titles to a person
+            # identity is flagged `by-eye` exactly where the module also makes the probe show titles to a reader
             self.assertIn(a.capabilities["identity"], (adapters.BY_EYE, adapters.NOT_FLAGGED), name)
             self.assertEqual(a.capabilities["identity"] == adapters.BY_EYE, type(a).method_note is not adapters.Adapter.method_note, name)
             self.assertLessEqual(set(a.notes_cover), {"keyword", "api_host"}, name)

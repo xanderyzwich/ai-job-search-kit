@@ -33,7 +33,8 @@ that system's module. The keys:
                    records it, or `unproven` (ats_fetch_postings.py then fetches nothing for it)
   identity         `by-eye` where the system's skill records that a board id can answer 200 for
                    ANOTHER company, so no code can prove a row is the employer's: the probe prints
-                   sample titles, a person compares them and records it (ats_mark.py confirmed),
+                   sample titles, a reader (a person or the coordinating session, never code)
+                   compares them and records it (ats_mark.py confirmed),
                    and the harvester marks rows nobody has confirmed. `not-flagged` everywhere
                    else: no such caution is recorded, which is not a claim that a probe proves it
 
@@ -330,7 +331,7 @@ class Adapter:
         return all(re.search(r"(?<!\w)" + re.escape(w) + r"(?!\w)", title, re.I) for w in str(term or "").split())
 
     def sample(self, page, most=5):
-        """Up to `most` titles of a search page, for a person to compare with the employer."""
+        """Up to `most` titles of a search page, for a reader (a person or the coordinating session) to compare with the employer."""
         return [l["title"] for l in page.listings if l.get("title")][:most]
 
     def method_note(self, page):
