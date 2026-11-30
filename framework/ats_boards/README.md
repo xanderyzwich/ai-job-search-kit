@@ -443,7 +443,7 @@ system's skill before changing the value in that system's adapter module:
 | `oracle` | yes | unproven | 25 (up to 200) | none recorded | `offset` (rows stop at 10,000) | 1.0s, the tools' default floor | `items[0].ExternalDescriptionStr` | <!-- leak-scan: allow -->
 | `eightfold` | yes | unproven | 10 | none recorded | `start` | 2.5s, the spacing its skill records | `data.jobDescription` |
 | `amazon-jobs` | unproven | unproven | 25 | 10,000 | unproven | 1.0s, the tools' default floor | unproven |
-| `greenhouse` | local: none on the server, terms are matched against titles by whole word after one pull | unproven | the whole board | none recorded | none: one request returns every listing | 1.0s, the tools' default floor | unproven |
+| `greenhouse` | local: none on the server, terms are matched against titles by whole word after one pull | unproven | the whole board | none recorded | none: one request returns every listing | 1.0s, the tools' default floor | `content` |
 
 All three tables are rendered from the `ats_adapters` package and `test_ats_harvest.py` fails
 when they differ from it, so change the system's module and copy its rows here, never the other

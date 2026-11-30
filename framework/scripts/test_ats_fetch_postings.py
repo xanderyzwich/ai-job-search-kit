@@ -37,7 +37,11 @@ WD = {"jobPostingInfo": {"title": "Example Engineer (posting)", "location": "Rem
                          "postedOn": "Posted Today", "jobDescription": "<p>Build example things. Pay is in this text.</p>"}}
 ANSWERS = {"workday": WD,
            "oracle": {"items": [{"Id": "210001", "ExternalDescriptionStr": "<p>An example analyst role.</p>"}]},  # leak-scan: allow
-           "eightfold": {"data": {"jobDescription": "<div>An example developer role.</div>"}}}
+           "eightfold": {"data": {"jobDescription": "<div>An example developer role.</div>"}},
+           # the shape the skill records (observed 2026-11-30): `content` is HTML whose markup is entity-escaped
+           "greenhouse": {"id": 4001, "title": "Example Platform Lead", "location": {"name": "Distributed"},
+                          "updated_at": "2026-01-02T00:00:00-05:00", "absolute_url": "https://careers.example.com/jobs/4001",
+                          "content": "&lt;p&gt;&lt;strong&gt;About Example&lt;/strong&gt; &amp;amp; its platform.&lt;/p&gt;"}}
 
 
 def record(system="workday", n=1, host=None, **more):
@@ -125,18 +129,19 @@ class WhatIsWritten(Fixture):
 
     def test_each_systems_description_is_read_from_the_field_its_skill_establishes(self):
         recs = [record(name) for name in ANSWERS]
-        self.assertEqual([r["system"] for r in recs], ["workday", "oracle", "eightfold"])  # leak-scan: allow
+        self.assertEqual([r["system"] for r in recs], ["workday", "oracle", "eightfold", "greenhouse"])  # leak-scan: allow
         self.write(*recs)
 
         def respond(url):
-            system = "workday" if "/wday/cxs/" in url else "eightfold" if "/api/pcsx/" in url else "oracle"  # leak-scan: allow
+            system = ("workday" if "/wday/cxs/" in url else "eightfold" if "/api/pcsx/" in url
+                      else "greenhouse" if "boards-api.greenhouse.io" in url else "oracle")  # leak-scan: allow
             return 200, json.dumps(ANSWERS[system]), url
         rc, out = self.go(respond=respond)
-        self.assertEqual((rc, len(self.calls)), (0, 3))
+        self.assertEqual((rc, len(self.calls)), (0, 4))
         self.assertIn("COMPLETE -- safe to score.", out)
         self.assertEqual(self.calls[0], recs[0]["api_url"])                   # the adapter's own fetch address
         self.assertEqual(self.calls[2], "https://careers.example.com/api/pcsx/position_details?position_id=7001&domain=example.com")
-        wd, second, third = (self.cached(r) for r in recs)
+        wd, second, third, gh = (self.cached(r) for r in recs)
         self.assertEqual(wd, {"url": recs[0]["url"], "title": "Example Engineer (posting)", "org": "Example Holdings",
                               "desc": "<p>Build example things. Pay is in this text.</p>", "salary": None, "posted": "Posted Today",
                               "location": "Remote, Exampleland", "remote": "Fully Remote", "job_id": "R-1", "system": "workday",
@@ -145,6 +150,12 @@ class WhatIsWritten(Fixture):
         self.assertEqual((second["desc"], second["title"], second["posted"], second["remote"]),
                          ("<p>An example analyst role.</p>", "Example Engineer", "2026-01-02", "unknown"))
         self.assertEqual(third["desc"], "<div>An example developer role.</div>")
+        # Greenhouse: asked on the shared API host, its escaped `content` unescaped once, title and location.name from
+        # the posting, and no posted or remote claimed by it (the harvest record's stand); the public URL is the record's
+        self.assertIn(recs[3]["api_url"], self.calls)
+        self.assertEqual((gh["desc"], gh["title"], gh["location"], gh["posted"], gh["remote"], gh["url"]),
+                         ("<p><strong>About Example</strong> &amp; its platform.</p>", "Example Platform Lead", "Distributed",
+                          "2026-01-02", "unknown", recs[3]["url"]))
         self.assertEqual(self.failed(), [])
         self.assertEqual([p.name for p in self.sweep.rglob("*.tmp")], [])
         # the name actually used for every posting is in the run's output
@@ -169,7 +180,7 @@ class WhatIsWritten(Fixture):
 
     def test_a_description_field_nobody_established_is_not_fetched_and_is_handed_on_by_name(self):
         unproven = [name for name, cap in adapters.CAPABILITIES.items() if cap["description"] == adapters.UNPROVEN]
-        self.assertGreaterEqual(len(unproven), 2)
+        self.assertGreaterEqual(len(unproven), 1)
         for system in unproven:
             self.calls.clear()
             recs = [record(system, 1), record(system, 2)]

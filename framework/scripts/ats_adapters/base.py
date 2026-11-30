@@ -387,7 +387,7 @@ class Adapter:
 
     def describe(self, data):
         """What a fetched posting says, read ONLY from fields this system's skill establishes:
-        a dict with `desc` (the description exactly as the API gave it, usually HTML) and any of
+        a dict with `desc` (the description as the API gave it, usually HTML; a system whose API entity-escapes its markup unescapes it once, and says so in its module) and any of
         title, location, remote, posted. None when CAPABILITIES marks the description unproven
         or the body is not the posting."""
         return None

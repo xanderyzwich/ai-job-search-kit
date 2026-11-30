@@ -260,9 +260,17 @@ class AdaptersReadEachSystem(unittest.TestCase):
                           for loc in ("Somewhere", ["Somewhere"], None, {"name": "Distributed"})], ["", "", "", "Distributed"])
         self.assertEqual(a.listing(self.GH_ROW, {"id": "../x", "title": "x"})["fetch_key"], "")
         self.assertEqual([a.usable(k) for k in ("4000", "", None, "40/1", "x")], [True, False, False, False, False])
-        # the description field is not named by the skill: nothing is read, and the capability says so
-        self.assertIsNone(a.describe({"id": 4000, "content": "<p>not read</p>"}))
-        self.assertEqual(a.capabilities["description"], adapters.UNPROVEN)
+        # the description is `content` (the skill, observed 2026-11-30): HTML whose markup the API entity-escapes,
+        # unescaped ONCE; a missing or non-text field gives "", never a wrong value, and a non-object is not the posting
+        self.assertEqual(a.capabilities["description"], "content")
+        said = a.describe({"id": 4000, "title": "Example Alpha Lead", "location": {"name": "Distributed"},
+                           "updated_at": "2026-01-02T00:00:00-05:00",
+                           "content": "&lt;p&gt;&lt;strong&gt;About Example&lt;/strong&gt; &amp;amp; more&lt;/p&gt;"})
+        self.assertEqual(said, {"desc": "<p><strong>About Example</strong> &amp; more</p>", "title": "Example Alpha Lead",
+                                "location": "Distributed", "remote": "", "posted": ""})       # updated_at is not a posting date
+        self.assertEqual([a.describe({"id": 1, "content": c, "location": "x"})["desc"] for c in (None, 7, ["x"])], ["", "", ""])
+        self.assertEqual(a.describe({"id": 1, "location": "Somewhere"})["location"], "")
+        self.assertEqual([a.describe(d) for d in ([], "x", None)], [None, None, None])
         for odd in ('{"jobs": {"a": 1}}', "[]", '{"other": []}', '{"jobs": [1, 2'):                 # the last: a response cut short
             call, _ = self.stub((200, odd, "u"))
             page = a.search(self.GH_ROW, call=call)
@@ -825,11 +833,16 @@ class PagingAndCounts(Fixture):
             job_fetch_ok="yes", board_status="live", status_on=TODAY, last_checked=TODAY)])
         jobs = json.dumps({"hits": 400, "jobs": [{"job_path": f"/en/jobs/{i}/x", "title": "Example"} for i in range(25)]})
         self.terms.write_text("example query\n")
-        self.go("--company", "Example Holdings", system="amazon-jobs", respond=lambda url, body: (200, jobs, url))
+        rc, out = self.go("--company", "Example Holdings", system="amazon-jobs", respond=lambda url, body: (200, jobs, url))
         e = self.report()["employers"][0]
         self.assertEqual((len(self.calls), e["listings_seen"]), (1, 25))
         self.assertIn("first page only", e["truncated"][0])
         self.assertIn("keyword search is unproven", e["notes"][0])
+        # its description is unproven too, so the closing line does not send these postings to a fetcher that cannot read them
+        self.assertEqual(adapters.CAPABILITIES["amazon-jobs"]["description"], adapters.UNPROVEN)
+        self.assertIn("ats_fetch_postings.py fetches none of these", out)
+        self.assertIn("fallback_urls.json", out)
+        self.assertNotIn("then fetch the survivors' postings with", out)
 
     def test_a_system_with_its_own_floor_is_paced_at_it(self):
         body = json.dumps({"data": {"count": 1, "positions": [{"id": 1, "name": "Example"}]}})
@@ -1929,7 +1942,7 @@ class AWholeBoardSystem(Fixture):
 
     def test_the_capabilities_say_what_the_scripts_then_do(self):
         self.assertEqual((self.cap["keyword"], self.cap["paging"], self.cap["page_size"], self.cap["description"]),
-                         (adapters.LOCAL, adapters.WHOLE_BOARD, None, adapters.UNPROVEN))
+                         (adapters.LOCAL, adapters.WHOLE_BOARD, None, "content"))
         self.assertEqual((adapters.ADAPTERS["greenhouse"].ids, adapters.ADAPTERS["greenhouse"].api_host), (("board_id",), "boards-api.greenhouse.io"))
 
     def test_one_request_per_board_whatever_the_number_of_terms(self):
@@ -1975,10 +1988,10 @@ class AWholeBoardSystem(Fixture):
         self.assertIn("listings whose title matched a term", rep["screened_means"])
         self.assertIn("8 listing(s) matched a term (screened; the boards hold 10 in all)", out)
         self.assertNotIn("Example Gamma Clerk", json.dumps(self.records()))          # no term's words are in that title
-        # the closing line does not send this system's postings to a fetcher that cannot read them
-        self.assertIn("ats_fetch_postings.py fetches none of these", out)
-        self.assertIn("fallback_urls.json", out)
-        self.assertNotIn("then fetch the survivors' postings with", out)
+        # the description is established (`content`), so the closing line sends the postings to the fetcher itself
+        self.assertIn("then fetch the survivors' postings with framework/scripts/ats_fetch_postings.py", out)
+        self.assertNotIn("fetches none of these", out)
+        self.assertNotIn("fallback_urls.json", out)
 
     def test_a_boards_own_terms_and_all_are_one_request_too(self):
         default = self.priv / "data" / "ats_boards" / "board_notes.csv"

@@ -1,29 +1,35 @@
-"""The Greenhouse adapter: the boards API's whole-board list and single posting, and how little else of that API is established.
+"""The Greenhouse adapter: the boards API's whole-board list and single posting (with its description), and how little else of that API is established.
 
 One of the per-system modules of the ats_adapters package; registered in its __init__.py.
 Where each fact comes from: framework/skills/ats/greenhouse.md, "Boards API" (confirmed
 2026-10-02): `https://boards-api.greenhouse.io/v1/boards/<token>/jobs` returns every
 requisition of a board and `.../jobs/<id>` returns one posting; the token is the row's
 `board_id`; job ids are numeric; `location.name` is the employer's own label; `updated_at` is
-not a posting date (so `posted` is left blank). The public posting address
+not a posting date (so `posted` is left blank). The same skill, "Single-posting fields"
+(observed 2026-11-30 on 20 boards): the list is an object whose `jobs` is a list, each item
+with a numeric `id`, a `title` and a `location` object with `name`; the single posting has
+the same keys, its `id` equal to the id asked for, plus `content`, the full description as
+HTML whose markup is entity-escaped, so `describe` unescapes it once. The public posting address
 `job-boards.greenhouse.io/<token>/jobs/<id>` is the form that skill names, and it is the ONLY
 form this adapter builds: a row whose `host` is another front end (an older vendor host, an
 employer's own careers domain) gets the same address, which is unproven for such a row. A
 URL is never invented on a host the skill does not name.
 
-WHAT IS NOT ESTABLISHED, AND IS THEREFORE NOT CLAIMED.
-  the description   The skill says the single posting "returns the full JD" and that
-                    `?content=true` lists a board with it, but it names no FIELD that carries
-                    the text. So `description` is `unproven`, `describe` reads nothing, and
-                    ats_fetch_postings.py fetches no posting of this system (it writes the
-                    public URLs for fetch_jds.py instead). `?content=true` is not sent: the
-                    harvest reads titles only, and it would multiply the response. No real
-                    single-posting response has been read into this repository.
-  the JSON keys     `jobs`, `id` and `title` are not named by the skill. They are read with
-                    `.get`: a wrong key gives "unexpected shape", no fetchable id or a blank
-                    title, never a wrong value. A single posting counts as THE posting only
-                    when it is a JSON object whose `id` is the id that was asked for: if the
-                    key is named otherwise the probe writes `partial` and says why, never `yes`.
+WHAT IS ESTABLISHED SINCE 2026-11-30, AND WHAT IS STILL NOT CLAIMED.
+  the description   `content` on the single posting (the skill's "Single-posting fields"), so
+                    `description` is `content` and ats_fetch_postings.py fetches the posting
+                    itself. `describe` returns it passed through `html.unescape` ONCE (the API
+                    escapes the markup), plus `title` and `location.name`; `remote` and
+                    `posted` are left blank (`updated_at` is not a posting date).
+                    `?content=true` is still not sent: the harvest reads titles only, and it
+                    would multiply the response.
+  the JSON keys     `jobs`, `id`, `title` and `location.name` were observed on 2026-11-30. They
+                    are still read with `.get`: a missing key gives "unexpected shape", no
+                    fetchable id or a blank title, never a wrong value. A single posting counts
+                    as THE posting only when it is a JSON object whose `id` is the id that was
+                    asked for: anything else makes the probe write `partial` and say why, never
+                    `yes`. `absolute_url` (the employer's own posting page, possibly on its
+                    careers domain) was seen too, and is not read: posting URLs are built as below.
   keyword search    The API has none. `keyword` is `local`: the board is pulled ONCE and each
                     term is matched against the titles by the harvester, by whole word. (The skill records a
                     server-rendered keyword page on the front end, which matches on the
@@ -50,6 +56,7 @@ the token belongs to the employer: the probe prints sample titles for a person t
 no code can prove it. The single-posting API returns closed postings and carries no status, so
 a posting that fetches is not proof it is open. `identity` is `by-eye` in the capabilities.
 """
+import html
 import re
 import urllib.parse
 
@@ -75,7 +82,7 @@ class Greenhouse(Adapter):
     skill = "greenhouse.md"
     capabilities = {"keyword": LOCAL, "location_filter": UNPROVEN, "page_size": None, "page_size_max": None,
                     "count_cap": None, "paging": WHOLE_BOARD, "max_offset": None, "min_delay": 1.0,
-                    "min_delay_source": "default", "description": UNPROVEN,
+                    "min_delay_source": "default", "description": "content",
                     "identity": BY_EYE}
     notes = (
         "every employer's board is asked on ONE shared API host, so a refusal (401/403) or a second 429 from it stops "
@@ -104,7 +111,7 @@ class Greenhouse(Adapter):
         return self.base(row), None
 
     def read(self, data):
-        jobs = data.get("jobs") if isinstance(data, dict) else None          # unproven key name
+        jobs = data.get("jobs") if isinstance(data, dict) else None          # key observed 2026-11-30 (the skill)
         if not isinstance(jobs, list):
             return False, None, []
         return True, len(jobs), jobs          # the total is what this response listed: the whole board
@@ -117,11 +124,11 @@ class Greenhouse(Adapter):
         return text(key) if key is not None else None
 
     def listing(self, row, item):
-        jid = text(item.get("id"))                                           # unproven key name
+        jid = text(item.get("id"))                                           # key observed 2026-11-30 (the skill)
         jid = jid if self.usable(jid) else ""
         where = item.get("location")
         where = text(where.get("name")) if isinstance(where, dict) else ""   # `location.name`: the employer's own label
-        return {"title": text(item.get("title")),                            # unproven key name
+        return {"title": text(item.get("title")),                            # key observed 2026-11-30 (the skill)
                 "job_id": jid,
                 "url": f"https://{self.front_end}/{seg(row['board_id'])}/jobs/{jid}" if jid else "",
                 "location": where,
@@ -155,6 +162,18 @@ class Greenhouse(Adapter):
 
     def posting_ok(self, row, key, status, data, final):
         return status == 200 and not self.posting_problem(row, key, status, data, final)
+
+    def describe(self, data):
+        """`content` (the skill's "Single-posting fields", observed 2026-11-30): the description as
+        HTML whose markup the API entity-escapes, so it is unescaped ONCE here. `updated_at` is
+        not a posting date and nothing says remote, so `posted` and `remote` are left blank."""
+        if not isinstance(data, dict):
+            return None
+        desc = data.get("content")
+        where = data.get("location")
+        return {"desc": html.unescape(desc) if isinstance(desc, str) else "", "title": text(data.get("title")),
+                "location": text(where.get("name")) if isinstance(where, dict) else "",
+                "remote": "", "posted": ""}
 
     def method_note(self, page):
         return (f"{len(self.sample(page))} sample title(s) shown to the run; "
