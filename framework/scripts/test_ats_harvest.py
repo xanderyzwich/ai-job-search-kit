@@ -299,8 +299,113 @@ class AdaptersReadEachSystem(unittest.TestCase):
         self.assertEqual([a.same_place(u) for u in (api, "https://BOARDS-API.greenhouse.io/x", "http://boards-api.greenhouse.io/x",
                                                     "https://boards-api.greenhouse.io.example.com/x", "", None)],
                          [True, True, False, False, False, False])
-        # every other system keeps its own test of a posting; none is asked where the answer landed
-        self.assertTrue(all(b.same_place("http://anywhere.example") for n, b in adapters.ADAPTERS.items() if n != "greenhouse"))
+        # every other system keeps its own test of a posting; none is asked where the answer landed (Ashby, the other
+        # system with one shared API host, holds its answers to that host too: its own test below)
+        self.assertTrue(all(b.same_place("http://anywhere.example") for n, b in adapters.ADAPTERS.items()
+                            if n not in ("greenhouse", "ashby")))
+
+    AB_ROW = {"company": "Example Holdings", "host": "jobs.ashbyhq.com", "board_id": "example-holdings", "site": ""}
+    AB_API = "https://api.ashbyhq.com/posting-api/job-board/example-holdings?includeCompensation=true"
+    AB_IDS = ("0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d", "1b2c3d4e-5f6a-4b7c-8d9e-0f1a2b3c4d5e")
+
+    def ab_board(self, *titles, workplace="Remote"):
+        """A whole-board list in the shape the system's skill documents (observed 2026-11-20): an object whose
+        `jobs` holds every posting, each with a UUID `id`, a title, `location` as a string, `workplaceType`,
+        `isRemote`, `publishedAt`, `jobUrl` and `descriptionHtml` as plain HTML."""
+        return json.dumps({"apiVersion": "1", "jobs": [
+            {"id": self.AB_IDS[i], "title": t, "location": "Remote - Exampleland", "workplaceType": workplace,
+             "isRemote": workplace in ("Remote", "Hybrid") if workplace else None, "isListed": True,
+             "publishedAt": "2026-01-02T00:00:00.000+00:00", "secondaryLocations": [],
+             "jobUrl": f"https://jobs.ashbyhq.com/example-holdings/{self.AB_IDS[i]}",
+             "descriptionHtml": f"<p>About the {t} role &amp; more.</p>"} for i, t in enumerate(titles)]})
+
+    def test_the_board_list_system_search_and_fetch(self):
+        a = adapters.ADAPTERS["ashby"]
+        board = self.ab_board("Example Alpha Lead", "Example Beta Analyst")
+        call, seen = self.stub((200, board, self.AB_API), (200, board, self.AB_API), (200, board, self.AB_API))
+        page = a.search(self.AB_ROW, "alpha", 40, call=call)
+        # no term, no offset and no limit travel: the API takes none, and the API host is the system's, not the row's
+        self.assertEqual(seen[0], (self.AB_API, None, "application/json"))
+        self.assertEqual((page.status, page.total, page.count(), a.first_key(page)), (200, 2, 2, self.AB_IDS[0]))
+        self.assertEqual(page.listings[0], {
+            "title": "Example Alpha Lead", "job_id": self.AB_IDS[0], "location": "Remote - Exampleland", "posted": "",
+            "url": f"https://jobs.ashbyhq.com/example-holdings/{self.AB_IDS[0]}", "fetch_key": self.AB_IDS[0],
+            "api_url": self.AB_API})                    # the fetch IS the board list: no single-posting call is recorded
+        # the fetch asks for the board list again and takes the posting with the id asked for, not the first one
+        post = a.fetch(self.AB_ROW, page.listings[1], call=call)
+        self.assertEqual((post.ok, post.data["title"], seen[1][0]), (True, "Example Beta Analyst", self.AB_API))
+        # the description is `descriptionHtml`, plain HTML passed through unchanged; `remote` is `workplaceType`
+        self.assertEqual(a.capabilities["description"], "descriptionHtml")
+        self.assertEqual(a.describe(post.data), {"desc": "<p>About the Example Beta Analyst role &amp; more.</p>",
+                                                  "title": "Example Beta Analyst", "location": "Remote - Exampleland",
+                                                  "remote": "Remote", "posted": ""})   # publishedAt can be a republish date
+        # a posting no longer on the list is not the posting, and says so; it is not called closed
+        gone = a.fetch(self.AB_ROW, {"fetch_key": "2c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f"}, call=call)
+        self.assertEqual((gone.ok, gone.why), (False, a.fetch_miss))
+        self.assertIn("no longer listed", gone.why)
+        self.assertNotIn("closed", gone.why)
+        # workplaceType null means unstated: blank, so the fetcher keeps the record's `unknown`; isRemote is NEVER read
+        # (it is true on Hybrid postings too), so a Hybrid posting is `Hybrid` whatever isRemote says
+        for workplace, want in (("Hybrid", "Hybrid"), ("OnSite", "OnSite"), (None, ""), (7, "")):
+            item = json.loads(self.ab_board("x", workplace=workplace))["jobs"][0]
+            self.assertEqual(a.describe(item)["remote"], want, workplace)
+        self.assertEqual(a.describe({"workplaceType": None, "isRemote": True})["remote"], "")
+        self.assertEqual([a.describe({"descriptionHtml": d})["desc"] for d in (None, 7, ["x"])], ["", "", ""])
+        self.assertEqual([a.describe({"location": loc})["location"] for loc in ({"name": "x"}, ["x"], None)], ["", "", ""])
+        self.assertEqual([a.describe(d) for d in ([], "x", None)], [None, None, None])
+        # EVERY row gets the one public address the skill records, whatever host it carries
+        for host in ("", "careers.example.com", "not a host"):
+            self.assertEqual(a.listing({**self.AB_ROW, "host": host}, {"id": self.AB_IDS[0], "title": "x"})["url"],
+                             f"https://jobs.ashbyhq.com/example-holdings/{self.AB_IDS[0]}", host)
+        self.assertTrue(any("jobs.ashbyhq.com/<org>/<id>" in n and "unproven" in n for n in a.notes))
+        # the posting's own jobUrl is used when it is exactly that form for this id: its org keeps the employer's own
+        # letter case (a tracker copies that URL, and exact-URL dedup needs it); anything else falls back to the slug
+        own = f"https://jobs.ashbyhq.com/Example-Holdings/{self.AB_IDS[0]}"
+        slug = f"https://jobs.ashbyhq.com/example-holdings/{self.AB_IDS[0]}"
+        for given, want in ((own, own), (own.replace("https:", "http:"), slug), (own + "?x=1", slug), (own + "/apply", slug),
+                            (f"https://jobs.ashbyhq.com/Example-Holdings/{self.AB_IDS[1]}", slug),
+                            (own.replace("jobs.ashbyhq.com", "jobs.ashbyhq.com.example.com"), slug),
+                            (own.replace("jobs.ashbyhq.com", "jobs.ashbyhq.com:8443"), slug), (None, slug), (7, slug)):
+            self.assertEqual(a.listing(self.AB_ROW, {"id": self.AB_IDS[0], "title": "x", "jobUrl": given})["url"], want, given)
+        # the slug travels as ONE path segment: it cannot add a path or a query (a slug can hold a space)
+        odd = {**self.AB_ROW, "board_id": "a/b?c d"}
+        self.assertEqual(a.request(odd)[0], "https://api.ashbyhq.com/posting-api/job-board/a%2Fb%3Fc%20d?includeCompensation=true")
+        self.assertEqual([a.usable(k) for k in (self.AB_IDS[0], self.AB_IDS[0].upper(), "", None, "4000", "../x",
+                                                self.AB_IDS[0] + "/x")], [True, True, False, False, False, False, False])
+        self.assertEqual(a.listing(self.AB_ROW, {"id": "4000", "title": "x"})["fetch_key"], "")
+        for odd in ('{"jobs": {"a": 1}}', "[]", '{"other": []}', '{"jobs": [1, 2'):                 # the last: a response cut short
+            call, _ = self.stub((200, odd, self.AB_API))
+            page = a.search(self.AB_ROW, call=call)
+            self.assertEqual((page.shape_ok, page.too_large), (False, False), odd)
+
+    def test_an_ashby_posting_is_its_own_id_on_a_list_from_the_api_host_over_https(self):
+        a = adapters.ADAPTERS["ashby"]
+        key = self.AB_IDS[0]
+        board = self.ab_board("Example Alpha Lead")
+        cases = ((board, self.AB_API, ""),
+                 (self.ab_board("Example Alpha Lead", "Example Beta Analyst"), self.AB_API, ""),
+                 ('{"jobs": []}', self.AB_API, "no longer listed"),
+                 ('{"jobs": [{"title": "no id"}]}', self.AB_API, "no longer listed"),
+                 ('{"error": "not found"}', self.AB_API, "did not parse as the posting API's list"),
+                 ("[]", self.AB_API, "did not parse as the posting API's list"),
+                 (board, "https://other.example.com/posting-api/job-board/example-holdings", "did not end on the API host"),
+                 (board, self.AB_API.replace("https:", "http:"), "did not end on the API host"),
+                 (board, "u", "did not end on the API host"),
+                 (adapters.Cut(board), self.AB_API, "too large to read in one response"))
+        for body, final, why in cases:
+            call, _ = self.stub((200, body, final))
+            post = a.fetch(self.AB_ROW, {"fetch_key": key}, call=call)
+            self.assertEqual((post.ok, why in post.why), (not why, True), (body[:40], final, post.why))
+            if not why:
+                self.assertEqual(post.data["id"], key)
+        call, _ = self.stub((404, "", self.AB_API))
+        post = a.fetch(self.AB_ROW, {"fetch_key": key}, call=call)
+        self.assertEqual((post.ok, post.why, post.data), (False, "", None))           # the status already says it
+        self.assertEqual([a.same_place(u) for u in (self.AB_API, "https://API.ashbyhq.com/x", "http://api.ashbyhq.com/x",
+                                                    "https://api.ashbyhq.com.example.com/x", "https://jobs.ashbyhq.com/x", "", None)],
+                         [True, True, False, False, False, False, False])
+        # the harvester prints marks, not a probe, for a 404, and its words say a 404 is not proof the board closed
+        self.assertIn("not proof the board closed", a.not_found)
 
     def test_local_keyword_matching_is_every_word_of_the_term_in_the_title(self):
         a = adapters.ADAPTERS["greenhouse"]
@@ -2226,6 +2331,37 @@ class ProbingAWholeBoardSystem(unittest.TestCase):
         with contextlib.redirect_stdout(out):
             rc = probe.main(["x", *[str(a) for a in args]])
         return rc, out.getvalue()
+
+    def test_a_board_list_system_is_probed_with_one_request(self):
+        # Ashby: the search's answer IS the list a posting is fetched from, so the probe sends ONE request per row
+        # and picks the posting from that answer by id; the one request is still the declared probe_request
+        a = adapters.ADAPTERS["ashby"]
+        row = {"company": "Example Holdings", "host": "jobs.ashbyhq.com", "board_id": "example-holdings", "site": ""}
+        ids = [f"0a1b2c3d-4e5f-4a6b-8c7d-{i:012d}" for i in range(7)]
+        board = json.dumps({"apiVersion": "1", "jobs": [{"id": j, "title": f"Example Role {i}", "location": "Remote",
+                                                         "descriptionHtml": "<p>x</p>"} for i, j in enumerate(ids)]})
+        url = adapters.fill(a.probe_request[0], **row)
+        asked = self.answers((200, board, "u"))
+        res = probe.probe_system("ashby", row, 0)
+        self.assertEqual(asked, [url])                                       # one request, the declared one
+        self.assertEqual((res.verdict, res.total, res.fetched), ("yes", 7, "yes"))
+        self.assertEqual(res.sample, [f"Example Role {i}" for i in range(5)])
+        self.assertIn("a 200 does not prove the slug is this employer's", res.method)
+        # a first result whose id is not usable: partial, still one request
+        asked = self.answers((200, json.dumps({"jobs": [{"id": "not-a-uuid", "title": "x"}]}), "u"))
+        res = probe.probe_system("ashby", row, 0)
+        self.assertEqual((asked, res.verdict), ([url], "partial"))
+        # a search that landed off the API host is not an answer, and nothing is held or asked again
+        asked = self.answers((200, board, "https://elsewhere.example.com/x"))
+        res = probe.probe_system("ashby", row, 0)
+        self.assertEqual((asked, res.verdict), ([url], "unknown"))
+        # `remember` holds only a readable list answered by the API host; anything else is left for `fetch` to ask
+        for page in (adapters.Page(200, url), adapters.Page(200, "https://elsewhere.example.com/x", True, 1, [{}]),
+                     adapters.Page(200, url, too_large=True), adapters.Page(404, url)):
+            memo = {}
+            a.remember(memo, row, page)
+            self.assertEqual(memo, {})
+        self.assertIn("board_fetch", probe.__doc__)
 
     def test_the_verdicts(self):
         asked = self.answers((200, self.BOARD, "u"), (200, '{"id": 4000, "title": "Example Role 0"}', "u"))

@@ -870,13 +870,13 @@ class MarkingABoard(unittest.TestCase):
 
     def test_a_board_can_move_to_another_system_and_both_files_stay_valid(self):
         # to a system that has NO adapter: the moved row's verdict starts as `unknown`
-        self.assertNotIn("ashby", common.ADAPTER_IDS)
-        marker.mark(self.ats, "workday", "Acme", "moved", "Apply now leads to a different vendor", to_system="ashby",
-                    to_host="jobs.ashbyhq.com", to_board_id="acme")
+        self.assertNotIn("lever", common.ADAPTER_IDS)
+        marker.mark(self.ats, "workday", "Acme", "moved", "Apply now leads to a different vendor", to_system="lever",
+                    to_host="jobs.lever.co", to_board_id="acme")
         self.assertEqual(common.read_rows(self.ats / "workday.csv")[1], [])
-        r = self.row("ashby.csv")
+        r = self.row("lever.csv")
         self.assertEqual((r["company"], r["browserless"], r["board_status"]), ("Acme", "unknown", "unverified"))
-        self.assertEqual([(e["event"], e["system"]) for e in self.log()][-2:], [("moved", "workday"), ("identified", "ashby")])
+        self.assertEqual([(e["event"], e["system"]) for e in self.log()][-2:], [("moved", "workday"), ("identified", "lever")])
         self.valid()
 
     def test_filing_correcting_and_removing_by_hand(self):

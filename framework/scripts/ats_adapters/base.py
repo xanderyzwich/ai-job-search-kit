@@ -38,6 +38,15 @@ that system's module. The keys:
                    and the harvester marks rows nobody has confirmed. `not-flagged` everywhere
                    else: no such caution is recorded, which is not a claim that a probe proves it
 
+ONE ANSWER CAN SERVE MANY POSTINGS (`board_fetch`). Where a system records no single-posting
+call and the posting fetch is the board's whole list, `fetch` takes `memo`, a dict the caller
+keeps for ONE run, keyed by the list's URL: the list is asked for once, every other posting of
+that board is read from the answer already held, and such a Posting says `asked=False`, so the
+caller neither counts a request, nor paces, nor counts a failure toward a host's stop rules for
+it. A 429 is never held (the caller's one re-ask must reach the network); every other answer
+is, refusals and failures included, so no board is asked twice in a run. The probe goes one
+step further: `remember` holds its SEARCH answer as the list, so a probe costs one request.
+
 THE READ LIMIT. `call` reads at most READ_LIMIT bytes of a response. A body that is longer is
 NEVER READ IN PART: it comes back as a `Cut` (a str that says it was cut), `Adapter.search`
 turns it into a Page with `too_large` set and no listings, and the scripts say "too large to
@@ -258,8 +267,9 @@ class Posting:
     says what was wrong with a 200 that was not the posting ('' when it was, or when the
     status already says it)."""
 
-    def __init__(self, status, ok=False, final_url="", data=None, why=""):
+    def __init__(self, status, ok=False, final_url="", data=None, why="", asked=True):
         self.status, self.ok, self.final_url, self.data, self.why = status, ok, final_url, data, why
+        self.asked = asked               # False when no request was sent: the answer was one already read in this run
 
 
 class Adapter:
@@ -285,6 +295,8 @@ class Adapter:
     ids = ()             # the columns of a map row this system's requests need (ats_common.ADAPTER_IDS is built from these)
     capabilities = None  # what this system's API is known to do; the keys are in this module's docstring
     skill = ""           # the system's skill: a file name under framework/skills/ats/, or "" when none is written
+    board_fetch = False  # True where the posting fetch IS the board's list (one answer serves every posting of a board):
+    #                      `fetch` then takes `memo`, a dict the caller keeps for one run, and asks for each list once
 
     @property
     def cap(self):
@@ -385,6 +397,11 @@ class Adapter:
         data = jload(payload) if status == 200 else None
         why = self.posting_problem(row, key, status, data, final) if status == 200 else ""
         return Posting(status, status == 200 and not why, final, data, why)
+
+    def remember(self, memo, row, page):
+        """`board_fetch` only: hold a search Page that answered as the answer of the board's list in
+        `memo`, so a posting is then picked from it and no second request is sent (the probe's one
+        request per row). A module whose search is not its posting fetch keeps this no-op."""
 
     def describe(self, data):
         """What a fetched posting says, read ONLY from fields this system's skill establishes:

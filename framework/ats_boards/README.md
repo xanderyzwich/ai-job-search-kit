@@ -55,7 +55,7 @@ employers' jobs, not for a vendor's API.) Those files say how; this folder says 
 | `source` | The published list the row came from: `fortune_500` (the largest employers by revenue) or `sp500` (the S&P 500 constituents). Each source has its own overview file. |
 | `careers_url` | The public careers page. |
 | `host` | The host the board was identified on. For most systems that is also the host the API answers on; a system whose adapter declares its own API host (see "Reading a system's file") is asked there instead, and its rows keep the public front-end host here. |
-| `board_id` | The system's own id: Workday tenant, Oracle site code (a number such as `CX_1001`, or the site's own name such as `careers`), Eightfold domain, Greenhouse board token, Taleo portal, BrassRing partner id, Paradox account, Phenom tenant. Blank where the system needs none. <!-- leak-scan: allow --> |
+| `board_id` | The system's own id: Workday tenant, Oracle site code (a number such as `CX_1001`, or the site's own name such as `careers`), Eightfold domain, Greenhouse board token, Ashby board slug (the `<slug>` of `jobs.ashbyhq.com/<slug>`), Taleo portal, BrassRing partner id, Paradox account, Phenom tenant. Blank where the system needs none. <!-- leak-scan: allow --> |
 | `site` | Workday site name (the path segment after the tenant); BrassRing site id. Blank where the system has no second id. |
 | `front_end` | Host of the employer's marketing careers site when it differs from `host`. Many large employers put a front end (Radancy, Jibe, Phenom, a search widget) over a vendor's applicant system; `host` is always the applicant system's own host (the one an API is probed against, or, for a system with one shared API host, that vendor's hosted board), never the employer's marketing front end. Phenom can be either: when the applicant system behind a Phenom site is known (even if Apply appears to stay on the Phenom site), that system is `host` and Phenom is `front_end`, because the system behind is what a script can search; when it is not known, the Phenom board itself goes in `host`. |
 | `board_status` | Is the board still there? `live` (a search last answered on `status_on`, or someone saw a retired board working again on that date), `unverified` (never seen answering, or the probe's last search got a real non-answer: the probe sets this, with no date, when a `live` board answers `blocked`, `needs-browser` or `unknown`; a timeout, a 5xx or a certificate that would not verify changes nothing), or `retired` (someone saw it gone; the row is kept, marked, with its verdict cleared, never deleted). |
@@ -325,6 +325,10 @@ from them, and nothing that is needed is left unwritten. In this order:
      and never `yes`); and `describe`, ONLY when `description` names a
      field. Without `describe` the posting fetcher fetches nothing for the system and hands its
      public URLs to `fetch_jds.py` instead, which is the right result for an unproven field;
+   - `board_fetch = True`, where no single-posting call is recorded and the posting fetch IS the
+     board's whole list (Ashby): `fetch` then takes the fetcher's per-run `memo`, asks for each
+     list once, and returns `asked=False` for a posting read from an answer already held;
+     and `remember`, which holds the probe's search answer as that list, so a probe costs one request;
    - `search_doc`, `fetch_doc` and `key_example` (the README rows below are rendered from them,
      and a test checks the documented request is the one sent), and `probe_request`: the URL
      template and body bytes of the probe's one-row request, which the map's verdicts for the
@@ -417,6 +421,7 @@ one skill:
 | `eightfold` | [`ats_adapters/eightfold.py`](../scripts/ats_adapters/eightfold.py) | [`eightfold.md`](../skills/ats/eightfold.md) |
 | `amazon-jobs` | [`ats_adapters/amazon_jobs.py`](../scripts/ats_adapters/amazon_jobs.py) | none written yet |
 | `greenhouse` | [`ats_adapters/greenhouse.py`](../scripts/ats_adapters/greenhouse.py) | [`greenhouse.md`](../skills/ats/greenhouse.md) |
+| `ashby` | [`ats_adapters/ashby.py`](../scripts/ats_adapters/ashby.py) | [`ashby.md`](../skills/ats/ashby.md) |
 
 Other vendors' skills (systems with no adapter yet) are in the same folder, `../skills/ats/`.
 The requests below are the ones the adapter modules build for a paged
@@ -432,6 +437,7 @@ is the search term and `{offset}` the number of rows to skip:
 | `eightfold` | `GET https://{host}/api/pcsx/search?domain={board_id}&query={query}&start={offset}`; page with `start` | `GET https://{host}/api/pcsx/position_details?position_id={id}&domain={board_id}` |
 | `amazon-jobs` | `GET https://{host}/en/search.json?base_query={query}&result_limit=25`; first page only: no paging parameter is proven | `GET https://{host}{job_path}` |
 | `greenhouse` | `GET https://boards-api.greenhouse.io/v1/boards/{board_id}/jobs`; no paging and no search term: one request returns the whole board, and terms are matched against the titles locally | `GET https://boards-api.greenhouse.io/v1/boards/{board_id}/jobs/{id}` |
+| `ashby` | `GET https://api.ashbyhq.com/posting-api/job-board/{board_id}?includeCompensation=true`; no paging and no search term: one request returns the whole board, descriptions included, and terms are matched against the titles locally | `GET https://api.ashbyhq.com/posting-api/job-board/{board_id}?includeCompensation=true` |
 
 What each API is known to do. **`unproven` means nothing in this repository has seen it work,
 not that the API cannot do it**; check it on a real board and record what was seen in the
@@ -444,6 +450,7 @@ system's skill before changing the value in that system's adapter module:
 | `eightfold` | yes | unproven | 10 | none recorded | `start` | 2.5s, the spacing its skill records | `data.jobDescription` |
 | `amazon-jobs` | unproven | unproven | 25 | 10,000 | unproven | 1.0s, the tools' default floor | unproven |
 | `greenhouse` | local: none on the server, terms are matched against titles by whole word after one pull | unproven | the whole board | none recorded | none: one request returns every listing | 1.0s, the tools' default floor | `content` |
+| `ashby` | local: none on the server, terms are matched against titles by whole word after one pull | unproven | the whole board | none recorded | none: one request returns every listing | 1.0s, the tools' default floor | `descriptionHtml` |
 
 All three tables are rendered from the `ats_adapters` package and `test_ats_harvest.py` fails
 when they differ from it, so change the system's module and copy its rows here, never the other
@@ -488,6 +495,13 @@ fetcher alike). That is kept, because it is the cautious reading of a refusal.
 - `greenhouse`: a board too large to read in one response is reported as too large and never read in part: the probe records such a row as partial, and it is left to a keyword front end or a browser pass
 - `greenhouse`: a 404 from a board's list means the token is wrong or the employer moved to another system: it is corrected, moved or retired with ats_mark.py, not probed again
 - `greenhouse`: every public posting URL is built as job-boards.greenhouse.io/<token>/jobs/<id>, the one form the skill establishes, whatever host the row carries; for a row on another front-end host that form is unproven
+- `ashby`: every employer's board is asked on ONE shared API host (api.ashbyhq.com), so a refusal (401/403) or a second 429 from it stops the run for every remaining board of this system
+- `ashby`: the API has no keyword search: the board is pulled once per run and each term is matched against the titles by WHOLE WORD (a title matches when every word of the term is in it as a word of its own, case ignored), so a term found only in a description, or only inside a longer word, finds nothing
+- `ashby`: a 200 with a plausible count does not prove the slug belongs to the employer (a bare slug can be an unrelated company): compare the sample titles the probe prints with the employer, and record a match with ats_mark.py (confirmed), before trusting a row
+- `ashby`: there is no single-posting call: a posting is taken by its id from the whole board list, which the posting fetcher asks for at most once per board per run and reuses for every other posting of that board (counted as no request); a posting missing from the list is reported as not listed, not as closed
+- `ashby`: a 404 from the posting API is not proof the board closed (the API can be dark for a listed board, and slug variants are real): look at the board page before marking the row retired, and do not probe it again
+- `ashby`: a board too large to read in one response is reported as too large and never read in part: the probe records such a row as partial, and it is left to the board page or a browser pass
+- `ashby`: every public posting URL is jobs.ashbyhq.com/<org>/<id>, the form the skill records: the posting's own jobUrl when it is exactly that form for its id (the org then in the employer's own case), else built from the row's slug, whatever host the row carries; for a row on another front-end host that form is unproven
 
 Be a polite client when you do: never faster than the system's pace floor above, wait out a
 429 for as long as it asks, and stop on a refusal. Some APIs stop counting at a round number
@@ -496,7 +510,7 @@ board needs narrower search terms to see.
 
 Every system that is not in the tables above has no adapter yet (`successfactors`, `icims`,
 `avature`, `taleo`, `smartrecruiters`, `brassring`, `paradox`, `dayforce`, `ukg`, `adp`, `lever`,
-`phenom`, `jobvite`, `ashby`, `cornerstone`, `jazzhr`, `ttcportals`, `custom`). Their rows say
+`phenom`, `jobvite`, `cornerstone`, `jazzhr`, `ttcportals`, `custom`). Their rows say
 which system and board an employer uses and stay `unknown` until an adapter exists (a few
 carry a hand-recorded verdict, as described above). A system that has just got its adapter
 has rows that still say `unknown`, with a blank `last_checked`, until the probe has been run
@@ -549,7 +563,9 @@ python3 framework/scripts/ats_fetch_postings.py private/temp/<sweep_id>/harvest.
   followed), gets the probe re-check and the `ats_mark.py ... retired` line to run if the
   re-check agrees, plus a note for the case where the employer moved to another board; where
   a system's module records what a 404 means (on Greenhouse: the token is wrong or the
-  employer moved systems) it gets the marks to choose from and no probe. A response in
+  employer moved systems; on Ashby: the slug is wrong or a variant, or the posting API is dark
+  for a board that is still listed, so look at the board page before retiring it) it gets the
+  marks to choose from and no probe. A response in
   another shape, a status that is not an answer, or a response too large to read in one
   response (said in those words, and never read in part) gets the probe re-check. A timeout,
   a 5xx or a 429 stop is reported, with nothing to mark, and changes nothing.
@@ -638,13 +654,17 @@ python3 framework/scripts/ats_fetch_postings.py private/temp/<sweep_id>/harvest.
   asks for more than two minutes. `fetch_jds.py`, the fallback for a system the fetcher cannot
   read, shares the user agent and the refusal rule (a 401/403 is not retried and stops that
   host for its run) and none of the rest: it follows redirects to other hosts and does not
-  read `Retry-After`. The "at most N request(s)" each prints counts those re-asks. A total equal to a
+  read `Retry-After`. The "at most N request(s)" each prints counts those re-asks. Where a
+  system's posting fetch is the board's whole list (Ashby), the fetcher asks for each board's
+  list at most once per run and reads every other posting of that board from that answer: those
+  cost no request, no pause and no count toward a host's stop rules. A total equal to a
   count cap is reported as a floor.
 - **The end of a term's results is an empty or a short page**, not the reported total; when the
   rows read fall short of the total, or the page limit ends the pull, the report's `truncated`
   says so.
 - **The fetcher's gate gives every failure a `kind`, one of five.** `gone` (the posting
-  answered 404 or 410: it closed) and `unfetchable` (a system whose posting description is
+  answered 404 or 410: it closed; where the posting fetch is the board's list, Ashby, a 404 is
+  the board's and is `retryable`, never `gone`) and `unfetchable` (a system whose posting description is
   `unproven` above) are not counted against the completion rate; each is listed by name with
   what to do (drop it from the survivors list; score it from the public page or skip it).
   `refused` (the host answered 401 or 403, to this posting or to an earlier one of the run)
@@ -713,7 +733,9 @@ fails, until it is run.
 
 **What the probe will not write.** `yes` is written only when the posting it fetched is the
 posting it asked for; on Greenhouse that is a JSON object whose `id` is the id asked for,
-answered by the API host over https, and anything else is `partial` with a `method` that says
+answered by the API host over https; on Ashby, which has no single-posting call, the probe's one
+request is the board's list and the posting is the item of that same answer whose `id` is the
+first result's, and anything else is `partial` with a `method` that says
 what was wrong. A list or a fetch that landed on another host, or on plain http, is not an
 answer. A board too large to read in one response is `partial` (its search answers but cannot
 be read whole), never `unknown`. **A host that refuses (401/403), or answers 429 twice, is

@@ -24,8 +24,11 @@ Usage (run from the repository root, like every command this script prints):
                    dedups harvest.json against the tracker first and lists the survivors here.
                    AN ENTRY THAT MATCHES NO RECORD COUNTS AGAINST THE GATE and is listed: a
                    survivors list that does not match the harvest is the case the gate is for.
-                   Prefer URLs: a job id is only unique within one board. A failures file from
-                   an earlier run works as --only
+                   Prefer URLs: a job id is only unique within one board. A record's `api_url`
+                   is accepted too; on a system whose posting fetch is the board's list
+                   (`board_fetch`: Ashby) every posting of a board shares one api_url, so such an
+                   entry selects every posting of that board. A failures file from an earlier
+                   run works as --only
   --failures       where to write what went wrong, one JSON object per line (default
                    fetch_failures.jsonl beside harvest.json). Rewritten by every real run.
                    fetch_index.json and fallback_urls.json (below) are written beside it
@@ -46,6 +49,8 @@ posting is still open: some posting APIs answer for closed postings.
 EVERY FAILURE HAS A `kind`, and the kind decides what it does to the gate. The values of `kind`
 in fetch_failures.jsonl are exactly these five (KINDS):
   gone          the posting answered 404 or 410: it closed. NOT counted against the rate.
+                (Where the fetch is the board's list, `board_fetch`, a 404 is the BOARD's and
+                is `retryable`, never `gone`: it does not say a posting closed.)
                 Listed by name. Drop it from the survivors list and count it as closed
   unfetchable   the record's system is one whose posting description is `unproven` in
                 ats_adapters.CAPABILITIES, so this script asks nothing. NOT counted against the
@@ -61,7 +66,10 @@ in fetch_failures.jsonl are exactly these five (KINDS):
                 a redirect, a posting with no description, a record this script cannot ask
                 for). COUNTED against the rate. A 200 that could not be read (no description,
                 not the posting) does not heal by itself: its `what_to_do` says to take it out
-                and send its URL to the browser pass if it repeats unchanged on a second run
+                and send its URL to the browser pass if it repeats unchanged on a second run.
+                A posting missing from its board's list (`board_fetch`) is `not-listed` in its
+                attempts, with the adapter's reason, and its `what_to_do` (NOT_LISTED) says to
+                drop it from the survivors list: a re-run or a browser pass adds nothing
   unmatched     an --only entry that matches no record of the harvest. COUNTED against the rate
 
 THE COMPLETION GATE. The rate is postings in the cache over (selected records, minus gone,
@@ -102,7 +110,11 @@ stop the host (any answer that is not transient in between starts the count agai
 redirect to another host, or from https down to http, is not followed; TLS verification is
 never disabled; no sign-in, no form submission. The "at most N request(s)" in the plan counts
 every re-ask. Where a system's API is one shared host, a stop there ends the run for every
-remaining posting of that system.
+remaining posting of that system. Where a system's posting fetch IS the board's whole list (its
+module's `board_fetch`: Ashby), each board's list is asked for AT MOST ONCE in a run and every
+other posting of that board is picked from the answer already held: such a posting costs no
+request (`requests=` counts only what went to the network), no pause, and no count toward a
+host's stop rules, and its `attempts` say it was not asked again.
 
 THE BOUNDARY. The harvest file, --cache, --only and --failures are refused when they point
 inside the public repository outside private/: listings and descriptions gathered for one
@@ -134,6 +146,8 @@ GONE, UNFETCHABLE, REFUSED, RETRYABLE, UNMATCHED = "gone", "unfetchable", "refus
 KINDS = (GONE, UNFETCHABLE, REFUSED, RETRYABLE, UNMATCHED)       # every value `kind` can hold in fetch_failures.jsonl
 NOT_TRANSIENT = ("a posting that answers 200 without being readable does not heal by asking again: if this repeats unchanged on a "
                  "second run, take it out of the survivors list, note it, and send its public URL to the browser pass")
+NOT_LISTED = ("the posting is not on its board's list any more, which is that system's only posting call: drop it from the survivors "
+              "list and note it as no longer listed; running again and a browser pass add nothing")
 WHAT_TO_DO = {
     REFUSED: "the host refused (401/403): do NOT run this again against that host today, and never with other headers. Take these "
              "out of the survivors list, or leave them to the browser pass",
@@ -316,14 +330,22 @@ def fetch_one(rec, state, pause):
         return None, [f"not asked: {state['stopped_hosts'][asked]} earlier in this run"], REFUSED if asked in state["refused_hosts"] else RETRYABLE
     attempts = []
 
+    # where one answer serves every posting of a board (`board_fetch`), the run's memo is passed, so each board's
+    # list is asked for at most once; a Posting read from it says `asked=False` and costs no request
+    more = {"memo": state["boards"]} if a.board_fetch else {}
+
     def send():
         try:
-            return a.fetch(row, {"fetch_key": rec["fetch_key"]}, call=call)
+            return a.fetch(row, {"fetch_key": rec["fetch_key"]}, call=call, **more)
         except Exception as e:                           # an odd response must not cost the rest of the run
             return adapters.Posting(0, final_url=f"adapter error {type(e).__name__}")
     post, sent, stop, waited = adapters.ask_politely(send, state["counts"], asked, ASKED)
-    state["requests"] += sent
-    time.sleep(pause)
+    reused = not post.asked
+    if reused:                                           # nothing went to the network: no request, no pause
+        attempts.append("the board's list was already read in this run: not asked again")
+    else:
+        state["requests"] += sent
+        time.sleep(pause)
     if waited:
         attempts.append(f"HTTP429 > waited {waited}s")
     status = post.status
@@ -331,7 +353,7 @@ def fetch_one(rec, state, pause):
         state["stopped_hosts"][asked] = "this host answered 429 and was left alone"
         return None, attempts + ["HTTP429", stop], RETRYABLE
     transient = status in (0, -1) or status >= 500
-    if not transient:
+    if not transient and not reused:
         state["transient"][asked] = 0                    # any answer that is not transient: not "two in a row"
     landed = host_of(post.final_url)
     downgraded = url.startswith("https:") and str(post.final_url).startswith("http:")
@@ -349,14 +371,20 @@ def fetch_one(rec, state, pause):
             attempts.append(str(post.final_url) if str(post.final_url).startswith("adapter error") else "network error")
         else:
             attempts.append(f"HTTP{status}")
-        if transient:
+        if transient and not reused:                     # a held answer is not a second failure of the host
             state["transient"][asked] = state["transient"].get(asked, 0) + 1
             if state["transient"][asked] >= 2:
                 state["stopped_hosts"][asked] = "this host failed twice in a row and was left alone"
+        if status in (404, 410) and a.board_fetch:
+            # the BOARD's list answered 404, not the posting: that says nothing about whether this posting closed
+            return None, attempts + ["the board's list is not there (not proof the posting closed)"], RETRYABLE
         return None, attempts, GONE if status in (404, 410) else RETRYABLE
     attempts.append("HTTP200")
     if not post.ok:
-        return None, attempts + ["not-a-posting"], RETRYABLE
+        if a.board_fetch and post.why == a.fetch_miss:
+            # the board's list answered and does not hold this id: no longer listed (never called closed)
+            return None, attempts + [f"not-listed: {post.why}"], RETRYABLE
+        return None, attempts + ["not-a-posting" + (f": {post.why}" if post.why else "")], RETRYABLE
     said = a.describe(post.data)
     if not said or not said["desc"].strip():
         return None, attempts + [f"no-description (the field {adapters.CAPABILITIES[system]['description']} is absent or empty)"], RETRYABLE
@@ -456,7 +484,9 @@ def run(argv):
                 "company": r.get("company", "") if isinstance(r.get("company", ""), str) else "",
                 "title": next((r[k] for k in ("title", "role") if isinstance(r.get(k), str) and r[k]), ""),
                 "system": r.get("system") if isinstance(r.get("system"), str) else "",
-                "kind": kind, "attempts": attempts, "what_to_do": NOT_TRANSIENT if stuck else WHAT_TO_DO[kind]}
+                "kind": kind, "attempts": attempts,
+                "what_to_do": NOT_LISTED if kind == RETRYABLE and any(a.startswith("not-listed") for a in attempts)
+                else NOT_TRANSIENT if stuck else WHAT_TO_DO[kind]}
 
     todo, failures, index, taken, renamed = [], [], [], {}, []
     cached = 0
@@ -481,12 +511,18 @@ def run(argv):
     failures += [{"url": w if "://" in w else "", "job_id": "" if "://" in w else w, "company": "", "title": "", "system": "",
                   "kind": UNMATCHED, "attempts": ["--only names this and no record in the harvest has it"],
                   "what_to_do": WHAT_TO_DO[UNMATCHED]} for w in unmatched]
-    hosts = {}
+    hosts, boards, asks = {}, set(), 0
     for r, _, _ in todo:
         a = adapters.ADAPTERS[r["system"]]
-        h = host_of(a.fetch_url({"host": r.get("host", ""), "board_id": r.get("board_id", ""), "site": r.get("site", "")}, r["fetch_key"]))
+        where = a.fetch_url({"host": r.get("host", ""), "board_id": r.get("board_id", ""), "site": r.get("site", "")}, r["fetch_key"])
+        h = host_of(where)
         hosts[h] = hosts.get(h, 0) + 1
-    most = len(todo) + len(hosts)                        # every posting once, plus the ONE re-ask a host's 429 can cost
+        if not a.board_fetch:
+            asks += 1
+        elif where not in boards:                        # one list serves every posting of its board: asked once
+            boards.add(where)
+            asks += 1
+    most = asks + len(hosts)                             # every request once, plus the ONE re-ask a host's 429 can cost
     systems = sorted({r["system"] for r, _, _ in todo})
     floors = {s: adapters.CAPABILITIES[s]["min_delay"] for s in systems}
 
@@ -523,7 +559,7 @@ def run(argv):
         return 0
 
     cache.mkdir(parents=True, exist_ok=True)
-    state = {"counts": {}, "stopped_hosts": {}, "refused_hosts": set(), "transient": {}, "requests": 0}
+    state = {"counts": {}, "stopped_hosts": {}, "refused_hosts": set(), "transient": {}, "requests": 0, "boards": {}}
     ok = 0
     try:
         for i, (r, url, path) in enumerate(todo, 1):

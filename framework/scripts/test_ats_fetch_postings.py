@@ -41,7 +41,16 @@ ANSWERS = {"workday": WD,
            # the shape the skill records (observed 2026-11-30): `content` is HTML whose markup is entity-escaped
            "greenhouse": {"id": 4001, "title": "Example Platform Lead", "location": {"name": "Distributed"},
                           "updated_at": "2026-01-02T00:00:00-05:00", "absolute_url": "https://careers.example.com/jobs/4001",
-                          "content": "&lt;p&gt;&lt;strong&gt;About Example&lt;/strong&gt; &amp;amp; its platform.&lt;/p&gt;"}}
+                          "content": "&lt;p&gt;&lt;strong&gt;About Example&lt;/strong&gt; &amp;amp; its platform.&lt;/p&gt;"},
+           # the shape the skill records (observed 2026-11-20): no single-posting call, so the answer is the board list,
+           # and the posting is its item with the id asked for; `descriptionHtml` is plain HTML
+           "ashby": {"apiVersion": "1", "jobs": [
+               {"id": "1b2c3d4e-5f6a-4b7c-8d9e-0f1a2b3c4d5e", "title": "Example Other Role", "location": "Elsewhere",
+                "workplaceType": "OnSite", "isRemote": False, "descriptionHtml": "<p>Not this one.</p>"},
+               {"id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000001", "title": "Example Data Lead", "location": "Remote - Exampleland",
+                "workplaceType": "Remote", "isRemote": True, "publishedAt": "2026-01-02T00:00:00.000+00:00",
+                "jobUrl": "https://jobs.ashbyhq.com/example-holdings/0a1b2c3d-4e5f-4a6b-8c7d-000000000001",
+                "descriptionHtml": "<p>About Example &amp; its data.</p>"}]}}
 
 
 def record(system="workday", n=1, host=None, **more):
@@ -64,6 +73,12 @@ def record(system="workday", n=1, host=None, **more):
         rec = {"board_id": "exampleholdings", "site": "", "job_id": str(4000 + n), "fetch_key": str(4000 + n),
                "url": f"https://{host}/exampleholdings/jobs/{4000 + n}",
                "api_url": f"https://boards-api.greenhouse.io/v1/boards/exampleholdings/jobs/{4000 + n}"}
+    elif system == "ashby":
+        host = host or "jobs.ashbyhq.com"
+        jid = f"0a1b2c3d-4e5f-4a6b-8c7d-{n:012d}"                # a UUID, as Ashby's job ids are (the skill)
+        rec = {"board_id": "example-holdings", "site": "", "job_id": jid, "fetch_key": jid,
+               "url": f"https://{host}/example-holdings/{jid}",
+               "api_url": "https://api.ashbyhq.com/posting-api/job-board/example-holdings?includeCompensation=true"}
     else:
         host = host or "www.amazon.jobs"
         rec = {"board_id": "", "site": "", "job_id": str(n), "fetch_key": f"/en/jobs/{n}/x",
@@ -129,19 +144,20 @@ class WhatIsWritten(Fixture):
 
     def test_each_systems_description_is_read_from_the_field_its_skill_establishes(self):
         recs = [record(name) for name in ANSWERS]
-        self.assertEqual([r["system"] for r in recs], ["workday", "oracle", "eightfold", "greenhouse"])  # leak-scan: allow
+        self.assertEqual([r["system"] for r in recs], ["workday", "oracle", "eightfold", "greenhouse", "ashby"])  # leak-scan: allow
         self.write(*recs)
 
         def respond(url):
             system = ("workday" if "/wday/cxs/" in url else "eightfold" if "/api/pcsx/" in url
-                      else "greenhouse" if "boards-api.greenhouse.io" in url else "oracle")  # leak-scan: allow
+                      else "greenhouse" if "boards-api.greenhouse.io" in url
+                      else "ashby" if "api.ashbyhq.com" in url else "oracle")  # leak-scan: allow
             return 200, json.dumps(ANSWERS[system]), url
         rc, out = self.go(respond=respond)
-        self.assertEqual((rc, len(self.calls)), (0, 4))
+        self.assertEqual((rc, len(self.calls)), (0, 5))
         self.assertIn("COMPLETE -- safe to score.", out)
         self.assertEqual(self.calls[0], recs[0]["api_url"])                   # the adapter's own fetch address
         self.assertEqual(self.calls[2], "https://careers.example.com/api/pcsx/position_details?position_id=7001&domain=example.com")
-        wd, second, third, gh = (self.cached(r) for r in recs)
+        wd, second, third, gh, ab = (self.cached(r) for r in recs)
         self.assertEqual(wd, {"url": recs[0]["url"], "title": "Example Engineer (posting)", "org": "Example Holdings",
                               "desc": "<p>Build example things. Pay is in this text.</p>", "salary": None, "posted": "Posted Today",
                               "location": "Remote, Exampleland", "remote": "Fully Remote", "job_id": "R-1", "system": "workday",
@@ -156,6 +172,13 @@ class WhatIsWritten(Fixture):
         self.assertEqual((gh["desc"], gh["title"], gh["location"], gh["posted"], gh["remote"], gh["url"]),
                          ("<p><strong>About Example</strong> &amp; its platform.</p>", "Example Platform Lead", "Distributed",
                           "2026-01-02", "unknown", recs[3]["url"]))
+        # Ashby: the board list asked on the shared API host, the posting taken from it BY ID (not the first item),
+        # `descriptionHtml` unchanged, and `workplaceType` carried into `remote`, where a remote gate reads it; no
+        # posted is claimed by it (publishedAt can be a republish date), so the harvest record's stands
+        self.assertEqual(self.calls[4], recs[4]["api_url"])
+        self.assertEqual((ab["desc"], ab["title"], ab["location"], ab["posted"], ab["remote"], ab["url"]),
+                         ("<p>About Example &amp; its data.</p>", "Example Data Lead", "Remote - Exampleland",
+                          "2026-01-02", "Remote", recs[4]["url"]))
         self.assertEqual(self.failed(), [])
         self.assertEqual([p.name for p in self.sweep.rglob("*.tmp")], [])
         # the name actually used for every posting is in the run's output
@@ -256,7 +279,8 @@ class WhatIsWritten(Fixture):
         self.assertEqual((rc, len(self.calls), list(self.cache.iterdir())), (1, 4, []))
         modes = [" > ".join(f["attempts"]) for f in self.failed()]
         self.assertIn("HTTP200 > no-description (the field jobPostingInfo.jobDescription is absent or empty)", modes[0])
-        self.assertEqual(modes[2:], ["HTTP200 > not-a-posting"] * 2)
+        # the adapter's reason travels with the mode, so the report says WHY the 200 was not the posting
+        self.assertEqual(modes[2:], [f"HTTP200 > not-a-posting: {adapters.ADAPTERS['workday'].fetch_miss}"] * 2)
         # a 200 that could not be read does not heal by asking again: its own what-to-do says where it goes if it repeats
         self.assertEqual({(f["kind"], f["what_to_do"]) for f in self.failed()}, {("retryable", fetch.NOT_TRANSIENT)})
         self.assertIn("take it out of the survivors list", fetch.NOT_TRANSIENT)
@@ -495,6 +519,77 @@ class Politeness(Fixture):
         fetch.time.sleep = waits.append
         self.addCleanup(setattr, fetch.time, "sleep", lambda s: None)
         return waits
+
+    def ab_board(self, *ns, other_board=False):
+        """An Ashby board list holding the postings record("ashby", n) asks for, for each n."""
+        return json.dumps({"apiVersion": "1", "jobs": [
+            {"id": record("ashby", n)["fetch_key"], "title": f"Example Role {n}", "location": "Remote - Exampleland",
+             "workplaceType": "Remote", "isRemote": True, "descriptionHtml": f"<p>Example role {n}.</p>"} for n in ns]})
+
+    def test_a_board_list_is_asked_for_once_however_many_of_its_postings_are_fetched(self):
+        # ONE board, N postings: one request, one pause, and the count the run reports is the requests made
+        second = "https://api.ashbyhq.com/posting-api/job-board/second-example?includeCompensation=true"
+        recs = [record("ashby", n) for n in range(1, 6)] + [
+            {**record("ashby", n), "board_id": "second-example", "url": f"https://jobs.ashbyhq.com/second-example/{n}",
+             "api_url": second} for n in (6, 7)]
+        self.write(*recs)
+        dry = self.go("--dry-run")[1]
+        self.assertIn("at most 3 request(s) in all", dry)                   # two boards, plus one 429 re-ask for the host
+        self.assertIn("would fetch 7 posting(s) from api.ashbyhq.com", dry)
+        waits = self.sleeps()
+        rc, out = self.go(respond=lambda url: (200, self.ab_board(*(range(6, 8) if "second" in url else range(1, 6))), url))
+        self.assertEqual((rc, self.calls), (0, [recs[0]["api_url"], second]))
+        self.assertIn("requests=2", out)                                     # what went to the network, not one per posting
+        self.assertEqual(len(waits), 2)                                      # a posting read from a held list is not paced
+        for n, r in enumerate(recs, 1):                                      # each posting picked BY ID from its board's list
+            self.assertEqual(self.cached(r)["desc"], f"<p>Example role {n}.</p>")
+        self.assertIn("COMPLETE -- safe to score.", out)
+        # a posting missing from a list already held: not listed (never "closed"), and still no second request
+        for p in self.cache.iterdir():
+            p.unlink()
+        self.calls.clear()
+        self.write(*recs[:3])
+        rc, out = self.go(respond=lambda url: (200, self.ab_board(1, 3), url))
+        self.assertEqual((len(self.calls), "requests=1" in out), (1, True))
+        missing = self.failed()
+        self.assertEqual([(f["kind"], f["attempts"], f["what_to_do"]) for f in missing],
+                         [("retryable", ["the board's list was already read in this run: not asked again", "HTTP200",
+                                         f"not-listed: {adapters.ADAPTERS['ashby'].fetch_miss}"], fetch.NOT_LISTED)])
+        self.assertIn("no longer listed", missing[0]["attempts"][-1])        # the adapter's reason is in the report
+        self.assertNotIn("browser pass to", fetch.NOT_LISTED)
+        self.assertIn("drop it from the survivors list", fetch.NOT_LISTED)
+        self.assertNotIn("closed", json.dumps(missing))
+
+    def test_a_held_board_answer_is_not_a_second_failure_and_a_429_is_never_held(self):
+        recs = [record("ashby", n) for n in range(1, 4)]
+        self.write(*recs)
+        # a failure is held too: the board is asked once, the other postings fail without asking, and one real
+        # failure does not count as "two in a row" against the host
+        rc, out = self.go(respond=lambda url: (503, "", url))
+        self.assertEqual((rc, len(self.calls)), (1, 1))
+        self.assertIn("requests=1", out)
+        self.assertNotIn("failed twice in a row", out)
+        self.assertEqual([f["attempts"][0] for f in self.failed()],
+                         ["HTTP503"] + ["the board's list was already read in this run: not asked again"] * 2)
+        # a 429 is NOT held: the one re-ask reaches the network, and its answer is what the rest are read from
+        self.calls.clear()
+        answers = iter([(429, "", "u", 1)])
+        rc, out = self.go(respond=lambda url: next(answers, None) or (200, self.ab_board(1, 2, 3), url))
+        self.assertEqual((rc, len(self.calls)), (0, 2))
+        self.assertIn("requests=2", out)
+        # a refusal stops the host as always: the board is never asked again, and the rest are refused unasked
+        for p in self.cache.iterdir():
+            p.unlink()
+        self.calls.clear()
+        rc, out = self.go(respond=lambda url: (403, "", url))
+        self.assertEqual((rc, len(self.calls)), (1, 1))
+        self.assertEqual([f["kind"] for f in self.failed()], ["refused"] * 3)
+        # the BOARD's list answering 404 is not a posting that closed: retryable, never gone, and asked once
+        self.calls.clear()
+        rc, out = self.go(respond=lambda url: (404, "", url))
+        self.assertEqual((rc, len(self.calls)), (1, 1))
+        self.assertEqual({f["kind"] for f in self.failed()}, {"retryable"})
+        self.assertTrue(all("not proof the posting closed" in " ".join(f["attempts"]) for f in self.failed()))
 
     def test_a_refusal_stops_the_host_and_the_other_host_goes_on(self):
         recs = [record(n=1), record(n=2), record(n=3), record(n=4, host="second.wd1.myworkdayjobs.com")]

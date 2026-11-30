@@ -56,7 +56,7 @@ from .base import (BY_EYE, HOST_RE, IP_RE, LOCAL, MAX_429, NOT_FLAGGED, READ_LIM
 
 # THE REGISTRY. One module per system, in the order the README's tables list them; a new
 # system adds its module's name here and nowhere else in code.
-SYSTEM_MODULES = ("workday", "oracle", "eightfold", "amazon_jobs", "greenhouse")  # leak-scan: allow
+SYSTEM_MODULES = ("workday", "oracle", "eightfold", "amazon_jobs", "greenhouse", "ashby")  # leak-scan: allow
 
 ADAPTERS = {}
 for _module in SYSTEM_MODULES:

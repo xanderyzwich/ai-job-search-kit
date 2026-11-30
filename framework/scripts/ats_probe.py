@@ -21,8 +21,18 @@ not an answer at all. A board whose list is too large to read in one response AN
 cannot be read whole: it is `partial`, with a `method` that says "too large to read in one
 response", and stays `live`.
 
+A SYSTEM WHOSE POSTING FETCH IS THE BOARD'S LIST (`board_fetch`: Ashby, which has no
+single-posting call). The search's answer IS the list a posting is fetched from, so the probe
+sends ONE request per row: the posting check picks the posting whose id the search's first
+result carries out of that same answer (the module's `remember`, then its `fetch` with the
+memo, which sends nothing). For such a system `yes` means: the search answered from the API
+host over https with a readable list, and a posting taken from it by its id carried what the
+module reads. It does not mean a second, single-posting request worked: there is none.
+
 VALUES OF `browserless`
-  yes            search AND single-posting fetch both worked on last_checked
+  yes            search AND single-posting fetch both worked on last_checked (for a
+                 `board_fetch` system: the search's list answered and the posting was picked
+                 from it by id, one request in all; see above)
   partial        search worked, and the fetch did not, or was not the posting asked for, or
                  the board is too large to read in one response (the method says which)
   blocked        the server refused the SEARCH (401/403).
@@ -247,6 +257,13 @@ def probe_system(ats, row, pause, state=None):
     key = a.first_key(page)
     if not a.usable(key):
         res = fetch_result(page.total, False, method, note="no fetchable id in the search result")
+    elif a.board_fetch:
+        # the search's answer IS the board's list: the posting is picked from it, and no second request is sent
+        memo = {}
+        a.remember(memo, row, page)
+        post = a.fetch(row, {"fetch_key": key}, call=call, memo=memo)
+        res = fetch_result(page.total, post.ok, method, post.status,
+                           (post.why or a.fetch_miss) if post.status == 200 and not post.ok else "")
     else:
         time.sleep(pause)
         fetch_host = host_of(a.fetch_url(row, key)) or host
