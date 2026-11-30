@@ -1014,3 +1014,43 @@ date,company,system,host,event,by,detail
 2026-11-25,Willis Towers Watson,oracle,eedu.fa.em3.oraclecloud.com,probed,probe,yes; oracle hcmRestApi findReqs + ById
 2026-11-25,Wynn Resorts,oracle,wam-iabkey.fa.ocs.oraclecloud.com,probed,probe,yes; oracle hcmRestApi findReqs + ById
 2026-11-25,Yum! Brands,oracle,eczd.fa.us2.oraclecloud.com,probed,probe,yes; oracle hcmRestApi findReqs + ById
+2026-11-30,Airbnb,greenhouse,job-boards.greenhouse.io,probed,probe,unknown -> yes; greenhouse boards-api list + posting; 5 sample title(s) shown to the run; a 200 does not prove the token is this employer's; browser UA
+2026-11-30,AppLovin,greenhouse,job-boards.greenhouse.io,probed,probe,unknown -> yes; greenhouse boards-api list + posting; 5 sample title(s) shown to the run; a 200 does not prove the token is this employer's; browser UA
+2026-11-30,Axon Enterprise,greenhouse,job-boards.greenhouse.io,probed,probe,unknown -> yes; greenhouse boards-api list + posting; 5 sample title(s) shown to the run; a 200 does not prove the token is this employer's; browser UA
+2026-11-30,"Block, Inc.",greenhouse,job-boards.greenhouse.io,probed,probe,unknown -> yes; greenhouse boards-api list + posting; 5 sample title(s) shown to the run; a 200 does not prove the token is this employer's; browser UA
+2026-11-30,Carvana,greenhouse,job-boards.greenhouse.io,probed,probe,unknown -> yes; greenhouse boards-api list + posting; 5 sample title(s) shown to the run; a 200 does not prove the token is this employer's; browser UA
+2026-11-30,Coinbase,greenhouse,job-boards.greenhouse.io,probed,probe,unknown -> yes; greenhouse boards-api list + posting; 5 sample title(s) shown to the run; a 200 does not prove the token is this employer's; browser UA
+2026-11-30,Datadog,greenhouse,job-boards.greenhouse.io,probed,probe,unknown -> yes; greenhouse boards-api list + posting; 5 sample title(s) shown to the run; a 200 does not prove the token is this employer's; browser UA
+2026-11-30,DoorDash,greenhouse,job-boards.greenhouse.io,probed,probe,unknown -> yes; greenhouse boards-api list + posting; 5 sample title(s) shown to the run; a 200 does not prove the token is this employer's; browser UA
+2026-11-30,EQT Corporation,greenhouse,job-boards.greenhouse.io,probed,probe,unknown -> yes; greenhouse boards-api list + posting; 5 sample title(s) shown to the run; a 200 does not prove the token is this employer's; browser UA
+2026-11-30,Everpure,greenhouse,job-boards.greenhouse.io,probed,probe,unknown -> yes; greenhouse boards-api list + posting; 5 sample title(s) shown to the run; a 200 does not prove the token is this employer's; browser UA
+2026-11-30,GoDaddy,greenhouse,job-boards.greenhouse.io,probed,probe,unknown -> yes; greenhouse boards-api list + posting; 5 sample title(s) shown to the run; a 200 does not prove the token is this employer's; browser UA
+2026-11-30,Hasbro,greenhouse,boards.greenhouse.io,probed,probe,unknown -> yes; greenhouse boards-api list + posting; 5 sample title(s) shown to the run; a 200 does not prove the token is this employer's; browser UA
+2026-11-30,KKR & Co.,greenhouse,boards.greenhouse.io,probed,probe,unknown -> yes; greenhouse boards-api list + posting; 5 sample title(s) shown to the run; a 200 does not prove the token is this employer's; browser UA
+2026-11-30,Monster Beverage,greenhouse,job-boards.greenhouse.io,probed,probe,unknown -> yes; greenhouse boards-api list + posting; 5 sample title(s) shown to the run; a 200 does not prove the token is this employer's; browser UA
+2026-11-30,"Okta, Inc.",greenhouse,boards.greenhouse.io,probed,probe,unknown -> yes; greenhouse boards-api list + posting; 5 sample title(s) shown to the run; a 200 does not prove the token is this employer's; browser UA
+2026-11-30,Reddit,greenhouse,job-boards.greenhouse.io,probed,probe,unknown -> yes; greenhouse boards-api list + posting; 5 sample title(s) shown to the run; a 200 does not prove the token is this employer's; browser UA
+2026-11-30,Robinhood Markets,greenhouse,job-boards.greenhouse.io,probed,probe,unknown -> yes; greenhouse boards-api list + posting; 5 sample title(s) shown to the run; a 200 does not prove the token is this employer's; browser UA
+2026-11-30,Take-Two Interactive,greenhouse,job-boards.greenhouse.io,probed,probe,unknown -> yes; greenhouse boards-api list + posting; 5 sample title(s) shown to the run; a 200 does not prove the token is this employer's; browser UA
+2026-11-30,Twilio,greenhouse,job-boards.greenhouse.io,probed,probe,unknown -> yes; greenhouse boards-api list + posting; 5 sample title(s) shown to the run; a 200 does not prove the token is this employer's; browser UA
+2026-11-30,Verisign,greenhouse,boards.greenhouse.io,probed,probe,unknown -> yes; greenhouse boards-api list + posting; 5 sample title(s) shown to the run; a 200 does not prove the token is this employer's; browser UA
+2026-11-30,Airbnb,greenhouse,job-boards.greenhouse.io,confirmed,observed,probe sample titles match the employer: hosting and AirCover claims roles
+2026-11-30,AppLovin,greenhouse,job-boards.greenhouse.io,confirmed,observed,probe sample titles match the employer: ad-tech business development roles
+2026-11-30,Axon Enterprise,greenhouse,job-boards.greenhouse.io,confirmed,observed,probe sample titles match the employer: CEW and corrections sales roles
+2026-11-30,"Block, Inc.",greenhouse,job-boards.greenhouse.io,confirmed,observed,probe sample titles match the employer: SMB account and applied research roles
+2026-11-30,Carvana,greenhouse,job-boards.greenhouse.io,confirmed,observed,probe sample titles match the employer: auto body and automotive technician roles
+2026-11-30,Coinbase,greenhouse,job-boards.greenhouse.io,confirmed,observed,probe sample titles match the employer: crypto exchange privacy and legal roles
+2026-11-30,Datadog,greenhouse,job-boards.greenhouse.io,confirmed,observed,probe sample titles match the employer: Datadog AI Research roles named for the company
+2026-11-30,DoorDash,greenhouse,job-boards.greenhouse.io,confirmed,observed,probe sample titles match the employer: CPG and new verticals account roles
+2026-11-30,EQT Corporation,greenhouse,job-boards.greenhouse.io,confirmed,observed,probe sample titles match the employer: automation technician and Azure platform roles
+2026-11-30,Everpure,greenhouse,job-boards.greenhouse.io,confirmed,observed,probe sample titles match the employer: storage and cloud data services sales roles
+2026-11-30,GoDaddy,greenhouse,job-boards.greenhouse.io,confirmed,observed,probe sample titles match the employer: developer platform and AI ecosystem roles
+2026-11-30,Hasbro,greenhouse,boards.greenhouse.io,confirmed,observed,"probe sample titles match the employer: internships including IT and software, London office"
+2026-11-30,KKR & Co.,greenhouse,boards.greenhouse.io,confirmed,observed,"probe sample titles match the employer: actuarial and AVP/VP technology roles, board named Careers at KKR"
+2026-11-30,Monster Beverage,greenhouse,job-boards.greenhouse.io,confirmed,observed,probe sample titles match the employer: batcher and accounts payable roles
+2026-11-30,"Okta, Inc.",greenhouse,boards.greenhouse.io,confirmed,observed,probe sample titles match the employer: roles naming Okta and Auth0
+2026-11-30,Reddit,greenhouse,job-boards.greenhouse.io,confirmed,observed,probe sample titles match the employer: ads product counsel and analytics roles
+2026-11-30,Robinhood Markets,greenhouse,job-boards.greenhouse.io,confirmed,observed,probe sample titles match the employer: AML and Android engineering roles
+2026-11-30,Take-Two Interactive,greenhouse,job-boards.greenhouse.io,confirmed,observed,"probe sample titles match the employer: procurement, BI and cloud systems roles"
+2026-11-30,Twilio,greenhouse,job-boards.greenhouse.io,confirmed,observed,probe sample titles match the employer: account executive and applications engineer roles
+2026-11-30,Verisign,greenhouse,boards.greenhouse.io,confirmed,observed,probe sample titles match the employer: data center and physical security roles
