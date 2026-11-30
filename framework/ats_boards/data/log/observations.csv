@@ -1054,3 +1054,5 @@ date,company,system,host,event,by,detail
 2026-11-30,Take-Two Interactive,greenhouse,job-boards.greenhouse.io,confirmed,observed,"probe sample titles match the employer: procurement, BI and cloud systems roles"
 2026-11-30,Twilio,greenhouse,job-boards.greenhouse.io,confirmed,observed,probe sample titles match the employer: account executive and applications engineer roles
 2026-11-30,Verisign,greenhouse,boards.greenhouse.io,confirmed,observed,probe sample titles match the employer: data center and physical security roles
+2026-11-30,Gen Digital,ashby,jobs.ashbyhq.com,probed,probe,unknown -> yes; ashby posting-api list + posting from the list; 5 sample title(s) shown to the run; a 200 does not prove the slug is this employer's; browser UA
+2026-11-30,Gen Digital,ashby,jobs.ashbyhq.com,confirmed,observed,"probe sample titles match the employer: data, finance and consumer-insight roles, including its MoneyLion business"
