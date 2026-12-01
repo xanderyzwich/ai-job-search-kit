@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% if page.url == "/" %}ai-job-search-kit{% else %}{{ title }} · ai-job-search-kit{% endif %}</title>
+    <meta name="description" content="A structured workspace for running a job search as a long-running collaboration with an AI assistant.">
+    <!-- avoids a white flash before the stylesheet loads -->
+    <style>html{background:#0b0a08;}</style>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ '/assets/site.css' | url }}">
+    <!-- The main site's theme. Its tokens override the copies compiled into
+         site.css; if this file cannot be loaded, those copies apply. -->
+    <link rel="stylesheet" href="{{ links.theme }}">
+  </head>
+  <body class="flex min-h-screen flex-col font-mono text-fg antialiased">
+    <header class="border-b border-edge bg-raised">
+      <div class="flex items-center justify-between gap-4 border-b border-dashed border-edge px-4 py-1.5 text-[0.7rem] tracking-widest text-muted uppercase">
+        <span class="max-sm:hidden">~/ai-job-search-kit</span>
+        {%- if lastChange %}
+        <a class="whitespace-nowrap text-green hover:text-amber" href="{{ '/changelog/' | url }}">
+          <span class="mr-1 text-[0.6rem]" aria-hidden="true">&#9679;</span>last change {{ lastChange }}
+        </a>
+        {%- endif %}
+      </div>
+      <div class="flex flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
+        <p class="font-semibold whitespace-nowrap">
+          <a class="hover:underline" href="{{ links.home }}" title="Corey McCarty's site"><span class="text-green">corey</span><span class="text-muted">@</span><span class="text-cyan">mccarty.dev</span></a><span class="text-muted">:</span><a class="text-amber hover:underline" href="{{ '/' | url }}">~/ai-job-search-kit</a><span class="text-muted">$</span>
+          <span class="inline-block animate-blink text-amber motion-reduce:animate-none" aria-hidden="true">_</span>
+        </p>
+        <nav class="flex flex-wrap gap-x-5 gap-y-1 text-sm sm:ml-auto" aria-label="Pages">
+          {%- for item in navigation %}
+          <a class="font-medium hover:text-cyan {% if item.url == page.url %}font-semibold text-amber{% else %}text-muted{% endif %}" href="{{ item.url | url }}"{% if item.url == page.url %} aria-current="page"{% endif %}><span class="text-edge" aria-hidden="true">--</span>{{ item.nav }}</a>
+          {%- endfor %}
+        </nav>
+        <nav class="flex gap-4 text-sm" aria-label="Project links">
+          <a class="text-muted hover:text-amber" href="{{ links.repository }}">github<span aria-hidden="true">&nbsp;&#8599;</span></a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="prose mx-auto w-full max-w-4xl flex-1 px-4 py-8">
+      {%- if source == "CHANGELOG.md" %}
+      <p class="fold-controls" hidden>
+        <button type="button" data-fold="open">expand all</button>
+        <button type="button" data-fold="close">collapse all</button>
+      </p>
+      {{ content | foldChangelog | safe }}
+      {%- else %}
+      {{ content | safe }}
+      {%- endif %}
+    </main>
+
+    <footer class="border-t border-edge bg-raised px-4 py-6 text-center text-sm text-muted">
+      <p class="mb-2 text-fg"><span class="text-green">corey</span>@<span class="text-cyan">mccarty.dev</span>:<span class="text-amber">~/</span>$ git clone {{ links.repository }}</p>
+      <p class="flex flex-wrap justify-center gap-x-4 gap-y-1">
+        <a class="text-cyan hover:text-amber" href="{{ links.repository }}">Source on GitHub</a>
+        <a class="text-cyan hover:text-amber" href="{{ links.repository }}/issues">Report an issue</a>
+        <a class="text-cyan hover:text-amber" href="{{ links.repository }}/blob/{{ links.branch }}/{{ source }}">Edit this page</a>
+      </p>
+      <p class="mt-2">A project by <a class="text-cyan hover:text-amber" href="{{ links.home }}">Corey McCarty</a> &middot; MIT &middot; Built with <a class="text-cyan hover:text-amber" href="https://www.11ty.dev/">Eleventy</a></p>
+    </footer>
+    {%- if source == "CHANGELOG.md" %}
+    <script>
+      // Folding works without this script. It adds the expand/collapse
+      // buttons, and opens an entry when a link points into it.
+      (function () {
+        var entries = document.querySelectorAll("details.entry");
+        var controls = document.querySelector(".fold-controls");
+        controls.hidden = false;
+        controls.addEventListener("click", function (event) {
+          var mode = event.target.getAttribute("data-fold");
+          if (!mode) return;
+          entries.forEach(function (entry) { entry.open = mode === "open"; });
+        });
+        function openTarget() {
+          var id = decodeURIComponent(location.hash.slice(1));
+          var target = id && document.getElementById(id);
+          if (!target) return;
+          var entry = target.closest("details.entry");
+          if (entry) { entry.open = true; target.scrollIntoView(); }
+        }
+        window.addEventListener("hashchange", openTarget);
+        // A printed changelog shows every entry.
+        window.addEventListener("beforeprint", function () {
+          entries.forEach(function (entry) { entry.open = true; });
+        });
+        openTarget();
+      })();
+    </script>
+    {%- endif %}
+  </body>
+</html>

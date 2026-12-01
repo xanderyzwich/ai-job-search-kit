@@ -22,6 +22,11 @@ venv/
 framework/ats_boards/data/ats/.lock
 framework/ats_boards/data/ats/*.tmp
 
+# --- Project site (site/): installed packages, and what the build generates ---
+site/node_modules/
+site/_site/
+site/_content/
+
 # --- Editor/OS cruft ---
 *.swp
 *~

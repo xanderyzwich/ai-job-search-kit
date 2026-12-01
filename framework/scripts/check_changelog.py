@@ -7,7 +7,8 @@ there, does not have the repo checked out, and is reading this file on its own
 — for a portfolio-visible repo it is often the only part read in depth. A
 commit message is not a substitute (nobody reads a git log to learn a system's
 reasoning) and neither is a diff, which that reader does not have. The rule is
-that any change to `framework/` or a root doc owes an entry in the same commit.
+that any change to `framework/`, a root doc, the project site (`site/`) or its
+workflow (`.github/`) owes an entry in the same commit.
 
 That rule was enforced by intention until 2026-10-06, when an audit found NINE
 of fourteen framework-touching commits carried none. The misses were not random
@@ -65,7 +66,7 @@ CHANGELOG = ROOT / "CHANGELOG.md"
 # Earlier commits predate it; see the docstring on why they are not chased.
 RULE_START = "2026-10-01"
 # A change to any of these owes an entry.
-PUBLIC = re.compile(r"^(framework/|README\.md|SESSION_INIT\.md|QUICKSTART\.md"
+PUBLIC = re.compile(r"^(framework/|site/|\.github/|README\.md|SESSION_INIT\.md|QUICKSTART\.md"
                     r"|ARCHITECTURE\.md|CLAUDE\.md|AGENTS\.md)")
 COVERS = re.compile(r"<!--\s*covers:\s*([0-9a-f\s]+?)\s*(?:·|-->)")
 # The exemption has to be spelled out, with a reason, in the commit message.

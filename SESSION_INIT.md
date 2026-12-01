@@ -59,6 +59,9 @@ ai-job-search-kit/
 ├── .gitignore             — excludes private/ (which holds private/temp/, the scratch
 │                           directory) and output/; a repo-ROOT temp/ is deliberately
 │                           NOT ignored, so a misplaced scratch file shows in git status
+├── site/                 — the project site (Eleventy); reads README, QUICKSTART,
+│                           ARCHITECTURE and CHANGELOG by name, never private/ or output/
+├── .github/workflows/    — builds site/ and deploys it to GitHub Pages
 │
 ├── framework/             — the reusable system (tracked in git, no personal data)
 │   ├── README.md            the public half's index — routes to skills,

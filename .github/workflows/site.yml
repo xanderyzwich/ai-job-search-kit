@@ -1,0 +1,63 @@
+# Builds the project site from the markdown at the repository root and
+# deploys it to GitHub Pages (https://coreydmccarty.dev/ai-job-search-kit/).
+#
+# Runs on a push to main that touches one of the four pages or site/, and by
+# hand ("Run workflow") to redeploy. The build reads only the files named in
+# site/eleventy.config.js; nothing here reads private/ or output/, which are
+# not in this repository.
+#
+# Pages must be enabled once, by the owner: Settings -> Pages -> Source:
+# GitHub Actions.
+name: Site
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - README.md
+      - QUICKSTART.md
+      - ARCHITECTURE.md
+      - CHANGELOG.md
+      - site/**
+      - .github/workflows/site.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build the site
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      - run: npm ci
+        working-directory: site
+      - run: npm run build
+        working-directory: site
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site/_site
+
+  deploy:
+    name: Deploy the site to GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

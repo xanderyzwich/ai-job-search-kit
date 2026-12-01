@@ -1,0 +1,15 @@
+{
+  "name": "ai-job-search-kit-site",
+  "private": true,
+  "description": "Builds the ai-job-search-kit project site from the markdown at the repository root.",
+  "type": "module",
+  "scripts": {
+    "build": "eleventy",
+    "serve": "eleventy --serve"
+  },
+  "devDependencies": {
+    "@11ty/eleventy": "^3.1.8",
+    "tailwindcss": "^4.3.5",
+    "@tailwindcss/cli": "^4.3.5"
+  }
+}

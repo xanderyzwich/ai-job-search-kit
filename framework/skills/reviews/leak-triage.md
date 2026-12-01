@@ -21,6 +21,8 @@
 | **count without a name** | a measured figure with the identifying name removed that could still point at one board | owner's call: say so, do not decide |
 | **cannot tell** | the sentence is ambiguous | say so and quote the sentence's role, not the content |
 
+**Not a hit, by construction:** in markup and stylesheets (`.njk`, `.html`, `.css`) the scan removes a `class="..."` list and an `@apply` rule before matching (`STYLE_CLASSES` in `leak_scan.py`, added 2026-12-01 when every first-run hit on `site/` was a layout class spelling a one-word employer name). The blind spot that buys: a name placed inside a class attribute, including one a template expression writes there, is not seen. If a template ever builds a class from content, say so in the report.
+
 5. Also check every existing `leak-scan: allow` marker in the scanned files: does the line still read as a technology/vendor mention, or has the sentence drifted into a real mention?
 
 ## Report

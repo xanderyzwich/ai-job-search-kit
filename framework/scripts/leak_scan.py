@@ -21,6 +21,11 @@ uppercased heading, and phrase searches spanning a line break. Each returned
 zero and each zero was read as good news. **A clean result here is only printed
 after a known-positive control has matched.**
 
+WHAT IT READS: framework/ and the root's markdown, plus every file under site/ and
+.github/ (PUBLIC_TRACKED) that git tracks or would add (not ignored), in the text types
+of TRACKED_SUFFIXES. In markup and stylesheets a class list is not
+matched against names (STYLE_CLASSES); the rest of the line is.
+
 Usage: leak_scan.py [--staged]      (--staged scans only files staged in git)
 """
 import re
@@ -32,6 +37,15 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 PRIVATE = ROOT / "private"
 PUBLIC_DIRS = [ROOT / "framework"]
 PUBLIC_ROOT_GLOBS = ["*.md"]
+# Folders scanned through git, tracked files and new files git would add: the project
+# site and its workflow. Asked of git, so installed packages and build output (ignored)
+# are never read. A new public top-level folder belongs here too.
+PUBLIC_TRACKED = ["site", ".github"]
+TRACKED_SUFFIXES = (".md", ".py", ".yml", ".yaml", ".csv", ".js", ".mjs", ".cjs", ".ts",
+                    ".njk", ".css", ".json", ".html", ".svg", ".txt")
+TRACKED_SKIP = {"package-lock.json"}   # third-party package names and hashes only
+MARKUP_SUFFIXES = (".njk", ".html", ".css")
+STYLE_CLASSES = re.compile(r'class="[^"]*"|@apply [^;]*;')
 SKIP = {"CHANGELOG.md"}          # records its own history; see note below
 
 MONEY = re.compile(r"\$\s?\d[\d,]{2,}")
@@ -201,6 +215,10 @@ def files_to_scan(staged):
         fs += [p for p in d.rglob("*") if p.is_file() and p.suffix in (".md", ".py", ".yml", ".csv")]
     for g in PUBLIC_ROOT_GLOBS:
         fs += list(ROOT.glob(g))
+    out = subprocess.run(["git", "ls-files", "--cached", "--others", "--exclude-standard", "--", *PUBLIC_TRACKED],
+                         cwd=ROOT, capture_output=True, text=True).stdout
+    fs += [ROOT / f for f in out.split("\n") if f and f.endswith(TRACKED_SUFFIXES)
+           and Path(f).name not in TRACKED_SKIP and (ROOT / f).is_file()]
     return fs
 
 
@@ -211,6 +229,11 @@ def line_hits(rel, line, pats):
     hits = [m.group(0)[:40] for m in (MONEY.search(line), EMAIL.search(line),
                                       PHONE.search(line)) if m]
     exempt = rel.startswith(NAME_EXEMPT_DIRS)
+    if rel.endswith(MARKUP_SUFFIXES):
+        # A styling class list is vocabulary, not prose: a layout class can spell
+        # an employer's one-word name and still be only a class. Only the class
+        # list goes; the rest of the line (text, links, comments) is still matched.
+        line = STYLE_CLASSES.sub(" ", line)
     for key, rx in pats.items():
         if exempt and not key.startswith(PERSON_PREFIXES):
             continue              # an employer name in the ATS map is the point
@@ -236,6 +259,10 @@ def exemption_control():
         return "control FAILED: a figure was NOT flagged inside the exempt path"
     if not line_hits(inside, "a probe address nobody@probe-domain.invalid", probe):  # leak-scan: allow
         return "control FAILED: an address was NOT flagged inside the exempt path"
+    if line_hits("site/x.njk", '<p class="probe employer">', probe):
+        return "control FAILED: an employer name was flagged inside a styling class list"
+    if not line_hits("site/x.njk", '<p class="x">a probe employer row</p>', probe):
+        return "control FAILED: an employer name in a page's text was NOT flagged"
     if not line_hits("framework/skills/x.md", "a probe employer row", probe):
         return "control FAILED: an employer name was NOT flagged outside the exempt path"
     return None

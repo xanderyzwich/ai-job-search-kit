@@ -6,9 +6,31 @@ generally land after the pattern they describe survived real use. The
 private search data has its own repository and its own history — nothing
 from it appears here.
 
+## 2026-12-01 — A project site, and a changelog people can read
+
+The kit had no way to be shown except the repository itself, and its four root documents are long. **`site/` is now a small Eleventy project** that renders `README.md`, `QUICKSTART.md`, `ARCHITECTURE.md` and this file as a site, built the same way as the owner's other project sites and sharing their theme. Nothing is written for the site by hand: `site/eleventy.config.js` copies the four files, named one by one in `PAGES`, into a generated folder, and a relative link in them goes to the matching page or to the file on GitHub. **The build reads those four files by name and nothing else outside `site/`.** It never globs the repository, so it cannot reach `private/` or `output/`, and the config refuses a page that is not a root-level file. `.github/workflows/site.yml` builds and deploys it to GitHub Pages on a push to `main` that touches one of the four files or `site/`; Pages has to be switched on in the repository's settings once before the first deploy.
+
+**This changelog is folded on the site.** Each entry's heading stays visible and its body opens on a click (a plain `<details>` element, so folding works without JavaScript; a short script adds expand-all and collapse-all, opens an entry when a link points into it, and opens every entry for printing). The newest entry starts open. Each entry gets an id from its date and the first words of its title, so a link to one keeps working. There is no separate index at the top: with the bodies folded, the headings are the index.
+
+**The entries themselves were made easier to read, with only whitespace changed.** Many were one paragraph of several hundred words, the longest over a thousand. A paragraph break now comes before each mid-paragraph bold lead-in and before "Not done here:", and the longest remaining paragraphs were broken where their topic turns. Not one word, mark or heading changed: a check compared the file before and after with whitespace collapsed and found them identical, and a word-level diff shows no changed word. The `covers:` comments that `scripts/check_changelog.py` reads are where they were. The directory trees in `README.md` and `SESSION_INIT.md` list `site/` and the workflow, and `.gitignore` covers the site's installed packages and its two generated folders.
+
+**The leak scan now reads the site.** `scripts/leak_scan.py` looked only at `framework/` and the root's markdown, and only at `.md`, `.py`, `.yml` and `.csv` files, so its full run would never have seen a name typed into the site's layout or the workflow (only `--staged`, which reads whatever is staged, would have). It now also reads every file under `site/` and `.github/` that git tracks or would add, in the text types those folders can hold, asked of git so installed packages and build output (both ignored) are never read, skipping only `package-lock.json`. Its first run there flagged eight lines, every one a layout class in the page markup that spells a one-word employer name, so in markup and stylesheets a `class="..."` list and an `@apply` rule are removed before matching, and nothing else on the line is. Two new control probes prove both halves: a name inside a class list passes, and the same name in a page's text still fires. The leak-triage review skill now names that blind spot. `scripts/check_changelog.py` counts a change to `site/` or `.github/` as one that owes an entry, and the ripple map has a row for the site: the page list, the workflow's paths that repeat it, the CHANGELOG heading form the site parses, and the two guards a new public folder must be added to. `CHANGELOG.md` is published on the site but stays skipped by the leak scan, which that row says.
+
 ## 2026-11-30 — An Ashby adapter: the posting API's board list, which carries every description
 
-Ashby boards were read by hand-written one-off pulls of the public posting API, a method `skills/ats/ashby.md` had recorded since 2026-10-23, while the map could not use it: the one row of `ats_boards/data/ats/ashby.csv` stayed `browserless = unknown` with no check date, because no adapter existed, so no sweep from the map could reach an Ashby board. That was a conversion, not a discovery, so it is now `scripts/ats_adapters/ashby.py`, registered in the package, and the probe, the harvester and the posting fetcher take Ashby boards as they take Greenhouse ones: one whole-board request per board, no keyword search (titles matched locally by whole word), one shared API host (`api.ashbyhq.com`, so a refusal or a second 429 stops every remaining Ashby board), and `identity` `by-eye` because the skill records that a bare slug can answer for an unrelated company. **The skill gained what the adapter needed and did not yet say:** the keys of the posting API's jobs, read from the saved responses of two earlier cross-board pulls (2026-11-20 and 2026-11-23): `id` is a UUID, `location` a string, `jobUrl` carries the org in the employer's own letter case, `descriptionHtml` is plain HTML, `workplaceType` is `Remote`/`Hybrid`/`OnSite`/null, and `isRemote` is true on Hybrid postings too, so it is not read. **No single-posting call is recorded**, and none was invented: the description is in the board list, so a posting is taken by its id from that list. Asked naively that would be one whole-board request per posting (a large board's list runs to megabytes, so 40 survivors on one board would pull it 40 times), so the adapter declares `board_fetch` (a new `base.Adapter` attribute) and `scripts/ats_fetch_postings.py` passes such a system a per-run memo: each board's list is asked for at most once per run, every other posting of it is picked from the answer held, and those postings carry `asked=False` (a new `Posting` field), so they cost no request in the printed `requests=`, no pause and no count toward a host's two-failure stop. A 429 is never held, so the one re-ask still reaches the network; every other answer is held, so no board is asked twice. The dry run's "at most N request(s)" counts one per board for such a system. **The probe** would have sent the same whole-board request twice per row (the search, then the "fetch"); `Adapter.remember` now holds its search answer as the list, so an Ashby probe costs one request, and the probe's header says what `yes` means for such a system (`probe_request` is unchanged). A posting missing from the list is reported as `not-listed`, with the adapter's reason, and its own what-to-do (drop it from the survivors list; a browser pass adds nothing), never as closed; and the fetcher now writes the adapter's reason after every `not-a-posting`, which it used to drop. A 404 of the board list is the board's, not a posting's, so the fetcher files it `retryable`, never `gone` (closed). Every Ashby posting of a board shares one `api_url`, which `--only` accepts and which then selects the whole board; the usage says so. The public posting URL is the posting's own `jobUrl` when it has the documented form for its id, so its employer-cased org matches a tracker's copy for exact-URL dedup; otherwise it is built from the slug. `describe` carries `workplaceType` into the cached posting's `remote`. `publishedAt` is not read as a posting date (it can be a republish date). A 404 from the posting API is declared as not proof the board closed (the API can be dark for a listed board), so the harvester prints marks rather than a probe command, and `skills/ats-board-sweep.md` and the README say to look at the board page before retiring. `scripts/test_ats_boards.py` used Ashby as its example of a system with no adapter; it now uses Lever. Not done here: the README's step 8 (probing `data/ats/ashby.csv` and rebuilding the overviews), which needs the network. Gen Digital's row, the one Ashby row on the map, was then probed `yes` with one request and confirmed by its sample titles. <!-- covers: 00f626e · backfilled 2026-11-30 -->
+Ashby boards were read by hand-written one-off pulls of the public posting API, a method `skills/ats/ashby.md` had recorded since 2026-10-23, while the map could not use it: the one row of `ats_boards/data/ats/ashby.csv` stayed `browserless = unknown` with no check date, because no adapter existed, so no sweep from the map could reach an Ashby board. That was a conversion, not a discovery, so it is now `scripts/ats_adapters/ashby.py`, registered in the package, and the probe, the harvester and the posting fetcher take Ashby boards as they take Greenhouse ones: one whole-board request per board, no keyword search (titles matched locally by whole word), one shared API host (`api.ashbyhq.com`, so a refusal or a second 429 stops every remaining Ashby board), and `identity` `by-eye` because the skill records that a bare slug can answer for an unrelated company.
+
+**The skill gained what the adapter needed and did not yet say:** the keys of the posting API's jobs, read from the saved responses of two earlier cross-board pulls (2026-11-20 and 2026-11-23): `id` is a UUID, `location` a string, `jobUrl` carries the org in the employer's own letter case, `descriptionHtml` is plain HTML, `workplaceType` is `Remote`/`Hybrid`/`OnSite`/null, and `isRemote` is true on Hybrid postings too, so it is not read.
+
+**No single-posting call is recorded**, and none was invented: the description is in the board list, so a posting is taken by its id from that list. Asked naively that would be one whole-board request per posting (a large board's list runs to megabytes, so 40 survivors on one board would pull it 40 times), so the adapter declares `board_fetch` (a new `base.Adapter` attribute) and `scripts/ats_fetch_postings.py` passes such a system a per-run memo: each board's list is asked for at most once per run, every other posting of it is picked from the answer held, and those postings carry `asked=False` (a new `Posting` field), so they cost no request in the printed `requests=`, no pause and no count toward a host's two-failure stop. A 429 is never held, so the one re-ask still reaches the network; every other answer is held, so no board is asked twice. The dry run's "at most N request(s)" counts one per board for such a system.
+
+**The probe** would have sent the same whole-board request twice per row (the search, then the "fetch"); `Adapter.remember` now holds its search answer as the list, so an Ashby probe costs one request, and the probe's header says what `yes` means for such a system (`probe_request` is unchanged). A posting missing from the list is reported as `not-listed`, with the adapter's reason, and its own what-to-do (drop it from the survivors list; a browser pass adds nothing), never as closed; and the fetcher now writes the adapter's reason after every `not-a-posting`, which it used to drop. A 404 of the board list is the board's, not a posting's, so the fetcher files it `retryable`, never `gone` (closed). Every Ashby posting of a board shares one `api_url`, which `--only` accepts and which then selects the whole board; the usage says so.
+
+The public posting URL is the posting's own `jobUrl` when it has the documented form for its id, so its employer-cased org matches a tracker's copy for exact-URL dedup; otherwise it is built from the slug. `describe` carries `workplaceType` into the cached posting's `remote`. `publishedAt` is not read as a posting date (it can be a republish date).
+
+A 404 from the posting API is declared as not proof the board closed (the API can be dark for a listed board), so the harvester prints marks rather than a probe command, and `skills/ats-board-sweep.md` and the README say to look at the board page before retiring. `scripts/test_ats_boards.py` used Ashby as its example of a system with no adapter; it now uses Lever.
+
+Not done here: the README's step 8 (probing `data/ats/ashby.csv` and rebuilding the overviews), which needs the network. Gen Digital's row, the one Ashby row on the map, was then probed `yes` with one request and confirmed by its sample titles. <!-- covers: 00f626e · backfilled 2026-11-30 -->
 
 ## 2026-11-30 — A by-eye identity check may be made by the coordinating session
 
@@ -16,61 +38,195 @@ The map's docs said "a person" compares the sample titles a probe prints before 
 
 ## 2026-11-30 — The Greenhouse adapter reads the posting's description
 
-The Greenhouse adapter declared its `description` `unproven`, so the posting fetcher asked nothing of that system and handed the public posting URLs to `scripts/fetch_jds.py`, whose page read often fails on a branded board (the public page lazy-renders its description or redirects to the employer's own site). A real list and single-posting response was then read on each of 20 boards, and what was seen is recorded, with the date, under "Single-posting fields" in `skills/ats/greenhouse.md`: the list's `jobs`, each posting's numeric `id`, `title` and `location.name`, and `content`, the full description as HTML whose markup the API entity-escapes. `scripts/ats_adapters/greenhouse.py` now declares `description` as `content`, and its `describe` returns that field unescaped once, with the title and location name; `posted` and `remote` stay blank, because `updated_at` is not a posting date. The probe's request, the search, the posting check and the URLs the adapter builds are unchanged (`absolute_url` was seen and is not read). The capability table in `ats_boards/README.md` is re-rendered from the package; the fetcher's tests carry a Greenhouse answer in the recorded shape, and the harvester's tests now hold the unproven-description closing line on the one system still unproven. How often that fallback failed on these boards was not measured before the change. <!-- covers: 4be0ca2 · backfilled 2026-11-30 -->
+The Greenhouse adapter declared its `description` `unproven`, so the posting fetcher asked nothing of that system and handed the public posting URLs to `scripts/fetch_jds.py`, whose page read often fails on a branded board (the public page lazy-renders its description or redirects to the employer's own site). A real list and single-posting response was then read on each of 20 boards, and what was seen is recorded, with the date, under "Single-posting fields" in `skills/ats/greenhouse.md`: the list's `jobs`, each posting's numeric `id`, `title` and `location.name`, and `content`, the full description as HTML whose markup the API entity-escapes.
+
+`scripts/ats_adapters/greenhouse.py` now declares `description` as `content`, and its `describe` returns that field unescaped once, with the title and location name; `posted` and `remote` stay blank, because `updated_at` is not a posting date. The probe's request, the search, the posting check and the URLs the adapter builds are unchanged (`absolute_url` was seen and is not read). The capability table in `ats_boards/README.md` is re-rendered from the package; the fetcher's tests carry a Greenhouse answer in the recorded shape, and the harvester's tests now hold the unproven-description closing line on the one system still unproven. How often that fallback failed on these boards was not measured before the change. <!-- covers: 4be0ca2 · backfilled 2026-11-30 -->
 
 ## 2026-11-25 — A refusal is recorded and never re-asked, every stop says what to do next, and local matching is by whole word
 
-Three reviews of the entry above (standards, ripple, dogfood) found the same thing from three sides: the tools said "a refused request is never sent again" and four documented paths sent one. The posting fetcher filed a refusal under `retryable` and printed "run it again"; the harvester's board issue for a 403 printed a probe command as step 1, which is the same search to the same host minutes later; the probe kept asking a shared API host after a 403 (eight more requests in the reproduction); and the documented fallback, `scripts/fetch_jds.py`, retried a 403 three times per URL and went on to the next URL of the same host (twelve requests for four URLs). The owner made fifteen decisions the same day and this batch applies them. **A refusal is recorded, not re-asked.** A board that answers 401 or 403 now gets the exact `ats_mark.py ... recorded --verdict blocked` line as its next step and no probe command; the probe asks such a board again only when the owner deliberately chooses to, on a later day. In the fetcher a refusal is its own kind of failure, `refused`, counted against the gate and never the subject of "run it again" (the closing lines say not to ask that host again today), and the postings not asked because their host had refused carry it too; the `kind` of a failure is now one of five (`gone`, `unfetchable`, `refused`, `retryable`, `unmatched`) and a test holds every place that lists them to all five. The probe stops a host for the rest of its run after a 401/403 from it or its second 429, leaves the rows it had not asked exactly as they were, and lists them. `fetch_jds.py` returns a 401/403 on the first answer, stops that host for the run, records the rest as not asked, and now reads its own `--failures` file as a URL list (its "re-run with that as the url list" hint used to end in a traceback, or in the keys of a JSON object being fetched as URLs) without re-sending the entries a host refused. **429s are counted per host in all three tools.** On a system whose API is one shared host the harvester counted them per board, so four boards drew four 429s, four thirty-second waits and four re-asks from the host the plan said it would leave alone at the second. **A `yes` needs the posting.** For the one system with a shared API host the probe wrote `yes` when the single-posting answer was any JSON object without an id (an error object at 200), or when either call had landed on another host or on plain http. It now writes `yes` only for a JSON object whose `id` is the id asked for, answered by the API host over https; anything else is `partial` with a `method` that says what was wrong, and a list from another host is not an answer. That system's public posting URL is always built in the one form its skill establishes; it used to be built on whatever host the row carried, an employer's own domain included. **Outcomes, and no silent stop.** `last_outcome` gains `unusable` (a response in another shape, a status that is not an answer, or a response over the read limit), which had been stamped `gone`; `gone` is now only a 404, a 410 or a redirect away. Every stop adds a board issue with a kind, one plain sentence and the right next command, where two kinds of stop used to add none and left a board held back with nothing saying why. A response longer than the read limit is said to be "too large to read in one response" (it was reported as an unexpected shape, and the re-check then demoted a live board to `unknown`, for which the skill's table said "probe it" again, for ever); the probe records such a board as `partial`. Where a system's skill records that a 404 means a wrong board token or an employer that moved, the issue gives the marks to choose from and no probe. The skill's skipped-row table was walked row by row: none now sends a row the probe has already judged back to the probe. A held board's plan line states, in dates, from when a re-check counts, and a run that names a held board is allowed but warned about in the plan. A run in which no board answered exits 1 and no longer ends "next: dedup" over an empty harvest. **Whole-word matching.** Local keyword matching was by substring while every document said "word", so a short term matched inside longer words; it is now by whole word, case ignored, with Unicode-aware boundaries, and says so wherever it is described. The vocabulary report of a whole-board system also lists the titles that matched no word, which are the ones that show what the word list lacks, and a vocabulary pass that only failed no longer takes the board's turn in the order. **Identity.** Each system's capabilities now say whether identity can only be judged by eye; where it can, the probe prints the `ats_mark.py ... confirmed` line with its sample titles, `--list` marks rows nobody has confirmed and a plan that includes one prints a note. It warns and holds nothing back. **Smaller things.** A notes file with two rows for one board (reads took one row and the stamp the other, so the rule chose that board on every run) or a column named twice is refused before any request; a real probe run ends with the `build_ats_index.py` command, because the overview is stale and the validator fails until it is run; the fetcher no longer stores one posting twice after a name collision, a failure and a reorder, names an unmatched `--only` entry on its COMPLETE line, and gives a 200 it could not read its own advice instead of "run it again" for ever; the first-person check catches contractions written with a typographic apostrophe. **The checklist for adding a system** gains what adding the fifth one actually touched and the list did not name (two class attributes every module declares, the re-export and the README renderer a new capability value needs, and a test file that uses named systems as its examples of a system with no adapter), and the package's own docstring points at that checklist instead of carrying a shorter one. **Tests and what they were measured to catch.** The entry above said that of 127 mutations three survived and all were equivalent; a review could not reproduce that and measured 18 survivors of 145, nine of them real gaps. Re-measured here with that review's script before any change: 145 mutants, 127 killed, 18 survived. After this batch, with the script's targets adapted to the rewritten code (127 of the 145 unchanged, 16 adapted, 59 added for the new behaviour): 202 mutants, 199 killed, 3 survived, 0 not applied. The three survivors are ones that review had already set aside as equivalent or covered by a second check (a job id that is not text is coerced before it is tested; an answered attempt on the very day of a sweep; a path option that a second guard also checks); that reading was not re-proved here. `scripts/test_ats_boards.py` has 87 tests, `scripts/test_ats_harvest.py` 137, `scripts/test_ats_fetch_postings.py` 32 and the new `scripts/test_fetch_jds.py` 4: 260 in all, offline. No file under `ats_boards/data/` changed, and no request was made to write any of this: where the description of that one system's posting lives is still unproven, because no real response has been read.
+Three reviews of the entry above (standards, ripple, dogfood) found the same thing from three sides: the tools said "a refused request is never sent again" and four documented paths sent one. The posting fetcher filed a refusal under `retryable` and printed "run it again"; the harvester's board issue for a 403 printed a probe command as step 1, which is the same search to the same host minutes later; the probe kept asking a shared API host after a 403 (eight more requests in the reproduction); and the documented fallback, `scripts/fetch_jds.py`, retried a 403 three times per URL and went on to the next URL of the same host (twelve requests for four URLs). The owner made fifteen decisions the same day and this batch applies them.
+
+**A refusal is recorded, not re-asked.** A board that answers 401 or 403 now gets the exact `ats_mark.py ... recorded --verdict blocked` line as its next step and no probe command; the probe asks such a board again only when the owner deliberately chooses to, on a later day. In the fetcher a refusal is its own kind of failure, `refused`, counted against the gate and never the subject of "run it again" (the closing lines say not to ask that host again today), and the postings not asked because their host had refused carry it too; the `kind` of a failure is now one of five (`gone`, `unfetchable`, `refused`, `retryable`, `unmatched`) and a test holds every place that lists them to all five.
+
+The probe stops a host for the rest of its run after a 401/403 from it or its second 429, leaves the rows it had not asked exactly as they were, and lists them. `fetch_jds.py` returns a 401/403 on the first answer, stops that host for the run, records the rest as not asked, and now reads its own `--failures` file as a URL list (its "re-run with that as the url list" hint used to end in a traceback, or in the keys of a JSON object being fetched as URLs) without re-sending the entries a host refused.
+
+**429s are counted per host in all three tools.** On a system whose API is one shared host the harvester counted them per board, so four boards drew four 429s, four thirty-second waits and four re-asks from the host the plan said it would leave alone at the second.
+
+**A `yes` needs the posting.** For the one system with a shared API host the probe wrote `yes` when the single-posting answer was any JSON object without an id (an error object at 200), or when either call had landed on another host or on plain http. It now writes `yes` only for a JSON object whose `id` is the id asked for, answered by the API host over https; anything else is `partial` with a `method` that says what was wrong, and a list from another host is not an answer. That system's public posting URL is always built in the one form its skill establishes; it used to be built on whatever host the row carried, an employer's own domain included.
+
+**Outcomes, and no silent stop.** `last_outcome` gains `unusable` (a response in another shape, a status that is not an answer, or a response over the read limit), which had been stamped `gone`; `gone` is now only a 404, a 410 or a redirect away. Every stop adds a board issue with a kind, one plain sentence and the right next command, where two kinds of stop used to add none and left a board held back with nothing saying why.
+
+A response longer than the read limit is said to be "too large to read in one response" (it was reported as an unexpected shape, and the re-check then demoted a live board to `unknown`, for which the skill's table said "probe it" again, for ever); the probe records such a board as `partial`. Where a system's skill records that a 404 means a wrong board token or an employer that moved, the issue gives the marks to choose from and no probe.
+
+The skill's skipped-row table was walked row by row: none now sends a row the probe has already judged back to the probe. A held board's plan line states, in dates, from when a re-check counts, and a run that names a held board is allowed but warned about in the plan. A run in which no board answered exits 1 and no longer ends "next: dedup" over an empty harvest.
+
+**Whole-word matching.** Local keyword matching was by substring while every document said "word", so a short term matched inside longer words; it is now by whole word, case ignored, with Unicode-aware boundaries, and says so wherever it is described. The vocabulary report of a whole-board system also lists the titles that matched no word, which are the ones that show what the word list lacks, and a vocabulary pass that only failed no longer takes the board's turn in the order.
+
+**Identity.** Each system's capabilities now say whether identity can only be judged by eye; where it can, the probe prints the `ats_mark.py ... confirmed` line with its sample titles, `--list` marks rows nobody has confirmed and a plan that includes one prints a note. It warns and holds nothing back.
+
+**Smaller things.** A notes file with two rows for one board (reads took one row and the stamp the other, so the rule chose that board on every run) or a column named twice is refused before any request; a real probe run ends with the `build_ats_index.py` command, because the overview is stale and the validator fails until it is run; the fetcher no longer stores one posting twice after a name collision, a failure and a reorder, names an unmatched `--only` entry on its COMPLETE line, and gives a 200 it could not read its own advice instead of "run it again" for ever; the first-person check catches contractions written with a typographic apostrophe.
+
+**The checklist for adding a system** gains what adding the fifth one actually touched and the list did not name (two class attributes every module declares, the re-export and the README renderer a new capability value needs, and a test file that uses named systems as its examples of a system with no adapter), and the package's own docstring points at that checklist instead of carrying a shorter one.
+
+**Tests and what they were measured to catch.** The entry above said that of 127 mutations three survived and all were equivalent; a review could not reproduce that and measured 18 survivors of 145, nine of them real gaps. Re-measured here with that review's script before any change: 145 mutants, 127 killed, 18 survived. After this batch, with the script's targets adapted to the rewritten code (127 of the 145 unchanged, 16 adapted, 59 added for the new behaviour): 202 mutants, 199 killed, 3 survived, 0 not applied. The three survivors are ones that review had already set aside as equivalent or covered by a second check (a job id that is not text is coerced before it is tested; an answered attempt on the very day of a sweep; a path option that a second guard also checks); that reading was not re-proved here.
+
+`scripts/test_ats_boards.py` has 87 tests, `scripts/test_ats_harvest.py` 137, `scripts/test_ats_fetch_postings.py` 32 and the new `scripts/test_fetch_jds.py` 4: 260 in all, offline. No file under `ats_boards/data/` changed, and no request was made to write any of this: where the description of that one system's posting lives is still unproven, because no real response has been read.
 
 ## 2026-11-25 — A fetch gate that cannot say COMPLETE about the wrong thing, a rule that does not re-ask a board that said no, a vocabulary pass, and a fifth adapter
 
-Three reviews of the sweep tooling found two places where the posting fetcher's completion gate could pass on something it had not read, one where the harvester's rule kept going back to a board that had refused it, and a checklist for adding a system that left eleven things unwritten; the owner made four decisions the same day. **The fetcher** (`scripts/ats_fetch_postings.py`) named a cache file by the end of the posting's URL and took the name alone as a hit, so two employers' postings with the same long path shared one file: the second overwrote the first in one run, and across runs was counted cached and scored from the other employer's text, with the gate passing both times. It now compares the `url` inside a cached file with the record's on a hit and again before a write, gives a posting whose name is taken the name plus a short hash of its whole URL, fetches a record that appears twice once, and writes the file name of every posting to `fetch_index.json`. Its gate now knows three kinds of failure: `gone` (404 or 410, the posting closed) and `unfetchable` (a system whose description field is unproven) are listed by name with what to do and are not held against the rate, because running again never heals them; everything else is `retryable` and counted. An `--only` entry that matches no record counts against the gate (a survivors list of ten of which nine match nothing used to end "1/1, COMPLETE"); a `--limit` run ends PARTIAL, never COMPLETE; "run it again" is printed only when something is retryable; a value of the wrong type in a harvest record is a counted failure, not a traceback. For the unfetchable postings it writes `fallback_urls.json`, a plain list that `scripts/fetch_jds.py` takes as it is, which is now the only case in which a map board's postings go to that script. **The harvester's rule** (`--oldest N`) stamped only boards that answered, so a board that refused, was gone or failed stayed at the head of the order and was asked again by every later run. Two columns are added to the instance's notes, `last_attempted` and `last_outcome` (`answered`, `refused`, `gone`, `failed`), stamped for every board a run tried; the order is the later of `last_swept` and `last_attempted`; and a board that refused or was gone is not chosen again until the probe has re-checked it on a later date (the plan lists it as waiting, with the command), while one that only failed is eligible again. A notes file with the older header is read as it is and upgraded under the lock by the first stamp. Every run, named or by rule, now reads and stamps the instance's default notes file unless `--no-notes` is given (a named run used to ignore a board's own terms silently when `--notes` was left out), the default path goes through the boundary guard, a dry run says where a real run will stamp, and a date that cannot be read is treated as never and warned about. **Owner decisions.** (1) The user agent is a browser's: one constant in `scripts/ats_adapters/base.py`, read from `scripts/fetch_jds.py` so the string is defined once, sent by the probe, the harvester and the fetcher. What does not bend is written in the code and pinned by tests: one user agent for the whole run, never switched or varied after a refusal, a CAPTCHA, a login wall or a robots rule, and a refused request is never sent again. Every verdict the probe writes now ends its `method` with `browser UA`; the map's existing verdicts were earned with the earlier script user agent, the README says so, and no data row was edited. (2) The probe is not a step of every sweep: the harvester's first search of a board is the check that it still answers, and the probe is for a board's first proof, a re-check after the harvester reports an issue, and rows past `--max-age-days`. The sweep skill, the pipeline skill, the README and the probe's docstring say the same thing, and the dry run no longer prints a probe-first line for a fresh row. (3) `ats_harvest.py --vocab` is a vocabulary pass for a board's first sweep: one page per word of the instance's own word list, the reported total and the titles on that page per word in `vocab_report.json`, a true request ceiling, a `vocab_on` stamp, and never a write to a board's `terms`. The script holds no words. (4) Greenhouse has an adapter, `scripts/ats_adapters/greenhouse.py`, built by following the README's checklist and fixing the checklist wherever it was incomplete. It encodes only what the system's skill records: the boards API's whole-board list and single posting. Two capability values are new: `local` keyword search (the API has none, so a board is pulled once per run and every term is matched against the titles, never one request per term) and `whole-board` paging. An adapter may now declare its own API host, which replaces the scripts' three hard-coded exceptions for one system by name; because that host is shared, one refusal ends the run for every remaining board, which is kept as the cautious reading. The description field is not named by the skill, so it is `unproven` and the fetcher reads none; a 200 is not identity, so the probe prints sample titles for a person to compare. The 20 existing rows were not edited and are picked up by the probe as they stand. **Also:** the blanket "text in quotation marks is not checked for first person" exemption in `scripts/ats_common.py` is removed (any sentence could be carried into the append-only log by quoting it; every cell of the map and every log detail still passes without it); `ats_probe.py --only` takes `--host`, `--board-id` and `--site` and refuses a name that matches nothing; a plan line and a re-check command name the one board when an employer has several; `--oldest` takes plain digits only. The per-system tables in the tests are gone: the probe's one-row request, the documented request, the pace evidence and the ids are declared in each module and checked for every registered system, so a new system brings its own lines. The seven single mutations the review found alive are killed. (Corrected later the same day: this entry went on to say that of 127 mutations of the logic three survived and all were equivalent. Nothing on disk reproduced that figure, and the next review measured 18 survivors of 145, nine of them real gaps. The entry above this one gives the figures as measured.) `scripts/test_ats_boards.py` has 87 tests, `scripts/test_ats_harvest.py` 120 and `scripts/test_ats_fetch_postings.py` 29: 236 in all, offline.
+Three reviews of the sweep tooling found two places where the posting fetcher's completion gate could pass on something it had not read, one where the harvester's rule kept going back to a board that had refused it, and a checklist for adding a system that left eleven things unwritten; the owner made four decisions the same day.
+
+**The fetcher** (`scripts/ats_fetch_postings.py`) named a cache file by the end of the posting's URL and took the name alone as a hit, so two employers' postings with the same long path shared one file: the second overwrote the first in one run, and across runs was counted cached and scored from the other employer's text, with the gate passing both times. It now compares the `url` inside a cached file with the record's on a hit and again before a write, gives a posting whose name is taken the name plus a short hash of its whole URL, fetches a record that appears twice once, and writes the file name of every posting to `fetch_index.json`.
+
+Its gate now knows three kinds of failure: `gone` (404 or 410, the posting closed) and `unfetchable` (a system whose description field is unproven) are listed by name with what to do and are not held against the rate, because running again never heals them; everything else is `retryable` and counted. An `--only` entry that matches no record counts against the gate (a survivors list of ten of which nine match nothing used to end "1/1, COMPLETE"); a `--limit` run ends PARTIAL, never COMPLETE; "run it again" is printed only when something is retryable; a value of the wrong type in a harvest record is a counted failure, not a traceback. For the unfetchable postings it writes `fallback_urls.json`, a plain list that `scripts/fetch_jds.py` takes as it is, which is now the only case in which a map board's postings go to that script.
+
+**The harvester's rule** (`--oldest N`) stamped only boards that answered, so a board that refused, was gone or failed stayed at the head of the order and was asked again by every later run. Two columns are added to the instance's notes, `last_attempted` and `last_outcome` (`answered`, `refused`, `gone`, `failed`), stamped for every board a run tried; the order is the later of `last_swept` and `last_attempted`; and a board that refused or was gone is not chosen again until the probe has re-checked it on a later date (the plan lists it as waiting, with the command), while one that only failed is eligible again. A notes file with the older header is read as it is and upgraded under the lock by the first stamp.
+
+Every run, named or by rule, now reads and stamps the instance's default notes file unless `--no-notes` is given (a named run used to ignore a board's own terms silently when `--notes` was left out), the default path goes through the boundary guard, a dry run says where a real run will stamp, and a date that cannot be read is treated as never and warned about.
+
+**Owner decisions.** (1) The user agent is a browser's: one constant in `scripts/ats_adapters/base.py`, read from `scripts/fetch_jds.py` so the string is defined once, sent by the probe, the harvester and the fetcher. What does not bend is written in the code and pinned by tests: one user agent for the whole run, never switched or varied after a refusal, a CAPTCHA, a login wall or a robots rule, and a refused request is never sent again. Every verdict the probe writes now ends its `method` with `browser UA`; the map's existing verdicts were earned with the earlier script user agent, the README says so, and no data row was edited.
+
+(2) The probe is not a step of every sweep: the harvester's first search of a board is the check that it still answers, and the probe is for a board's first proof, a re-check after the harvester reports an issue, and rows past `--max-age-days`. The sweep skill, the pipeline skill, the README and the probe's docstring say the same thing, and the dry run no longer prints a probe-first line for a fresh row.
+
+(3) `ats_harvest.py --vocab` is a vocabulary pass for a board's first sweep: one page per word of the instance's own word list, the reported total and the titles on that page per word in `vocab_report.json`, a true request ceiling, a `vocab_on` stamp, and never a write to a board's `terms`. The script holds no words.
+
+(4) Greenhouse has an adapter, `scripts/ats_adapters/greenhouse.py`, built by following the README's checklist and fixing the checklist wherever it was incomplete. It encodes only what the system's skill records: the boards API's whole-board list and single posting. Two capability values are new: `local` keyword search (the API has none, so a board is pulled once per run and every term is matched against the titles, never one request per term) and `whole-board` paging.
+
+An adapter may now declare its own API host, which replaces the scripts' three hard-coded exceptions for one system by name; because that host is shared, one refusal ends the run for every remaining board, which is kept as the cautious reading. The description field is not named by the skill, so it is `unproven` and the fetcher reads none; a 200 is not identity, so the probe prints sample titles for a person to compare. The 20 existing rows were not edited and are picked up by the probe as they stand.
+
+**Also:** the blanket "text in quotation marks is not checked for first person" exemption in `scripts/ats_common.py` is removed (any sentence could be carried into the append-only log by quoting it; every cell of the map and every log detail still passes without it); `ats_probe.py --only` takes `--host`, `--board-id` and `--site` and refuses a name that matches nothing; a plan line and a re-check command name the one board when an employer has several; `--oldest` takes plain digits only.
+
+The per-system tables in the tests are gone: the probe's one-row request, the documented request, the pace evidence and the ids are declared in each module and checked for every registered system, so a new system brings its own lines. The seven single mutations the review found alive are killed. (Corrected later the same day: this entry went on to say that of 127 mutations of the logic three survived and all were equivalent. Nothing on disk reproduced that figure, and the next review measured 18 survivors of 145, nine of them real gaps. The entry above this one gives the figures as measured.) `scripts/test_ats_boards.py` has 87 tests, `scripts/test_ats_harvest.py` 120 and `scripts/test_ats_fetch_postings.py` 29: 236 in all, offline.
 
 ## 2026-11-25 — One module per adapter, a sweep chosen by last sweep date, and every per-system skill in one folder
 
-Three things about the board map's sweep tooling were in the wrong shape for what comes next, which is more systems and regular sweeps. **The adapters were one file.** `scripts/ats_adapters.py` held four systems, their capability table and the shared HTTP manners in 577 lines, and adding a system meant editing that file in three places, a probe wrapper in `scripts/ats_probe.py` and an id list in `scripts/ats_common.py`, with an assertion to catch the three disagreeing. It is now the package `scripts/ats_adapters/`: `base.py` (the one HTTP function, the 429 manners, the redirect and refusal handling, the `Page`, `Posting` and `Adapter` shapes), one module per system (`workday.py`, `oracle.py`, `eightfold.py`, `amazon_jobs.py`, each declaring its adapter, the ids its requests need, its own `capabilities` entry and the name of its skill), and an `__init__.py` whose `SYSTEM_MODULES` line is the registry and which assembles `ADAPTERS`, `CAPABILITIES`, `CAPS` and `ADAPTER_IDS`. Adding a system is one module and one line: `ats_common.ADAPTER_IDS` is now read from the package (one direction only; the package never imports `ats_common.py`, and a test scans for that), and the probe builds its table from the registered adapters instead of a wrapper per system. This is a move, not a change of behaviour: the scripts still say `import ats_adapters`, the requests are the same bytes (the probe's byte-for-byte test and the 183 existing tests pass with no assertion changed; the only edits to them are targets that moved: the tests that replace the shared opener now replace it on `ats_adapters.base`, where `call` reads it, the scan for a switched-off TLS check reads every file of the package, and one test reads the Eightfold skill from its new folder. The package deliberately does not re-export the opener, because a copy replaced on the package would do nothing and the real opener would go to the network). `scripts/build_context_map.py` now indexes a package under `scripts/` as one entry from its `__init__.py` docstring, since a `*.py` glob would have dropped the adapters from the generated tooling index without a word. **The harvester could only be told names.** A session had to pick employers from a list of hundreds, and nothing said which boards had waited longest. `scripts/ats_harvest.py --list` now also reads the instance's board notes and prints each searchable board's `last_swept` and `listings_seen`, sorted the board swept longest ago first with the never-swept ones (no notes row, or a blank `last_swept`) first of all; it works with no notes file, makes no request and writes nothing. `--oldest N` chooses by that order: the N searchable boards (`browserless = yes`, `board_status = live`, checked within `--max-age-days`) swept longest ago, ties broken by company name so the same files always choose the same boards. It is the owner choosing by rule, not an every-row option: N is required, has no default and stops at 50, it cannot be combined with `--company` or `--employers`, excluded employers are left out before the N are counted, and a searchable board whose check is too old is not chosen but counted, with the probe command that refreshes it and the names of those that would have been chosen first. The plan, in a dry run and again in a real run before its first request, prints exactly which boards were chosen and each one's last sweep date, so the dry run is the confirmation step; the request ceiling is computed from the chosen boards as before. `--source <name>` narrows `--list` and `--oldest` to one published list and refuses a name no row carries, listing the ones present. The notes are matched on the map's own key (company, system, host, board id, site), which the stamping already used, so an employer's second board on one system is not hidden by the sweep date of its first. An `--oldest` run always has a notes file (the instance's own by default), because the stamp is what moves a swept board to the back of the order; a run that names its employers still touches notes only when given `--notes`. The report gained `selection`. **The per-system skills were in two folders.** Two vendors' API skills sat in `skills/boards/` beside the job boards and the rest in `skills/ats/`, so "the system's skill" had no one address. `skills/boards/eightfold.md` and `skills/boards/workday-cross-tenant.md` moved to `skills/ats/` under their existing names (the Workday file keeps its name because an instance may already hold a different `ats/workday.md` of its own, about that vendor's forms); `skills/ats/` is now one file per ATS vendor and `skills/boards/` holds only job boards, the surfaces that list many employers' jobs. Each adapter names its skill, and the map's README has a third rendered table that links every searchable system to its adapter module and its skill; "When a system gets an adapter" there is now the per-module steps. An instance's overlay written under its own `skills/boards/` before the move is still read: the two moved skills say so. `scripts/test_ats_harvest.py` gained 15 tests (every module in the package registered and nothing else, every registered system with its capability keys, ids, README rows, module and skill, the package never importing the module that reads it; and for the harvester: never-swept first, a blank or unreadable date as never, the order and its tie-break, N required and bounded, the rule exclusive with naming, an excluded employer not counted, a stale board not chosen and the refresh line, `--source` and an unknown source, two boards of one employer kept apart, `--list` with no notes file, the choice printed before the first request, the ceiling, the rule moving on as boards are stamped, and no request in `--list` or `--dry-run`): `scripts/test_ats_boards.py` 87 tests, `scripts/test_ats_harvest.py` 90, `scripts/test_ats_fetch_postings.py` 21, 198 in all, on stubbed HTTP. Nothing here contacted a board, and no row of the map changed.
+Three things about the board map's sweep tooling were in the wrong shape for what comes next, which is more systems and regular sweeps.
+
+**The adapters were one file.** `scripts/ats_adapters.py` held four systems, their capability table and the shared HTTP manners in 577 lines, and adding a system meant editing that file in three places, a probe wrapper in `scripts/ats_probe.py` and an id list in `scripts/ats_common.py`, with an assertion to catch the three disagreeing.
+
+It is now the package `scripts/ats_adapters/`: `base.py` (the one HTTP function, the 429 manners, the redirect and refusal handling, the `Page`, `Posting` and `Adapter` shapes), one module per system (`workday.py`, `oracle.py`, `eightfold.py`, `amazon_jobs.py`, each declaring its adapter, the ids its requests need, its own `capabilities` entry and the name of its skill), and an `__init__.py` whose `SYSTEM_MODULES` line is the registry and which assembles `ADAPTERS`, `CAPABILITIES`, `CAPS` and `ADAPTER_IDS`. Adding a system is one module and one line: `ats_common.ADAPTER_IDS` is now read from the package (one direction only; the package never imports `ats_common.py`, and a test scans for that), and the probe builds its table from the registered adapters instead of a wrapper per system.
+
+This is a move, not a change of behaviour: the scripts still say `import ats_adapters`, the requests are the same bytes (the probe's byte-for-byte test and the 183 existing tests pass with no assertion changed; the only edits to them are targets that moved: the tests that replace the shared opener now replace it on `ats_adapters.base`, where `call` reads it, the scan for a switched-off TLS check reads every file of the package, and one test reads the Eightfold skill from its new folder. The package deliberately does not re-export the opener, because a copy replaced on the package would do nothing and the real opener would go to the network).
+
+`scripts/build_context_map.py` now indexes a package under `scripts/` as one entry from its `__init__.py` docstring, since a `*.py` glob would have dropped the adapters from the generated tooling index without a word.
+
+**The harvester could only be told names.** A session had to pick employers from a list of hundreds, and nothing said which boards had waited longest. `scripts/ats_harvest.py --list` now also reads the instance's board notes and prints each searchable board's `last_swept` and `listings_seen`, sorted the board swept longest ago first with the never-swept ones (no notes row, or a blank `last_swept`) first of all; it works with no notes file, makes no request and writes nothing.
+
+`--oldest N` chooses by that order: the N searchable boards (`browserless = yes`, `board_status = live`, checked within `--max-age-days`) swept longest ago, ties broken by company name so the same files always choose the same boards. It is the owner choosing by rule, not an every-row option: N is required, has no default and stops at 50, it cannot be combined with `--company` or `--employers`, excluded employers are left out before the N are counted, and a searchable board whose check is too old is not chosen but counted, with the probe command that refreshes it and the names of those that would have been chosen first.
+
+The plan, in a dry run and again in a real run before its first request, prints exactly which boards were chosen and each one's last sweep date, so the dry run is the confirmation step; the request ceiling is computed from the chosen boards as before. `--source <name>` narrows `--list` and `--oldest` to one published list and refuses a name no row carries, listing the ones present.
+
+The notes are matched on the map's own key (company, system, host, board id, site), which the stamping already used, so an employer's second board on one system is not hidden by the sweep date of its first. An `--oldest` run always has a notes file (the instance's own by default), because the stamp is what moves a swept board to the back of the order; a run that names its employers still touches notes only when given `--notes`. The report gained `selection`.
+
+**The per-system skills were in two folders.** Two vendors' API skills sat in `skills/boards/` beside the job boards and the rest in `skills/ats/`, so "the system's skill" had no one address. `skills/boards/eightfold.md` and `skills/boards/workday-cross-tenant.md` moved to `skills/ats/` under their existing names (the Workday file keeps its name because an instance may already hold a different `ats/workday.md` of its own, about that vendor's forms); `skills/ats/` is now one file per ATS vendor and `skills/boards/` holds only job boards, the surfaces that list many employers' jobs.
+
+Each adapter names its skill, and the map's README has a third rendered table that links every searchable system to its adapter module and its skill; "When a system gets an adapter" there is now the per-module steps. An instance's overlay written under its own `skills/boards/` before the move is still read: the two moved skills say so.
+
+`scripts/test_ats_harvest.py` gained 15 tests (every module in the package registered and nothing else, every registered system with its capability keys, ids, README rows, module and skill, the package never importing the module that reads it; and for the harvester: never-swept first, a blank or unreadable date as never, the order and its tie-break, N required and bounded, the rule exclusive with naming, an excluded employer not counted, a stale board not chosen and the refresh line, `--source` and an unknown source, two boards of one employer kept apart, `--list` with no notes file, the choice printed before the first request, the ceiling, the rule moving on as boards are stamped, and no request in `--list` or `--dry-run`): `scripts/test_ats_boards.py` 87 tests, `scripts/test_ats_harvest.py` 90, `scripts/test_ats_fetch_postings.py` 21, 198 in all, on stubbed HTTP. Nothing here contacted a board, and no row of the map changed.
 
 ## 2026-11-25 — A harvester and a posting fetcher sweep the board map, and how each system is asked lives in one module
 
-The map said where a large employer's board is and whether a script can search it, but sweeping it was still done by hand from the README's recipe, and the requests themselves existed only inside the probe. `scripts/ats_adapters.py` now holds, once, how each of the four searchable systems is asked and read (the search request with a term and an offset, the posting fetch, the parsing of a result into title, job id, URL, location and posted date, and the reporting caps that used to be the probe's `CAPS`) plus a `CAPABILITIES` table per system. That table says only what this repository has seen work: no system has a proven server-side location parameter, and one system's keyword search and paging are marked `unproven` because only its one-row request was ever sent; an unproven paging parameter is not sent at all. `scripts/ats_probe.py` uses the module and behaves as before (a new test runs the probe itself against a recording stub and compares the URL and the bytes of the body of its one-row request for all four systems, so neither the row count nor the key order can change unnoticed). `scripts/ats_harvest.py` does the listing harvest, step 3 of the sweep pipeline, for boards in the map (step 2 stays `ats_probe.py --only` on the picked boards on the day; `--max-age-days` is only a backstop behind it): it searches only rows that are `browserless = yes` and `board_status = live` and were checked within `--max-age-days`, for employers the owner names, with terms from a private file (an empty one is refused; a whole-board pull is the explicit `--all`), drops by title level word and skips excluded employers before any posting is fetched (the rules are two new optional profile keys, `role_criteria.level_avoid_words` and `constraints.excluded_employers`, because the existing `level_avoid` is prose for a reader), and writes `harvest.json`, the dropped listings and a report to a private folder. It shares its manners with the probe (an identifying user agent, a pause after every request and never under a system's own floor, a stop on a refusal, TLS never disabled, a capped total reported as a floor) and it never writes to the map: a board that answers 404 or 410, or redirects to another host, is reported as a `board_issues` entry carrying the probe command that re-checks it and the `ats_mark.py` command to run if the re-check agrees. It refuses a terms, notes, employers or output path inside the public repository; that guard moved to `scripts/ats_common.py` and the identifier shares it. The instance's side is a new optional folder, `private/data/ats_boards/` (per-board notes with their own terms and location filter, the default terms, pick lists), whose schema and writer rules are in `CONTRACT.md`; the harvester writes back only the sweep stamps. `skills/ats-board-sweep.md` is the method end to end, the map's README gained "Sweeping from the map" and a capability table that a test compares with the module, and the ripple map has entries for the three scripts and the notes schema. Three reviews of that first version, before any real run, found the manners and the durability thinner than the prose, and the step after the harvest missing; what follows is the version as it stands. A 429 is never retried sooner than its `Retry-After` asks, by the probe either (it used to cap the wait at 60 seconds): the harvester waits a first one out once, for as long as it asks and at least 30 seconds, and stops asking a board at its second 429 of the run, in a row or not, or when one asks for more than two minutes, so the "at most N request(s)" the plan prints counts every re-ask and a test holds it to a board that answers 429 then 200 for ever. A refusal stops the host, not just the row. A redirect to another host is not followed at the HTTP layer and is reported as the board issue, with a follow-up command that is one plain line, safe to paste. A term ends at an empty or a short page, never at the reported total alone, and the report says so when the rows read fall short of that total. The location filter is applied before a job id is taken as seen, so two positions under one requisition number are each judged by place. The three output files are rewritten after every board and the report says `complete: false` until the last one, so an interrupt keeps what finished; a run with nothing to search exits 2 and writes nothing, so its folder stays usable. The notes are stamped board by board under a lock on their folder, from a fresh read, so an edit made during a run (a person's, or another system's harvest) is kept; a new stamp sets `sweep_id` to the run's id or blank and blanks `listings_kept`, which described the sweep before. A `--profile` path that does not exist is refused (only the default profile being absent means no rules), a word list entry that YAML read as a boolean or a number is refused, `--delay` must be a finite number, and each skipped row is printed with what to do next. `--list` prints the rows a script can search, for the owner to pick from. The probe now holds each system to the same floor as the harvester, and that floor is labelled honestly: one figure is a spacing a skill records, the others are the tools' default and no longer described as observed. `scripts/ats_fetch_postings.py` is the step that was missing: it reads `harvest.json` (optionally only the job ids or URLs the coordinator lists after dedup), fetches each posting through the same adapters with the same manners, reads the description only from the field that system's skill establishes (three systems; the fourth is marked `unproven` and is not fetched), and writes a cache named and shaped like `fetch_jds.py`'s with the same completion gate, because `fetch_jds.py` cannot read a JSON posting or a harvest file. A `harvest.json` record now carries the harvest row of `skills/agent-contracts.md` under its own names (`comp` blank, `remote` and `live` `unknown` until the posting is read) beside the fields the fetch needs. The shared check for personal text no longer refuses a quoted nav label or tagline, a numeral after a label word, a host beginning `me.`, or a phone-shaped run of digits inside a URL or id, and every `--detail` the harvester writes into a command is checked against it. The tests of a boundary guard, in all three test files, now run against a temp folder standing in for the repository: two of them wrote into the real tree when the guard they tested was broken. A mutation run over the scripts (one change at a time, 139 changes) leaves 2 unnoticed, both one of a pair of refusals that are each other's backup. Everything was built and tested offline (`scripts/test_ats_boards.py` 87 tests, `scripts/test_ats_harvest.py` 75, `scripts/test_ats_fetch_postings.py` 21, all on stubbed HTTP); no board was contacted, so the field names read from a result row and marked `unproven` in the module, what a `total` does after the first page, and where one system nests its description are still to be confirmed on the first real run and recorded in that system's skill.
+The map said where a large employer's board is and whether a script can search it, but sweeping it was still done by hand from the README's recipe, and the requests themselves existed only inside the probe. `scripts/ats_adapters.py` now holds, once, how each of the four searchable systems is asked and read (the search request with a term and an offset, the posting fetch, the parsing of a result into title, job id, URL, location and posted date, and the reporting caps that used to be the probe's `CAPS`) plus a `CAPABILITIES` table per system.
+
+That table says only what this repository has seen work: no system has a proven server-side location parameter, and one system's keyword search and paging are marked `unproven` because only its one-row request was ever sent; an unproven paging parameter is not sent at all. `scripts/ats_probe.py` uses the module and behaves as before (a new test runs the probe itself against a recording stub and compares the URL and the bytes of the body of its one-row request for all four systems, so neither the row count nor the key order can change unnoticed).
+
+`scripts/ats_harvest.py` does the listing harvest, step 3 of the sweep pipeline, for boards in the map (step 2 stays `ats_probe.py --only` on the picked boards on the day; `--max-age-days` is only a backstop behind it): it searches only rows that are `browserless = yes` and `board_status = live` and were checked within `--max-age-days`, for employers the owner names, with terms from a private file (an empty one is refused; a whole-board pull is the explicit `--all`), drops by title level word and skips excluded employers before any posting is fetched (the rules are two new optional profile keys, `role_criteria.level_avoid_words` and `constraints.excluded_employers`, because the existing `level_avoid` is prose for a reader), and writes `harvest.json`, the dropped listings and a report to a private folder.
+
+It shares its manners with the probe (an identifying user agent, a pause after every request and never under a system's own floor, a stop on a refusal, TLS never disabled, a capped total reported as a floor) and it never writes to the map: a board that answers 404 or 410, or redirects to another host, is reported as a `board_issues` entry carrying the probe command that re-checks it and the `ats_mark.py` command to run if the re-check agrees. It refuses a terms, notes, employers or output path inside the public repository; that guard moved to `scripts/ats_common.py` and the identifier shares it.
+
+The instance's side is a new optional folder, `private/data/ats_boards/` (per-board notes with their own terms and location filter, the default terms, pick lists), whose schema and writer rules are in `CONTRACT.md`; the harvester writes back only the sweep stamps. `skills/ats-board-sweep.md` is the method end to end, the map's README gained "Sweeping from the map" and a capability table that a test compares with the module, and the ripple map has entries for the three scripts and the notes schema.
+
+Three reviews of that first version, before any real run, found the manners and the durability thinner than the prose, and the step after the harvest missing; what follows is the version as it stands. A 429 is never retried sooner than its `Retry-After` asks, by the probe either (it used to cap the wait at 60 seconds): the harvester waits a first one out once, for as long as it asks and at least 30 seconds, and stops asking a board at its second 429 of the run, in a row or not, or when one asks for more than two minutes, so the "at most N request(s)" the plan prints counts every re-ask and a test holds it to a board that answers 429 then 200 for ever. A refusal stops the host, not just the row.
+
+A redirect to another host is not followed at the HTTP layer and is reported as the board issue, with a follow-up command that is one plain line, safe to paste. A term ends at an empty or a short page, never at the reported total alone, and the report says so when the rows read fall short of that total. The location filter is applied before a job id is taken as seen, so two positions under one requisition number are each judged by place.
+
+The three output files are rewritten after every board and the report says `complete: false` until the last one, so an interrupt keeps what finished; a run with nothing to search exits 2 and writes nothing, so its folder stays usable. The notes are stamped board by board under a lock on their folder, from a fresh read, so an edit made during a run (a person's, or another system's harvest) is kept; a new stamp sets `sweep_id` to the run's id or blank and blanks `listings_kept`, which described the sweep before.
+
+A `--profile` path that does not exist is refused (only the default profile being absent means no rules), a word list entry that YAML read as a boolean or a number is refused, `--delay` must be a finite number, and each skipped row is printed with what to do next. `--list` prints the rows a script can search, for the owner to pick from. The probe now holds each system to the same floor as the harvester, and that floor is labelled honestly: one figure is a spacing a skill records, the others are the tools' default and no longer described as observed.
+
+`scripts/ats_fetch_postings.py` is the step that was missing: it reads `harvest.json` (optionally only the job ids or URLs the coordinator lists after dedup), fetches each posting through the same adapters with the same manners, reads the description only from the field that system's skill establishes (three systems; the fourth is marked `unproven` and is not fetched), and writes a cache named and shaped like `fetch_jds.py`'s with the same completion gate, because `fetch_jds.py` cannot read a JSON posting or a harvest file. A `harvest.json` record now carries the harvest row of `skills/agent-contracts.md` under its own names (`comp` blank, `remote` and `live` `unknown` until the posting is read) beside the fields the fetch needs.
+
+The shared check for personal text no longer refuses a quoted nav label or tagline, a numeral after a label word, a host beginning `me.`, or a phone-shaped run of digits inside a URL or id, and every `--detail` the harvester writes into a command is checked against it. The tests of a boundary guard, in all three test files, now run against a temp folder standing in for the repository: two of them wrote into the real tree when the guard they tested was broken. A mutation run over the scripts (one change at a time, 139 changes) leaves 2 unnoticed, both one of a pair of refusals that are each other's backup.
+
+Everything was built and tested offline (`scripts/test_ats_boards.py` 87 tests, `scripts/test_ats_harvest.py` 75, `scripts/test_ats_fetch_postings.py` 21, all on stubbed HTTP); no board was contacted, so the field names read from a result row and marked `unproven` in the module, what a `total` does after the first page, and where one system nests its description are still to be confirmed on the first real run and recorded in that system's skill.
 
 ## 2026-11-25 — No documented board-map command leaves a map its own validator rejects
 
-Three reviews of the restructured board map found the same thing from three sides: the tools and the validator had been hardened separately, so an ordinary, documented command could leave a map the validator then refused, or a change the log did not hold. Each such path is closed, and each has a test. In `scripts/ats_probe.py`, a real non-answer (a refusal, a 404, a response that needs a browser; never a timeout or a certificate failure) from a `live` board now sets `board_status` back to `unverified`, because `live` means a search last answered; a mark made while a probe run is in flight wins (the probe re-reads the row under the lock and leaves alone one that was retired, hand-recorded or given other ids meanwhile); a forced probe of a retired board that still does not answer writes nothing; and an option the probe does not know is refused instead of ignored, so a mistyped `--dry-run` cannot become a real run. In `scripts/ats_mark.py`, everything a filing writes is checked before anything is written (the company name, hosts, ids, the careers URL, one source per employer, one employer per board), an option the action does not use is refused, `recorded` is refused on a retired board and `live` on one that is not retired, a correction clears the confirmation that was about the wrong ids, `--board-id` picks between two boards that differ only there, the folder must already be a folder of working files (the data folder one level up is refused), and a mark is all or nothing: if any write fails, every file is put back as it was. An employer hand-filed as `unidentified` can now be placed later, with a `superseded` log line for the waiting row. The log is now counted rather than consulted for presence: per employer and system, `identified` lines minus the lines that end a row must equal the rows in the file, and a move within one system logs the new board as `identified`, so a row deleted by hand is noticed after such a move and when an employer has two boards on one system (the existing 1,015 lines fit the rule unchanged; no line was rewritten). Log lines put the ids or verdict that were before the free-text detail, so a long detail cannot push them off the end, and text is trimmed after it is cut. The shared check for personal text also catches a currency amount and more first-person wording, runs over the company, URL and id columns as well, and is described as what it is, a net and not proof. The validator checks the log's line endings, company and system name too; its tests now plant one fault at a time, rebuild the overviews, and assert that check's own message, where before most of them passed on the stale-overview message alone (a mutation run that removes one check at a time went from 1 of 29 removals noticed to 29 of 29; the suite went from 60 tests to 87). Every board-map tool answers `--help` without doing anything else, `scripts/build_ats_index.py` takes an optional data folder so a copy can be rebuilt and refuses any other argument (it used to rewrite the real overviews whatever it was given), the folder lock no longer creates a folder and its file is ignored by git, and the README, the two skills that lacked the `board_status` filter, the sweep rule and the ripple map say what the code now does. Left for a later decision: the log still names a board by host only, so it cannot say which of two boards on one host a line is about, and `recorded` still means two things (a hand-recorded verdict, and an employer the identifier could not place).
+Three reviews of the restructured board map found the same thing from three sides: the tools and the validator had been hardened separately, so an ordinary, documented command could leave a map the validator then refused, or a change the log did not hold. Each such path is closed, and each has a test.
+
+In `scripts/ats_probe.py`, a real non-answer (a refusal, a 404, a response that needs a browser; never a timeout or a certificate failure) from a `live` board now sets `board_status` back to `unverified`, because `live` means a search last answered; a mark made while a probe run is in flight wins (the probe re-reads the row under the lock and leaves alone one that was retired, hand-recorded or given other ids meanwhile); a forced probe of a retired board that still does not answer writes nothing; and an option the probe does not know is refused instead of ignored, so a mistyped `--dry-run` cannot become a real run.
+
+In `scripts/ats_mark.py`, everything a filing writes is checked before anything is written (the company name, hosts, ids, the careers URL, one source per employer, one employer per board), an option the action does not use is refused, `recorded` is refused on a retired board and `live` on one that is not retired, a correction clears the confirmation that was about the wrong ids, `--board-id` picks between two boards that differ only there, the folder must already be a folder of working files (the data folder one level up is refused), and a mark is all or nothing: if any write fails, every file is put back as it was. An employer hand-filed as `unidentified` can now be placed later, with a `superseded` log line for the waiting row.
+
+The log is now counted rather than consulted for presence: per employer and system, `identified` lines minus the lines that end a row must equal the rows in the file, and a move within one system logs the new board as `identified`, so a row deleted by hand is noticed after such a move and when an employer has two boards on one system (the existing 1,015 lines fit the rule unchanged; no line was rewritten). Log lines put the ids or verdict that were before the free-text detail, so a long detail cannot push them off the end, and text is trimmed after it is cut.
+
+The shared check for personal text also catches a currency amount and more first-person wording, runs over the company, URL and id columns as well, and is described as what it is, a net and not proof. The validator checks the log's line endings, company and system name too; its tests now plant one fault at a time, rebuild the overviews, and assert that check's own message, where before most of them passed on the stale-overview message alone (a mutation run that removes one check at a time went from 1 of 29 removals noticed to 29 of 29; the suite went from 60 tests to 87).
+
+Every board-map tool answers `--help` without doing anything else, `scripts/build_ats_index.py` takes an optional data folder so a copy can be rebuilt and refuses any other argument (it used to rewrite the real overviews whatever it was given), the folder lock no longer creates a folder and its file is ignored by git, and the README, the two skills that lacked the `board_status` filter, the sweep rule and the ripple map say what the code now does.
+
+Left for a later decision: the log still names a board by host only, so it cannot say which of two boards on one host a line is about, and `recorded` still means two things (a hand-recorded verdict, and an employer the identifier could not place).
 
 ## 2026-11-25 — The board map keeps its history, and a board that disappears is marked, not deleted
 
-The map exists to be swept, and three things made it fragile for that: one row mixed how a board was identified with whether a script can search it, so re-checking one overwrote the other (the evidence for 277 rows had to be reconstructed); a one-off fold deleted a verified board and nothing noticed; and a board that an employer switches off had nowhere to be recorded except a free-text note. Each row now has three parts with separate writers: identity (`identified_on/by`, `confirmed_on/by`, never touched by the probe), board status (`board_status`: `live`, `unverified`, `retired`) and verdict (`browserless` plus `verdict_source`: `probe` or `recorded`). `scripts/ats_mark.py` is the route for everything a person, a browser pass or a sweep learns about one board (filed, corrected, moved, retired, live again, confirmed, refusing scripts, removed); a retired row stays in its file with its verdict cleared and is skipped, and bad input is refused without changing anything. Every change of state adds a line to an append-only log, `ats_boards/data/log/observations.csv` (1,015 lines reconstructed from the existing rows and from the rows an earlier fold replaced; it records what kind of observer saw something, never who was looking). `scripts/validate_ats_boards.py` checks the whole map (columns, vocabularies, ids, duplicates, that each `yes` is earned, stale overviews, and through the log that no row or file has gone missing) and runs at every close. `scripts/ats_common.py` is the single definition of the columns, the vocabularies and which systems have an adapter; writes take a folder lock so a probe run and a mark cannot overwrite each other. 60 offline tests, including one that runs the validator after every kind of mark.
+The map exists to be swept, and three things made it fragile for that: one row mixed how a board was identified with whether a script can search it, so re-checking one overwrote the other (the evidence for 277 rows had to be reconstructed); a one-off fold deleted a verified board and nothing noticed; and a board that an employer switches off had nowhere to be recorded except a free-text note.
+
+Each row now has three parts with separate writers: identity (`identified_on/by`, `confirmed_on/by`, never touched by the probe), board status (`board_status`: `live`, `unverified`, `retired`) and verdict (`browserless` plus `verdict_source`: `probe` or `recorded`). `scripts/ats_mark.py` is the route for everything a person, a browser pass or a sweep learns about one board (filed, corrected, moved, retired, live again, confirmed, refusing scripts, removed); a retired row stays in its file with its verdict cleared and is skipped, and bad input is refused without changing anything.
+
+Every change of state adds a line to an append-only log, `ats_boards/data/log/observations.csv` (1,015 lines reconstructed from the existing rows and from the rows an earlier fold replaced; it records what kind of observer saw something, never who was looking). `scripts/validate_ats_boards.py` checks the whole map (columns, vocabularies, ids, duplicates, that each `yes` is earned, stale overviews, and through the log that no row or file has gone missing) and runs at every close. `scripts/ats_common.py` is the single definition of the columns, the vocabularies and which systems have an adapter; writes take a folder lock so a probe run and a mark cannot overwrite each other. 60 offline tests, including one that runs the validator after every kind of mark.
 
 ## 2026-11-25 — A browser pass placed every employer the script could not
 
-The script left 203 rows unplaced and 76 boards whose tenant name did not match the employer, which a probe cannot vouch for. A browser pass over all of them (a posting's Apply link, board branding, a vendor-scoped web search checked against the vendor's own API, or a DNS alias; each row's `notes` say which) placed every one: no row is `unidentified` now. Four rows held another company's board or a wrong id and were corrected, seven rows were superseded by the system actually in use, two employers listed under two names are kept once, four list constituents the script could not try were added, and a Phenom front end gives way to the system behind it where that was found. The 107 newly filed adapter-backed boards were probed once: 105 answered a search and a posting fetch. The map now holds 519 employers and 311 of them have a board confirmed searchable without a browser (60 of the first hundred, 251 of the S&P set); for a few that board is a regional or subsidiary one, which the row's notes say. Boards a browser saw refuse a script, or whose `robots.txt` disallows scripts, are recorded as such in the row, and `scripts/ats_probe.py` now skips any hand-recorded row unless one is forced by name. The README gained what the pass taught: cheaper kinds of evidence, Workday hosts without a pod number, and the systems that still have no adapter.
+The script left 203 rows unplaced and 76 boards whose tenant name did not match the employer, which a probe cannot vouch for. A browser pass over all of them (a posting's Apply link, board branding, a vendor-scoped web search checked against the vendor's own API, or a DNS alias; each row's `notes` say which) placed every one: no row is `unidentified` now. Four rows held another company's board or a wrong id and were corrected, seven rows were superseded by the system actually in use, two employers listed under two names are kept once, four list constituents the script could not try were added, and a Phenom front end gives way to the system behind it where that was found.
+
+The 107 newly filed adapter-backed boards were probed once: 105 answered a search and a posting fetch. The map now holds 519 employers and 311 of them have a board confirmed searchable without a browser (60 of the first hundred, 251 of the S&P set); for a few that board is a regional or subsidiary one, which the row's notes say.
+
+Boards a browser saw refuse a script, or whose `robots.txt` disallows scripts, are recorded as such in the row, and `scripts/ats_probe.py` now skips any hand-recorded row unless one is forced by name. The README gained what the pass taught: cheaper kinds of evidence, Workday hosts without a pod number, and the systems that still have no adapter.
 
 ## 2026-11-24 — A second published list, and a probe flag for new rows only
 
-No openly licensed list of the Fortune 500 beyond its first hundred could be found (the available datasets carry no licence or are Fortune's own compilation), so the map continues with the S&P 500 constituents from Wikipedia (CC BY-SA 4.0) as a separate `sp500` source, holding only the constituents not already in the first hundred. 417 employers (428 rows, because some run two systems) were identified in nine parallel chunks of fifty and every adapter-backed row was probed once (199 rows, including 20 of the first hundred that had never been probed): 166 of the 417 are confirmed searchable without a browser and 181 rows are unplaced for a browser pass; the first hundred went from 29 to 49 confirmed. Each filed row keeps how it was identified in `notes`, a `source` must be a safe file name, and a board that appeared under two company names was removed. `scripts/build_ats_index.py` now writes one overview per source (`fortune_500.csv`, `sp500.csv`), and `scripts/ats_probe.py` gained `--only-unchecked`, which probes just the rows with no check date so a batch of new rows does not re-contact boards that already have a verdict.
+No openly licensed list of the Fortune 500 beyond its first hundred could be found (the available datasets carry no licence or are Fortune's own compilation), so the map continues with the S&P 500 constituents from Wikipedia (CC BY-SA 4.0) as a separate `sp500` source, holding only the constituents not already in the first hundred. 417 employers (428 rows, because some run two systems) were identified in nine parallel chunks of fifty and every adapter-backed row was probed once (199 rows, including 20 of the first hundred that had never been probed): 166 of the 417 are confirmed searchable without a browser and 181 rows are unplaced for a browser pass; the first hundred went from 29 to 49 confirmed.
+
+Each filed row keeps how it was identified in `notes`, a `source` must be a safe file name, and a board that appeared under two company names was removed. `scripts/build_ats_index.py` now writes one overview per source (`fortune_500.csv`, `sp500.csv`), and `scripts/ats_probe.py` gained `--only-unchecked`, which probes just the rows with no check date so a batch of new rows does not re-contact boards that already have a verdict.
 
 ## 2026-11-24 — A script that identifies each employer's job-board system, in parallel
 
-Identifying which system an employer runs was done one company at a time, by reading a careers page and, when that named nothing, by hand. `scripts/ats_identify.py` does it for a whole list from a homepage: careers link, careers page, one hop to the real jobs site when the careers page is only marketing, a Phenom search-results page, and one posting's Apply link. It is polite by construction (one request per host per interval, `robots.txt` honoured for every path including a redirect's target, a host that refuses twice left alone, a vendor's own pages never fetched, a certificate that will not verify recorded and never bypassed) and it files rows with no verdict, leaving proof to `ats_probe.py`. It was tuned against the first fifty employers, whose answers were already known (`data/identify_validation.csv` records the result per company: 32 of the 40 a script can reasonably place were right, none wrongly placed, the rest weak or missed; in-house systems and employers that refuse a script are counted apart), then run unseen on the next fifty: 28 placed, 22 left for a browser (two of them only weakly identified). That second fifty added 52 rows (30 in system files, because two employers run two systems, and 22 `unidentified`); the map now covers the 100 largest companies, most rows `untested` or `unknown` until probed. Reviewed three times; the reviews' findings (a vendor's pages were fetched, redirects skipped the pacing, a generic robots rule could override this agent's, vendor marketing hosts and substring domain matches could file a wrong system, and the README pointed a personal list at the public folder) are fixed and have offline tests in `scripts/test_ats_boards.py` (run it with `python3 -m unittest`; it makes no network calls).
+Identifying which system an employer runs was done one company at a time, by reading a careers page and, when that named nothing, by hand. `scripts/ats_identify.py` does it for a whole list from a homepage: careers link, careers page, one hop to the real jobs site when the careers page is only marketing, a Phenom search-results page, and one posting's Apply link. It is polite by construction (one request per host per interval, `robots.txt` honoured for every path including a redirect's target, a host that refuses twice left alone, a vendor's own pages never fetched, a certificate that will not verify recorded and never bypassed) and it files rows with no verdict, leaving proof to `ats_probe.py`.
+
+It was tuned against the first fifty employers, whose answers were already known (`data/identify_validation.csv` records the result per company: 32 of the 40 a script can reasonably place were right, none wrongly placed, the rest weak or missed; in-house systems and employers that refuse a script are counted apart), then run unseen on the next fifty: 28 placed, 22 left for a browser (two of them only weakly identified). That second fifty added 52 rows (30 in system files, because two employers run two systems, and 22 `unidentified`); the map now covers the 100 largest companies, most rows `untested` or `unknown` until probed.
+
+Reviewed three times; the reviews' findings (a vendor's pages were fetched, redirects skipped the pacing, a generic robots rule could override this agent's, vendor marketing hosts and substring domain matches could file a wrong system, and the README pointed a personal list at the public folder) are fixed and have offline tests in `scripts/test_ats_boards.py` (run it with `python3 -m unittest`; it makes no network calls).
 
 ## 2026-11-24 — A public map of which large employers' job boards a script can search
 
-Sweeping a job board starts with knowing which system it runs and whether a script can read it without a browser; that had to be rediscovered per employer. `framework/ats_boards/` now holds that for the Fortune 500 employers: one working CSV per job-board system (`data/ats/<system>.csv`, what a sweep reads, so every board of one system is one file) and a single generated overview (`data/fortune_500.csv`: company, system, searchable without a browser, job count, last checked). `scripts/ats_probe.py` is the only writer of the answer columns: a board is `yes` only when an anonymous search AND a fetch of one real posting both worked that day, a refusal is recorded as `blocked` and never worked around, and the query is empty so no search term can reach a public file. `scripts/build_ats_index.py` regenerates the overview. The first batch is the 50 largest companies taken in list order; 29 of them came back `yes` (22 Workday, 3 Oracle, 3 Eightfold, 1 Amazon). Thirteen employers the first page-fingerprint pass could not place were identified by following a posting's Apply link (nine of them in a browser, in under thirty minutes in total), which is the method the README now describes; one employer that runs two systems has a row in each file, and a `front_end` column keeps a marketing site apart from the system behind it. The probe also records a TLS certificate that will not verify as `unknown` with the reason, never disabling verification, and the rest follow in steps. `scripts/leak_scan.py` gained a path-scoped exemption so employer names inside `ats_boards/data/` do not trip the employer-name check, with a control that proves figures, addresses and person names are still caught there.
+Sweeping a job board starts with knowing which system it runs and whether a script can read it without a browser; that had to be rediscovered per employer. `framework/ats_boards/` now holds that for the Fortune 500 employers: one working CSV per job-board system (`data/ats/<system>.csv`, what a sweep reads, so every board of one system is one file) and a single generated overview (`data/fortune_500.csv`: company, system, searchable without a browser, job count, last checked). `scripts/ats_probe.py` is the only writer of the answer columns: a board is `yes` only when an anonymous search AND a fetch of one real posting both worked that day, a refusal is recorded as `blocked` and never worked around, and the query is empty so no search term can reach a public file. `scripts/build_ats_index.py` regenerates the overview.
+
+The first batch is the 50 largest companies taken in list order; 29 of them came back `yes` (22 Workday, 3 Oracle, 3 Eightfold, 1 Amazon). Thirteen employers the first page-fingerprint pass could not place were identified by following a posting's Apply link (nine of them in a browser, in under thirty minutes in total), which is the method the README now describes; one employer that runs two systems has a row in each file, and a `front_end` column keeps a marketing site apart from the system behind it.
+
+The probe also records a TLS certificate that will not verify as `unknown` with the reason, never disabling verification, and the rest follow in steps. `scripts/leak_scan.py` gained a path-scoped exemption so employer names inside `ats_boards/data/` do not trip the employer-name check, with a control that proves figures, addresses and person names are still caught there.
 
 ## 2026-11-23 — The resume builder can export copyable per-field blocks
 
-Application forms often ask for a job's title, company, start date, end date and description in separate boxes, and the plain-text paste export made the owner hand-split every role. A new lane format, `copy_blocks`, writes the paste export as markdown with one fenced code block per field, so a markdown preview offers a copy button on each. It inherits a lane's bullet orders and context lines like the text export, takes an optional `company` key per employer (so a name such as one with internal capitals keeps its case) and an optional top-level `volunteer_export` block that adds the volunteer role from the `community` items. Two safeguards came with it: the LinkedIn character check now counts the whole pasted description in both paste exports (it had left the context line out), and the build warns if a quotation mark reaches the export, because some forms reject them. The export started in the instance's site hook and was promoted here the same day; the document output of the existing lanes is unchanged (checked byte for byte on the rendered document XML). The template, the contract's resume row and the end-of-build message describe it.
+Application forms often ask for a job's title, company, start date, end date and description in separate boxes, and the plain-text paste export made the owner hand-split every role. A new lane format, `copy_blocks`, writes the paste export as markdown with one fenced code block per field, so a markdown preview offers a copy button on each. It inherits a lane's bullet orders and context lines like the text export, takes an optional `company` key per employer (so a name such as one with internal capitals keeps its case) and an optional top-level `volunteer_export` block that adds the volunteer role from the `community` items.
+
+Two safeguards came with it: the LinkedIn character check now counts the whole pasted description in both paste exports (it had left the context line out), and the build warns if a quotation mark reaches the export, because some forms reject them. The export started in the instance's site hook and was promoted here the same day; the document output of the existing lanes is unchanged (checked byte for byte on the rendered document XML). The template, the contract's resume row and the end-of-build message describe it.
 
 ## 2026-11-20 — Stack ranks have a fixed table format, and the caveat column is required
 
-The stack-rank skill described what a row carries but not what the table looks like, and a reply went out as a narrow table with no caveats; the owner had to ask again. The desktop app shows its expand button and side-scroll view only when a table overflows its width, and measured in use a table without caveats (about 150 characters per row) stayed narrow while rows of about 210 characters or more triggered the view. The skill now has a table-format section: the rank goes out both as a table in the reply and as a file sent to the side panel so it can sit beside the owner's browser tabs; the columns are fixed (number, score, company, title, comp, resume, posting link, caveat); the caveat column is required for the mechanical reason above and is never padded; the resume column names the variant the lane calls for. The instance's presentation section points at it rather than restating it.
+The stack-rank skill described what a row carries but not what the table looks like, and a reply went out as a narrow table with no caveats; the owner had to ask again. The desktop app shows its expand button and side-scroll view only when a table overflows its width, and measured in use a table without caveats (about 150 characters per row) stayed narrow while rows of about 210 characters or more triggered the view.
+
+The skill now has a table-format section: the rank goes out both as a table in the reply and as a file sent to the side panel so it can sit beside the owner's browser tabs; the columns are fixed (number, score, company, title, comp, resume, posting link, caveat); the caveat column is required for the mechanical reason above and is never padded; the resume column names the variant the lane calls for. The instance's presentation section points at it rather than restating it.
 
 Follow-up in the same batch, from the three post-change reviews: the skill's "what a row carries" list now maps onto the fixed columns (level and lane ride in the Title cell; requirement and preference ratios in the Caveat cell), `search-apply-ritual.md` no longer asks for ratio columns the table does not have, the recorded incident was dropped from the skill (it lives here), and the width measurement is marked provisional.
 
 ## 2026-11-19 — A copy-and-paste bank for repeated application answers
 
-Short-answer questions recur across applications ("why this company", the hardest project, how you stay current), and each answer had been drafted from scratch and lived only in a chat. In one day nine answers across six employers were drafted from scratch, several leaning on the same two stories with slightly different wording, so a later application could contradict an earlier one without anyone noticing. The contract now describes an optional `private/data/answers/` folder: a `general.md` of form fields and one file per company, every answer in its own fenced block so a markdown preview offers a copy button (the first version, a single file of plain paragraphs, was replaced the same day because plain paragraphs cannot be copied with one click), each fact meant to trace to the experience summary or to an account the candidate gave, which the note on that answer states. A review of twenty claims in the first version found six that went beyond the record, such as a count of failed payments and a claim of having built event-driven delivery, and they were corrected before the file was committed; the review is why the rule says to re-check new answers the same way. The generated data README flagged the file as "not in CONTRACT" as soon as it existed, which is how the missing contract row was caught. The cover-letter skill now says to check the bank before writing an answer, and the ripple map gained a row for a new file or folder at the root of the data folder, and the layout trees name the folder. The general file started out holding more than the owner pastes (name parts, a formatted phone, the resume rule, a list of employer limits that would go stale); the owner cut it to the nine fields they use and the contract now says the owner decides what belongs there.
+Short-answer questions recur across applications ("why this company", the hardest project, how you stay current), and each answer had been drafted from scratch and lived only in a chat. In one day nine answers across six employers were drafted from scratch, several leaning on the same two stories with slightly different wording, so a later application could contradict an earlier one without anyone noticing.
+
+The contract now describes an optional `private/data/answers/` folder: a `general.md` of form fields and one file per company, every answer in its own fenced block so a markdown preview offers a copy button (the first version, a single file of plain paragraphs, was replaced the same day because plain paragraphs cannot be copied with one click), each fact meant to trace to the experience summary or to an account the candidate gave, which the note on that answer states.
+
+A review of twenty claims in the first version found six that went beyond the record, such as a count of failed payments and a claim of having built event-driven delivery, and they were corrected before the file was committed; the review is why the rule says to re-check new answers the same way. The generated data README flagged the file as "not in CONTRACT" as soon as it existed, which is how the missing contract row was caught. The cover-letter skill now says to check the bank before writing an answer, and the ripple map gained a row for a new file or folder at the root of the data folder, and the layout trees name the folder.
+
+The general file started out holding more than the owner pastes (name parts, a formatted phone, the resume rule, a list of employer limits that would go stale); the owner cut it to the nine fields they use and the contract now says the owner decides what belongs there.
 
 ## 2026-11-18 — Board and ATS mechanics promoted; the sweep method written down
 
@@ -225,7 +381,9 @@ identically.
 The distinction has teeth. A sweep of one agency's public board the day before
 had found seven requisitions within two hundred miles and no software among
 them — while a recruiter at that same agency's local office had described a
-live role with a salary attached. **The inventory that mattered was not on the
+live role with a salary attached.
+
+**The inventory that mattered was not on the
 board.** For an internal referral the employer's public listings are the whole
 opportunity; for an agency they are close to irrelevant.
 
@@ -284,11 +442,15 @@ copies into a fresh instance against what is actually in `framework/scripts/`.
 
 The new script was missing from the list, which was expected — it had just been
 written. What was not expected is that `funnel_report.py` was missing too, and
-has been. **Three skills reference it by name.** It works perfectly in the
+has been.
+
+**Three skills reference it by name.** It works perfectly in the
 instance it was written in, because it was created there directly and never
 needed installing.
 
-That is the shape worth recording. **A framework extracted from a living
+That is the shape worth recording.
+
+**A framework extracted from a living
 instance cannot test its own installer by using it** — every gap of this kind
 is invisible precisely where the work happens, and visible only on a machine
 nobody is sitting at. The developed instance has the file; the fresh one gets a
@@ -327,7 +489,9 @@ were fine the whole time.
 The second was that the same bare `except` discarded the status code and the
 exception type. So the cause was a guess, "rate limiting," and the guess then
 shaped the proposed fix: exponential backoff, which is the remedy for a server
-asking you to slow down, designed before anything had been measured. **The
+asking you to slow down, designed before anything had been measured.
+
+**The
 label was dropped when the probe contradicted it and the solution was kept
 anyway** — which is how a remedy outlives the diagnosis that justified it.
 
@@ -354,7 +518,9 @@ location constraint, the comp floor — and a score was explicitly not allowed t
 join it.
 
 Then a synthetic row was fed through the backlog lister: strong on one
-dimension, short on the other. It did not rank low. **It disappeared.**
+dimension, short on the other. It did not rank low.
+
+**It disappeared.**
 
 The lister takes a floor argument and shows what clears it. That floor was set
 when there was one dimension, and a row now ranks on the minimum of the
@@ -363,7 +529,9 @@ at 80, falls under a floor of 100, and is filtered out entirely. The rule said
 the score ranks; the implementation gated on it, through a threshold written
 before the rule existed and never revisited.
 
-That is the whole lesson. **A policy about how a number is used lives in every
+That is the whole lesson.
+
+**A policy about how a number is used lives in every
 place the number is compared, not in the place it is defined.** Nothing in the
 diff looked wrong — the ranking function was correct, the floor was unchanged,
 and the interaction only appears when a row exercises both.
@@ -406,7 +574,9 @@ historical rows still carry the values can leave them; nothing looks.
 Worth separating the two halves, because only one of them was a mistake. The
 proxy was the right call when it was made: it answered a real question with the
 data available, and the alternative was leaving the question unanswerable. What
-would have been wrong is keeping it afterward. **A proxy earns its place by the
+would have been wrong is keeping it afterward.
+
+**A proxy earns its place by the
 absence it covers, and stops earning it the moment that absence is filled** —
 which is easy to miss, because a column that has been correct for months does
 not announce the day it becomes redundant.
@@ -516,7 +686,9 @@ two readings. One formula, applied twice. The bar applies to each dimension
 independently. Ranking is `min()` of the dimensions present, which is selection
 rather than blending: both numbers stay visible and no constant is invented.
 
-Two rules travel with it. **A dimension the posting does not ask about is N/A,
+Two rules travel with it.
+
+**A dimension the posting does not ask about is N/A,
 not zero** — so a history scored before the second dimension existed stays
 comparable and needs no rescoring, because `min()` over one dimension is that
 dimension. And **the score ranks, it never gates.** Gates are a separate
@@ -554,7 +726,9 @@ and which resume it sends. The `lane` column is documented as taking whatever
 values instead of deriving them will go stale the next time this happens.
 
 The general shape is worth naming, because a framework extracted from one
-working instance is especially prone to it. **A count that comes from the
+working instance is especially prone to it.
+
+**A count that comes from the
 instance is not part of the contract.** Two lanes, four boards, three resume
 variants — each of those is a fact about one search, and writing it into the
 schema turns a description into a constraint nobody chose.
@@ -582,7 +756,9 @@ caution against guessing reads as timeless even when its premise has expired.
 
 So: `work_authorization_type` is contracted, with the reasoning attached to the
 key rather than left in a session note. And the general shape is worth naming,
-because this framework is built almost entirely out of written-down warnings. **A
+because this framework is built almost entirely out of written-down warnings.
+
+**A
 warning that something is absent is a claim about current state, not a
 principle.** It has a shelf life, it expires silently when the absence is filled,
 and the file it points at is the only thing that can retire it. Re-read, then
@@ -640,7 +816,9 @@ one file holding two. The split now stated in the row is the one practice had
 already settled on: **the registry says where a board is, and
 `skills/boards/<name>.md` says what goes wrong with it.** A token is a lookup
 and belongs in a table that is appended to; a quirk is a lesson and belongs in
-the file you read before working that board. **A board earns a skill file by
+the file you read before working that board.
+
+**A board earns a skill file by
 being worked, not by being found** — so a row here is cheap and a skill file is
 not, which is the property that keeps the registry worth appending to.
 
@@ -719,7 +897,9 @@ referral findable went unrecorded for all of them.
 The gap showed up as soon as anyone tried to use it. Cross-referencing known
 people against open, un-applied roles ran on nine of twenty-one contacts and
 still surfaced one employer with roughly ten known humans against eight open
-roles, as the strongest referral position in the dataset. **Every unrecorded
+roles, as the strongest referral position in the dataset.
+
+**Every unrecorded
 employer was a result that join could not return.**
 
 The contract now describes a roster file for exactly this: one row per person
@@ -752,7 +932,9 @@ investment on her part."*
 owed nothing" and then invented an obligation in the following clause. When a
 record contradicts itself in one breath, the hedge is usually the error.
 
-This is not a tidiness problem. **A manufactured obligation becomes a queued
+This is not a tidiness problem.
+
+**A manufactured obligation becomes a queued
 message and eventually an unnecessary touch on someone's inbox** — precisely the
 cost that referral etiquette exists to prevent, so inventing one is not the safe
 direction to err in. The skill now asks what the act cost the other person, not
@@ -762,7 +944,9 @@ outranks any inference drawn from how well it worked.
 ## 2026-10-22 — A log that says "followed up" cannot say whether you can follow up again
 
 `communication-logging.md` required the date, the result, the direction of who
-owes what, and the next step. **It never required the CHANNEL**, and two threads
+owes what, and the next step.
+
+**It never required the CHANNEL**, and two threads
 broke on that in a single audit.
 
 One contact read 2nd degree on the professional network and so looked like a
@@ -794,7 +978,9 @@ had not been written yet.
 
 Written and verified against a populated instance, the scan exited non-zero on a
 fresh clone and on a freshly bootstrapped one — because it derived zero name
-patterns and treated that as a broken control. **Both are states every new user
+patterns and treated that as a broken control.
+
+**Both are states every new user
 passes through**, and the same blind spot that had already produced three
 defects in the generators that morning.
 
@@ -811,13 +997,17 @@ report.
 
 All three paths were proved rather than reasoned about: clean exits 0, findings
 exit 1, broken derivation exits 2, and a real name planted in a public file is
-still caught on the populated instance. **The rule written four commits earlier
+still caught on the populated instance.
+
+**The rule written four commits earlier
 — a zero is not an answer until the check has proved it can fire — applied to
 the check that enforces it.**
 
 ## 2026-10-20 — Five checks returned zero, and every zero was read as good news
 
-A day of moving files produced a pattern worth naming. **Every check that can
+A day of moving files produced a pattern worth naming.
+
+**Every check that can
 report "nothing found" can also report it because the check is broken, and the
 two are identical in the output.** Five times in one session:
 
@@ -842,7 +1032,9 @@ unless a known-positive control matched first.**
 
 It caught two real leaks in its own first hour, both written by its author: a
 real salary band in its docstring, and a real employer and a real contact used
-as illustrative examples in a public comment. **A scan that cannot catch its own
+as illustrative examples in a public comment.
+
+**A scan that cannot catch its own
 author is not a scan.**
 
 It also had the exact failure it exists to prevent: a planted real surname
@@ -853,7 +1045,9 @@ same commit writes down.
 
 Separately, the same sweep found an installed script that had drifted from its
 canonical framework copy, pointing at a ledger that had been moved hours
-earlier. **That is the second installed-copy drift in one day**, both missed by
+earlier.
+
+**That is the second installed-copy drift in one day**, both missed by
 a ripple rule that has said "re-copy after an upstream change" for weeks. A rule
 missed twice in a day by the person who wrote it is a rule that needs a check,
 so the linter now diffs every installed copy against its source. The conclusion
@@ -865,7 +1059,9 @@ rule.**
 <!-- covers: 56556f8 · backfilled 2026-10-20 -->
 
 Adding the method-travels placement test to the maintenance skill put that file
-at 451 lines against the 450-line advisory it applies to every other skill. **A
+at 451 lines against the 450-line advisory it applies to every other skill.
+
+**A
 rule about keeping files loadable, breaking the limit in the act of being
 written.**
 
@@ -879,14 +1075,18 @@ is exactly how an advisory stops being read.
 Decomposing a 728-line call-prep skill turned up a section that passed the
 skill-vs-data test and was still in the wrong place. Its question bank held two
 things at once: a list of likely questions sourced from third-party guides for
-ONE employer, and a rubric for what a senior loop is actually scoring. **Both
+ONE employer, and a rubric for what a senior loop is actually scoring.
+
+**Both
 are method — nobody but the reader executes either** — so the first test said
 leave them.
 
 The second test separates them. The rubric travels to every interview there will
 ever be. The question list is research about one company's hiring process, it
 belongs in that company's brief beside everything else known about them, and it
-goes stale the moment that thread closes. **The tell is a proper noun in a
+goes stale the moment that thread closes.
+
+**The tell is a proper noun in a
 rule:** when a sentence of method cannot be written without naming a specific
 employer, board or platform, it is usually research wearing method's clothes.
 
@@ -897,7 +1097,9 @@ reader and nobody updates it when that company's process changes.
 
 The same decomposition found a STAR story written into a skill, four sections
 along from where that was being looked for, and a spent one-off exception
-occupying half of a gate rule that is read on every scoring run. **Three
+occupying half of a gate rule that is read on every scoring run.
+
+**Three
 different wrong-file problems in one afternoon, each invisible until something
 forced a read of the file as a whole.**
 
@@ -911,7 +1113,9 @@ that loads this pays for all of it.
 and the biggest single section, but the skill's `Load when` is dominated by
 "changing the system itself" — which always needs the ripple map. Splitting it
 out would have produced two files that are always loaded together plus a pointer
-to follow, which is worse than one file. **Size is not a concern boundary.**
+to follow, which is worse than one file.
+
+**Size is not a concern boundary.**
 
 The audits are. The same `Load when` has a third clause — "auditing whether the
 docs still match reality" — and that is a different MOMENT: this file is read
@@ -937,7 +1141,9 @@ was when compressed into a trigger line.
 
 Everything had been exercised against the working instance, which has
 twenty-one contact records, sixty company briefs and a year of accumulated
-state. **Nothing had been run against an empty one**, and a public framework's
+state.
+
+**Nothing had been run against an empty one**, and a public framework's
 entire purpose is working for someone who has none of that. Three defects, all
 invisible from inside a populated repo:
 
@@ -990,7 +1196,9 @@ decides; what the index must not do is pick the interval.
 
 The split immediately exposed a data problem it cannot fix: four contacts sit in
 the waiting section at 78 to 91 days with a `next_action` reading "decide
-whether to check in". **The record says they owe the move while the action says
+whether to check in".
+
+**The record says they owe the move while the action says
 the candidate does.** At three months that is not waiting, it is a dropped
 thread wearing the wrong label — and it was invisible while everything shared
 one bucket.
@@ -1119,7 +1327,9 @@ something that did not yet exist.
 
 A reference check was folded into the skill linter on 2026-10-06. It scans
 `framework/skills/` and `private/skills/` and nothing else — and data files hold
-as many cross-references as skills do. **The check went in on the same day a
+as many cross-references as skills do.
+
+**The check went in on the same day a
 skill was dissolved into five successors, and could not see a single one of the
 pointers that dissolution left behind.** They sat dead for fourteen days.
 
@@ -1148,7 +1358,9 @@ checker, because the noise buries the real findings.
 dead links.** Two topics referenced through the dissolved skill — a
 Private-Use-Area glyph corruption, and an alignment register with an explicit
 employer avoid-list — were checked against every successor. The first survived
-intact under a different heading. **The second exists nowhere in the
+intact under a different heading.
+
+**The second exists nowhere in the
 repository.** A live company brief still says that register governs an open
 ethical question and "has not been run against this company yet", pointing at a
 mechanism that no longer exists. A broken link is cheap; a decomposition that
@@ -1194,7 +1406,9 @@ and five root files with no row in CONTRACT at all, plus the dashboard directory
 itself — documented only through its children. All seven are now documented.
 
 Two defects in the generator, both found by reading its first output rather than
-trusting it. **A directory with no row of its own silently inherited a child
+trusting it.
+
+**A directory with no row of its own silently inherited a child
 file's description**: the dashboard was reported as "GENERATED from
 job_tracker.csv", which is true of one file inside it and false of the
 directory. A generated index that produces a plausible wrong answer is worse
@@ -1207,7 +1421,9 @@ excluded from the scan and then compared against it.
 Moving the rendered views into their own directory fixed the symptom and left
 the cause. The data layer still held forty-odd loose files, and the ten that are
 read most sessions — what is open, who is owed, the narrative log — sat
-alphabetically among thirty that are written once and never touched again. **A
+alphabetically among thirty that are written once and never touched again.
+
+**A
 directory nobody can browse is a directory nobody browses**, and this one gets
 browsed from a phone in the evening, which is the least forgiving reading
 environment there is.
@@ -1232,7 +1448,9 @@ would mirror the filesystem, and `ls` already answers that.
 missed**, and then two more after the first fix. The greps missed them because
 the same path appears with different prefixes and quoting across skills
 (`../data/`, `../../data/`, backticked, templated with a placeholder), and a
-pattern tuned to one form silently returns nothing for the others. **A reference
+pattern tuned to one form silently returns nothing for the others.
+
+**A reference
 checker that resolves paths finds what a text search cannot**, and the only
 honest loop is to run it, fix, and run it again until it is clean rather than to
 declare the scan complete.
@@ -1248,7 +1466,9 @@ is where the search actually gets read in the evening, it is the difference
 between a view existing and a view being used.
 
 They move to `data/dashboard/`: calendar, contact index, funnel report,
-application history. **A web view renders `README.md` on opening a directory**,
+application history.
+
+**A web view renders `README.md` on opening a directory**,
 so that folder now greets its reader with a menu rather than a listing — and
 that README is GENERATED BY SCANNING THE DIRECTORY, never from a list. A
 hand-kept index of generated files is a mirror of a filesystem, and this kit has
@@ -1284,7 +1504,9 @@ case got exercised at all.
 ## 2026-10-20 — Four generated views, and not one of them said who it was for
 
 Every generated view in the kit carried a header explaining how it was built
-and warning against editing it. **Not one named its reader.** That omission is
+and warning against editing it.
+
+**Not one named its reader.** That omission is
 what put a calendar built for phone-reading into a gitignored directory, and
 then — once the mistake was visible — nearly moved a view that belongs there
 out of it, on the reasoning that the two were the same kind of thing. They are
@@ -1307,7 +1529,9 @@ about tidiness, and it is only obvious in hindsight which one it was.
 
 The calendar was written to the instance's `temp/` directory, alongside the
 other generated views, because that is where generated views had always gone.
-`temp/` is gitignored. **So the one view built to answer "what is coming" was
+`temp/` is gitignored.
+
+**So the one view built to answer "what is coming" was
 the one view that could not be read anywhere except the machine that produced
 it** — and the search it serves is checked from a phone, through a web view of
 the repository, in the evening when that machine is off.
@@ -1336,7 +1560,9 @@ audience disguised as a decision about tidiness.
 
 The calendar's first real render flagged a conflict between a 10:30 call and
 "next weekly review" on the same Friday. The weekly review is run and stamped by
-the daily-log tool at that day's close. **It was never the candidate's task, it
+the daily-log tool at that day's close.
+
+**It was never the candidate's task, it
 occupies no time, and it cannot collide with anything** — but it sat in the same
 list as a booked call, under a warning symbol.
 
@@ -1353,7 +1579,9 @@ already carries `anchor: friday` and a `last_run` stamp, and the tool computes
 dueness from them. A prose line saying "next weekly review is Friday" restates a
 computed fact and is wrong the first week nobody edits it — the exact mirror
 this kit's rules forbid, introduced the same morning by reformatting that line
-so the parser would read it instead of deleting it. **Making a mirror
+so the parser would read it instead of deleting it.
+
+**Making a mirror
 machine-readable is not the same as removing it.**
 
 The calendar now computes ritual dates from the stamp file and renders them in a
@@ -1388,7 +1616,9 @@ about it looks wrong.
 The calendar renders at session start, which is correct for reading it and
 wrong for the case it was built for. Someone moves a meeting, the block line is
 corrected in the same edit as the log — and the view keeps showing the old day,
-under a generation stamp that makes it look current, until the next open. **A
+under a generation stamp that makes it look current, until the next open.
+
+**A
 stale view that announces its own freshness is worse than no view**, and
 rescheduling is the single most likely thing to produce one.
 
@@ -1397,7 +1627,9 @@ It costs under a second.
 
 The same pass found the instance's screen-prep skill still sending every new
 due-date to the open-items file, which stopped being true the moment thread
-dates moved into blocks. **That is the second stale pointer this narrowing has
+dates moved into blocks.
+
+**That is the second stale pointer this narrowing has
 produced**, after the completeness check, and both were found by grepping for
 the old destination rather than by reading the diff — which is the argument for
 the ripple map entry carrying a grep target rather than a file list.
@@ -1408,7 +1640,9 @@ Dogfooding the schedule block the same day it landed: copying
 `templates/contact_record.md` the way its own header says to produces a file
 whose block already contains a worked example. The renderer read it and the
 calendar showed a commitment named "Full Name" with a stage-three assessment
-against a company that has no thread. **The one view built to be trusted about
+against a company that has no thread.
+
+**The one view built to be trusted about
 what is committed was the easiest place in the system to inject something that
 was never agreed.**
 
@@ -1438,7 +1672,9 @@ where the next event is a single call, and it silently fails the moment a real
 process starts: a four-stage interview round with an assessment deadline running
 beside it has no honest representation in one field. The soonest date hides the
 rest, rescheduling one leg rewrites the field another leg owns, and a deadline
-has no counterparty slot at all. **Three different kinds of date — a commitment
+has no counterparty slot at all.
+
+**Three different kinds of date — a commitment
 someone else is holding, a deadline that expires, and a follow-up you imposed on
 yourself — were collapsed into one, and the collapse is what lost them.**
 
@@ -1448,7 +1684,9 @@ colon so that a public framework does not acquire a dependency for fifteen lines
 of parsing. Probing one with a list showed three failures in four lines: the
 undated item vanished (no colon to split on), a `08:30` timestamp became a key
 named `- 2026-11-04 08`, and the list key itself read as present-but-empty —
-which several readers treat as MEANINGFUL. **A fully booked schedule parsed as
+which several readers treat as MEANINGFUL.
+
+**A fully booked schedule parsed as
 nothing scheduled**, which is the worst available direction to fail in, and all
 of it silent.
 
@@ -1461,7 +1699,9 @@ one most likely to be forgotten and a scalar cannot represent it at all.
 
 `build_contact_index.py` gained a second output, `calendar.md`: overdue first,
 then this week, then upcoming, then the undated-but-sequenced stages that a
-chronological view has nowhere to put. **A line that does not match the grammar
+chronological view has nowhere to put.
+
+**A line that does not match the grammar
 is printed under `DIDN'T PARSE` rather than dropped** — the property the
 frontmatter could not offer, and the whole reason the schedule is a body block.
 One script with two outputs rather than two scripts, because two parsers reading
@@ -1511,7 +1751,9 @@ frontmatter is the cheap read — who owed whom, when they were last spoken to,
 what was supposed to happen next — and is usually enough. The log is for when
 the message is ambiguous, cold, or surprising.
 
-It also says what writing in light of that means. **If the new entry agrees with
+It also says what writing in light of that means.
+
+**If the new entry agrees with
 the file, do not restate it.** If it contradicts, say so explicitly and date the
 thing being superseded, because a silent overwrite destroys the provenance that
 makes a record worth trusting and leaves the next reader unable to tell a
@@ -1542,14 +1784,18 @@ for anyone cloning the kit.
 readers rather than files.** A contact index had been built, wired into session
 start, documented in a contract, described in a template and written up in a
 changelog entry. It is generated every morning and prints a line saying where it
-is. **And no skill told anyone to read it** — including the always-loaded
+is.
+
+**And no skill told anyone to read it** — including the always-loaded
 session manual, which is the one file whose entire job is saying what happens at
 the start of a session.
 
 That is the repository's own documented failure mode, reproduced exactly: a
 session generates an index, prints one line, and forgets it exists. The skill
 map has a counter-measure for this, a deliberate "READ IT" in the session
-banner, written after that failure was measured once. **The new index was given
+banner, written after that failure was measured once.
+
+**The new index was given
 the generator and not the instruction.**
 
 The session manual now says to read it, and says why in the terms that make it
@@ -1573,7 +1819,9 @@ that the two most serious rules had both been broken quietly.
 repository exists on one promise: that someone could clone it without ever
 seeing a name, a salary figure, or a company from the original search. Both
 breaches were in worked examples — a line of narrative in a skill and a sentence
-in a template — written while explaining how something should be recorded. **The
+in a template — written while explaining how something should be recorded.
+
+**The
 boundary does not bend for illustrations.** Both were replaced with "the
 candidate", and a scan of every framework file and root document now comes back
 clean.
@@ -1589,7 +1837,9 @@ that builds it.
 
 **Every structural check had passed throughout.** The skill linter was clean,
 the changelog check reported no uncovered commits, and the new tooling ran
-correctly. **None of them can see a missing entry in a contract, and none of
+correctly.
+
+**None of them can see a missing entry in a contract, and none of
 them can see a name inside a sentence about something else.** This is the same
 shape as the earlier finding that a correct rule behind the wrong trigger is
 invisible to tooling: the automated checks verify what is written, not what is
@@ -1612,7 +1862,9 @@ companies, and the answer turned out to be sitting in the record already. A
 recruiter had handed over **nine personal introductions** on a single day in
 July, each vouched for by name. Three months later: one had produced an
 application, and the thread that followed became one of those nine advances.
-The other eight had not been touched. **One of them had held a call, offered to
+The other eight had not been touched.
+
+**One of them had held a call, offered to
 send roles weekly whether or not they fit, and said to text him directly** —
 and that invitation had gone eighty-five days unanswered.
 
@@ -1706,7 +1958,9 @@ actually happens: **a communication lands or goes out.** That is also the
 sentence the owner says out loud at the start of half these sessions — "I have
 some comms to log" — which had no procedure attached to it at all.
 
-The skill carries one rule that is worth more than the checklist. **After every
+The skill carries one rule that is worth more than the checklist.
+
+**After every
 communication, say which of three things is now true: they owe us, we owe them,
 or nobody owes anybody.** The third has to be written down, because a thread at
 rest that is not recorded as at rest reads as waiting on the other party
@@ -1722,7 +1976,9 @@ task.
 to write the same paragraph five times.** The files hold different SLICES of one
 event, not the same slice repeated: the role facts belong to the application
 record, the relationship facts to the contact record, and the fast-scanned state
-files get a line and a link rather than a story. **The test is one question —
+files get a line and a link rather than a story.
+
+**The test is one question —
 would deleting this sentence from here lose anything that cannot be recovered
 from its owner?** If not, it is a second competing source rather than a mirror,
 and the stale copy is the one that gets believed, because it lives in the file
@@ -1730,7 +1986,9 @@ everyone opens first.
 
 The common hard case is a single communication that is both — a recruiter
 relaying a decline is news about a requisition and news about a person at the
-same time. **Split it rather than telling it twice**, and have each half link to
+same time.
+
+**Split it rather than telling it twice**, and have each half link to
 the other. This was written after the author produced exactly that duplication
 on the day the rule was drafted, with the same decline narrative appearing in
 four files; three of them were trimmed to pointers afterwards.
@@ -1803,7 +2061,9 @@ assessment.**
 
 The maintenance skill now carries that test, because every structural check the
 repository owns had passed. Lint was clean, the header contract held, the
-routing resolved. **Nothing mechanical can distinguish a file an agent loads
+routing resolved.
+
+**Nothing mechanical can distinguish a file an agent loads
 from a file a human loads; only the question of who acts can.**
 
 There is a practical cost to getting it wrong, which is the reason to ask early:
@@ -1846,7 +2106,9 @@ of eight real applications found the case where reading back is not enough.
 On one ATS, four of four forms accepted a programmatic value into a custom
 select widget. The widget displayed the chosen option. Reading the field back
 returned the correct value. The form still flagged it as required and empty at
-submit, until the human re-selected it by hand. **Nothing available to the agent
+submit, until the human re-selected it by hand.
+
+**Nothing available to the agent
 could detect this** — only an actual submit attempt reveals it, and the agent
 never submits.
 
@@ -1943,7 +2205,9 @@ The harvest role's load list named the contracts, the browser rules, the
 constraints and the board's own file. It did not name the skill holding the
 rule that a board's title vocabulary must be mapped before a query is narrowed
 — that rule lived with board PRIORITY, which is the coordinator's question, not
-the harvester's. **The first real sweep would have queried a board with a single
+the harvester's.
+
+**The first real sweep would have queried a board with a single
 keyword against titles that may not use that word**, which is the exact failure
 the vocabulary rule exists to prevent, reintroduced by filing the rule under the
 wrong reader.
@@ -2264,7 +2528,9 @@ because every one of those would be a mirror of something generated or owned
 elsewhere. Being public-safe, it ships with the framework, so a fresh clone gets
 an agent that can orient itself.
 
-Two related fixes. **Scripts are now discovered the way skills are** — the
+Two related fixes.
+
+**Scripts are now discovered the way skills are** — the
 generated context map indexes them from each script's first docstring line,
 exactly as skills are indexed from their `Load when:` headers, replacing a
 hand-maintained list that went stale the day two scripts were added.
@@ -2305,7 +2571,9 @@ with a fixed note convention, so the answer is recorded either way — recording
 that was checked from one nobody looked at.
 
 The guardrail is the part worth stating, because it is counterintuitive and it
-comes from outcomes rather than instinct. **Degree of connection is not the
+comes from outcomes rather than instinct.
+
+**Degree of connection is not the
 signal.** On one real search, every human-sourced interview came from someone
 who knew the candidate BEFORE the search began — a community they belonged to,
 a former manager, a recruiter who had placed them — and no connection made
