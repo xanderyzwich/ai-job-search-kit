@@ -3,13 +3,15 @@
 // in PAGES are copied into _content/ with their links rewritten, then rendered.
 //
 // THE BOUNDARY: this build reads exactly the files named in PAGES, by name,
-// from the repository root, and nothing else outside site/. It never globs the
+// from the repository root, and nothing else outside site/ (the sitemap asks
+// git only for the dates of those same files). It never globs the
 // repository and never reads private/ or output/, which hold one person's
 // search. Add a page only by naming a tracked public file here.
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { generateSitemap, sitePathFor } from "./scripts/sitemap.cjs";
 
 const SITE = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(SITE, "..");
@@ -115,6 +117,30 @@ function buildStyles() {
   );
 }
 
+// Written once a production build has finished, to _site/sitemap.xml, which
+// the main site's sitemap index names. Sources are the real files at the
+// repository root, not the generated copies in _content/ (those are not
+// tracked by git, so their dates would be the time of the build). The
+// utility in scripts/ is shared with two other sites and kept byte-identical:
+// its source is scripts/sitemap.cjs in the owner's main-site repository, so a
+// change is made there and copied here, never made here first.
+function writeSitemap({ dir, results, runMode, outputMode }) {
+  if (runMode !== "build" || outputMode !== "fs") return;
+  const sources = new Map(
+    Object.entries(PAGES).map(([source, page]) => [page.url, source]),
+  );
+  const sitemap = generateSitemap({
+    baseUrl: LINKS.home,
+    outputDir: dir.output,
+    pathPrefix: PATH_PREFIX,
+    pages: results.map(({ outputPath }) => {
+      const source = sources.get(sitePathFor(outputPath, dir.output));
+      return { outputPath, source: source && path.join(REPO_ROOT, source) };
+    }),
+  });
+  console.log(`[sitemap] ${sitemap.count} pages, ${sitemap.withLastmod} with a last-modified date`);
+}
+
 function prepareContent() {
   const content = path.join(SITE, "_content");
   fs.rmSync(content, { recursive: true, force: true });
@@ -141,6 +167,7 @@ function prepareContent() {
 export default function (eleventyConfig) {
   prepareContent();
   eleventyConfig.on("eleventy.after", buildStyles);
+  eleventyConfig.on("eleventy.after", writeSitemap);
   eleventyConfig.addWatchTarget("./styles/");
   eleventyConfig.addGlobalData("links", LINKS);
   eleventyConfig.addGlobalData("lastChange", lastChange());
