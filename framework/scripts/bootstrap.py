@@ -80,6 +80,7 @@ COPIES = [  # (source relative to framework/, destination relative to private/)
     ("scripts/daily_log.py", "scripts/daily_log.py"),
     ("scripts/sweep.py", "scripts/sweep.py"),
     ("scripts/backlog.py", "scripts/backlog.py"),
+    ("scripts/fit_score.py", "scripts/fit_score.py"),
     ("scripts/funnel_report.py", "scripts/funnel_report.py"),
     ("scripts/fetch_jds.py", "scripts/fetch_jds.py"),
     ("scripts/build_contact_index.py", "scripts/build_contact_index.py"),

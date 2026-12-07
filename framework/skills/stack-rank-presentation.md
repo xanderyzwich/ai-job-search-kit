@@ -27,15 +27,21 @@ A stack rank goes out two ways: as a table in the reply, and as a file the clien
 
 ## Ordering
 
-- Default order: strictly by the score (`tech_fit`, or `rank = min()` of the dimensions present), ties marked "=" instead of an invented order. **If `profile.yml` states an ordering rule for a lane (for example that comp decides), that rule governs that lane's ordering**; the score then breaks ties.
-- Apply the no-preference allowance in the SORT, not only at the admission floor: a row whose posting named no preferred items is scored out of a lower ceiling and would otherwise sort as worse. Add the same adjustment and mark it on the row (`100+15 NO-PREF`) so it is visible.
+- Default order: strictly by the rank score (`min()` of the scores present: `tech_fit`, `mgmt_fit` and the core-work score, as `fit_score.py` computes it), ties marked "=" instead of an invented order. **A table never mixes scales** (`backlog.py`'s list is a to-do list sorted by date, not a rank, and marks a row on the newer scale). A row scored the older way (no `s:`/`b:` labels in `hard_reqs`) is ranked against its own kind and its own bar, not beside a labelled row. **If `profile.yml` states an ordering rule for a lane (for example that comp decides), that rule governs that lane's ordering**; the score then breaks ties.
+- **The no-preference allowance applies to older rows only.** A row scored the older way whose posting named no preferred items is scored out of a lower ceiling: add the allowance in the SORT and mark it on the row (`100+15 NO-PREF`). A labelled row needs none, because an empty preferred list adds exactly nothing to its score.
 - Pay tier, alignment and lane ride alongside as tags, never blended into the score.
 
 *Provenance: the no-preference allowance, the flat-decline rule and the caveats below were measured on one sweep and are working practice, not settled law. The liveness check is newer still. Tune them against use.*
 
 ## What does not occupy a slot
 
-A row carrying a flag the owner treats as a flat decline (a fired gate, an explicit crunch trigger) is excluded from the ranked list and listed separately. Rank what can be applied to.
+A row carrying a flag the owner treats as a flat decline (a fired gate, an `entry-level` gate, an explicit crunch trigger) is excluded from the ranked list and listed separately. Rank what can be applied to.
+
+**Collapse one ad into one row.** Postings of one employer with the same title and a near-identical description are one row; name how many requisitions it covers in the Caveat cell. Duplicates otherwise take several slots and push real alternatives out of the shown ten.
+
+## A separate section for stretch levels
+
+If `profile.yml` lists `role_criteria.level_stretch_words`, a posting whose title holds one is scored like any other and shown **in its own section below the main table**, ranked among its own kind. It is not dropped at harvest, and it is not mixed into the main ranking, so the owner sees the data without the level quietly choosing for them. Mark each row with any human already attached to the employer (a recruiter, a referral, a contact), since the owner's rule for these levels (`role_criteria.level_stretch`, in prose) may turn on that. The core-work score is what keeps an organization-scale role low: if the job's real work is setting direction across a large organization, that is a missed or adjacent item and the rank score falls with it.
 
 ## How many
 

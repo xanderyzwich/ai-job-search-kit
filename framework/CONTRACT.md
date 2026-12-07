@@ -245,6 +245,14 @@ role_criteria:
                                     # constraints.excluded_employers) are what a harvest applies; the prose is
                                     # the reason and must be kept in step with them. Change the rule where the
                                     # instance records its decision, then the list and the prose together
+  level_stretch: string             # optional: the owner's rule for stretch levels in prose, for a reader (what to
+                                    # do with a posting at such a level, for example whether a human has to be
+                                    # attached first). It EXPLAINS level_stretch_words and is applied by nothing
+  level_stretch_words: [string]     # optional: title words for levels the owner will consider but wants kept
+                                    # apart. A posting whose TITLE holds one as a whole word is NOT dropped at
+                                    # harvest: it is scored like any other and presented in its own section below
+                                    # the main stack rank (stack-rank-presentation.md). A word listed here must
+                                    # not also be in level_avoid_words, which would drop it first
   scope: string
   domain: string
   title_is_secondary_to: [string]
@@ -275,7 +283,7 @@ number, add a key to this schema instead.
 date_applied, response_date, company, role, salary_range, location, remote,
 job_url, application_status, cover_letter_sent, linkedin_dm_sent, dm_recipient,
 hiring_manager, source, lane, resume_version, notes, found_via,
-sweep_id, tech_fit, mgmt_fit, hard_reqs, mgmt_reqs, nice_reqs, peak_stage
+sweep_id, tech_fit, mgmt_fit, hard_reqs, mgmt_reqs, nice_reqs, peak_stage, core_work
 ```
 
 **`response_date`** is when the company responded (rejection, screen invite,
@@ -351,9 +359,8 @@ sweep is not — rows that predate the ledger, or a sweep nobody opened. It is
 a label, never a sweep: readers must exclude it from per-sweep rates, since
 counting it would attribute rows to a sweep that has no screened count.
 
-**`tech_fit`** and **`mgmt_fit`** are the per-dimension match scores. **Both
-use one formula** — `hard_match_pct + 0.5 × nice_match_pct`, uncapped — applied
-to two independent requirement sets: the technical one (stack, systems,
+**`tech_fit`** and **`mgmt_fit`** are the per-dimension match scores, applied to
+two independent requirement sets: the technical one (stack, systems,
 architecture, scale) and the management one (hiring, performance and career
 development, cross-functional partnership, standards ownership, span of
 control). They live in columns rather than only in prose so the tracker can
@@ -361,9 +368,17 @@ answer "what cleared the bar and never got applied to", which is the single
 most common way a good role is lost: a stack rank gets worked top-down and the
 day ends.
 
-**The 0.5 is an exchange rate and it should be stated as one:** matching 10% of
-preferred exactly offsets missing 5% of required. Full match on the required
-set alone scores 100, which is the bar.
+**Two scales exist, and a row says which it is on.** A row scored by the
+labelled method has `s:` and `b:` labels on the items in `hard_reqs`
+(`scripts/fit_score.py` is the one definition of that method and its
+constants: a required score pulled toward a pooled match rate so a short list
+cannot reach the top, baseline items at a fraction of a skill's weight, and a
+preferred adjustment that is exactly zero when the list is empty). Its bar is
+`fit_score.BAR`. **A row with no labels is on the older scale,
+`hard_match_pct + 0.5 × nice_match_pct`, uncapped, with a bar of 100 that bends
+for a posting with no preferred list**, and it is neither rescored nor
+compared with a labelled row: readers look at the labels to choose the
+scale and the bar (`scripts/backlog.py`, `row_floor`).
 
 **A dimension the posting does not ask about is `N/A`, never `0`** — the same
 rule the preferred list already uses. A posting with no management requirements
@@ -375,11 +390,12 @@ two readings. Averaging them hides the shortfall that matters: a role scoring
 122 technical and 80 management is not "101 and viable", it is strong on one
 half and short on the other, and the short half is the one that decides it.
 
-**Rank by `min()` of the dimensions present.** Selection, not blending — both
+**Rank by `min()` of the dimensions present.** Selection, not blending — the
 numbers stay visible, nothing is averaged away, and no weighting constant gets
-invented. For a posting with no management requirements `min()` is just
-`tech_fit`, so a history scored before the second dimension existed stays
-comparable and needs no rescoring.
+invented. The dimensions are `tech_fit`, `mgmt_fit` and, on a labelled row, the
+core-work score computed from `core_work`. For a posting with only a technical
+set `min()` is just `tech_fit`, so a history scored before the second dimension
+existed stays comparable and needs no rescoring.
 
 **THE SCORE RANKS. IT DOES NOT GATE.** Gates are a separate register —
 requirements that are historical facts a candidate cannot acquire, location,
@@ -388,12 +404,21 @@ plainly, not an exclusion. **Do not let a dimension score become a gate**: it
 would be the only score-gate in the system, and it would fire hardest on the
 dimension with the thinnest data.
 
+**One gate keys on text and not on a stated fact, and it is a documented exception.** A posting that states an explicit entry-level marker (the markers are in `match-gap-scoring.md`) is gated `entry-level` and not scored unless its posted band clears the pay floor, in which case it is scored and flagged `LEVEL-BELOW`. It is the comp-floor gate applied early, and it is the one case where an undisclosed band does not proceed. It is not a score gate: no score decides it.
+
 **`hard_reqs`** and **`mgmt_reqs`** are the requirements THEMSELVES, one list
 per dimension — pipe-delimited, each item prefixed `+` matched or `-` missed:
 
 ```
 +BS/CS or equivalent | +6 yrs engineering | +Java named | -applied cryptography
 ```
+
+**A row scored by the labelled method labels every item** `s:` (a skill: a named
+technology, system, domain or kind of work; years tied to a domain count as a
+skill) or `b:` (a baseline: plain years, a degree, work authorization, a soft
+skill), as in `+s:Java: 12 yrs | -s:Kubernetes | +b:BS or equivalent`. A cell
+whose items carry no label is a row scored before labels existed, and every
+item in it counts as a skill.
 
 **A score without its requirements is not readable**, and a count was never
 enough to make it readable. A vague posting scores HIGH precisely because it
@@ -424,13 +449,25 @@ that directly, and a heuristic standing in for information nobody stored stops
 earning its column the moment the information is stored. An instance still
 carrying the column in historical rows can leave it; nothing reads it.)*
 
-**`nice_reqs`** is how many preferred/nice-to-have items the posting named,
-and **0 is a meaningful value, not a blank.** Where the composite weights
-preferred matches at half, a posting that names none has a hard ceiling equal
-to its requirement match — so a perfect match sits exactly on a 100 threshold
-and one miss falls under, while a vague posting with a long preferred list
-clears it easily. Any screening threshold must bend for these rows or it
-systematically discards the cleanest matches in the file.
+**`nice_reqs`** holds the preferred/nice-to-have items. **A row scored by the
+labelled method holds them as a pipe-delimited labelled list, like the others;
+an empty cell means the posting named none, and that adds exactly nothing to the
+score.** A legacy row holds a bare integer, the number of items named, where
+**0 is a meaningful value and not a blank**: on the older scale a posting that
+named none had a ceiling equal to its requirement match, so a screening
+threshold had to bend for it. A reader distinguishes the two and never reads an
+integer as a one-item list.
+
+**`core_work`** is the two or three kinds of work the posting mostly consists
+of, one item each as `share:mark:work` (shares are percent and sum to 100; the
+mark is `met`, `adjacent` or `missed`), judged from the duties and not from the
+requirements list. `scripts/fit_score.py` turns it into the core-work score,
+the third dimension a labelled row ranks on. **It is optional and trailing**: a
+tracker that predates it has no such column, a reader treats a missing column
+and a blank cell the same way, and a row without it ranks on the dimensions it
+has. An item that does not parse (a missing share, an unknown mark) is skipped,
+and `fit_score.py` prints how many it skipped, so a malformed cell is visible. Add the column at the end of the header, with a blank on every existing
+row, before the first row that carries one.
 
 ## `data/ats_boards/board_notes.csv` column schema
 

@@ -37,7 +37,9 @@ carry the same property:
 
 `sweep_id` ties the row to the search effort that produced it (written by
 `sweep.py`); `tech_fit` and `mgmt_fit` are the per-dimension match scores; and
-`hard_reqs` / `mgmt_reqs` hold the requirements themselves, which is what makes
+`hard_reqs` / `mgmt_reqs` hold the requirements themselves (and `nice_reqs`
+the preferred items, `core_work` the kinds of work the job mostly is), which
+is what makes
 a score readable. **A score without its requirements is a number with no
 denominator** — a vague posting scores high precisely by asking for little that
 can be missed.

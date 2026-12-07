@@ -65,6 +65,8 @@ role_criteria:
   seniority: []                     # e.g. ["Senior", "Staff", "Principal"]
   level_avoid: ""                   # optional: the level rule in prose (which title levels you will not submit to, and why)
   level_avoid_words: []             # optional: the same rule as a list, and the one a harvest applies (keep the prose above in step with it). A listing whose title holds one of these words is dropped at harvest, before scoring. Quote a bare no, yes, on, off or number
+  level_stretch: ""                 # optional: your rule for stretch levels in prose (what to do with a posting at such a level, for example whether a human has to be attached first)
+  level_stretch_words: []           # optional: title words for levels you will consider but want kept apart. Not dropped at harvest: scored like any posting and shown in its own section below the main stack rank. Do not also list a word in level_avoid_words, which would drop it first
   scope: ""                         # e.g. "hands-on with architectural influence, IC or PC, not pure management"
   domain: ""                        # e.g. "backend / platform / distributed systems"
   title_is_secondary_to: []         # what actually matters more than the title — e.g. ["compensation", "scope"]

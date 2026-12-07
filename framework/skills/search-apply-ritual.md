@@ -125,10 +125,11 @@ describing what they remembered rather than what happened.
 ## Stack ranking postings
 
 When a sweep or vetting pass produces more than a couple of candidates, rank
-them by `tech_fit = hard_match_pct + (0.5 x nice_match_pct)`, treating a JD
-with no preferred-qualifications list as `nice_match_pct = 0` — that is a
-neutral floor, not a penalty: the role simply had no bonus opportunity to
-offer, and its score is exactly its requirement match, nothing more or less.
+them by the rank score `framework/scripts/fit_score.py` computes from the scorer's labelled
+items and core-work judgement (`match-gap-scoring.md` says what the number is
+built from and why). Rows scored the older way, `tech_fit = hard_match_pct +
+(0.5 x nice_match_pct)`, keep that formula and their own bar and are not
+rescored or ranked beside the newer ones.
 
 **Rank is a straight descending sort on that number. Never bucket postings
 into qualitative tiers (Strong / Good / Worth a look) for the sort itself.**
@@ -147,7 +148,7 @@ see why a score landed where it did without a narrator having to remember to
 flag it.
 
 **Write the score into the tracker, not only into the note.** `tech_fit`,
-`mgmt_fit`, `hard_reqs` and `mgmt_reqs` are columns. A score that lives only in
+`mgmt_fit`, `hard_reqs`, `mgmt_reqs`, `nice_reqs` and `core_work` are columns. A score that lives only in
 prose cannot be queried, which means the one question that matters after a
 stack rank — *what cleared the bar and never got applied to?* — can only be
 answered by a human re-reading the file, and so it mostly does not get asked.

@@ -1229,6 +1229,15 @@ class DropsAndTerms(Fixture):
         self.assertEqual(rep["drop_rules"], {"level_words": 1, "excluded_employers": 1, "notes": []})
         self.assertNotIn("Apprentice", json.dumps(rep["drop_rules"]))
 
+    def test_a_word_in_both_level_lists_is_reported_and_still_dropped(self):
+        self.profile.write_text("role_criteria:\n  level_avoid_words: [Apprentice]\n  level_stretch_words: [apprentice, Lead]\n"
+                                "constraints:\n  excluded_employers: [Excluded Example]\n")
+        self.terms.write_text("example query\n")
+        self.go("--company", "Example Holdings", respond=self.titles(("Example Engineer", "Remote"), ("Apprentice Example Engineer", "Remote")))
+        rep = self.report()
+        self.assertEqual(rep["employers"][0]["dropped_level"], 1)
+        self.assertTrue(any("both hold apprentice" in n for n in rep["drop_rules"]["notes"]))
+
     def test_an_excluded_employer_is_never_contacted(self):
         rc, out = self.go("--company", "Excluded Example Group", respond=wd_paged(3))
         self.assertEqual((rc, self.calls), (2, []))               # nothing left to search: refused, nothing written

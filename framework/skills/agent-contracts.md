@@ -126,11 +126,13 @@ silent.
 ```
 { "scored": N, "records": ["temp/<sweep_id>/scores/<id>.json"], "error": "" }
 ```
+Each record holds the agent's **judgements, not its arithmetic**: `id`, `company`, `title`, `url`, the labelled item lists (`hard_reqs`, `nice_reqs`, `mgmt_reqs`), the `core_work` items, the gate, the pay tier and the flags (`match-gap-scoring.md` says how to write them). The coordinator runs `framework/scripts/fit_score.py` over the records to compute `tech_fit`, `mgmt_fit` and the rank score, so a constant lives in one place and a scorer cannot get a sum wrong.
 
 **rank** — the one artifact the parent actually shows a human.
 ```
-{ "table": [ {rank, score, reqs, company, role, pay, flag} ], "error": "" }
+{ "table": [ {rank, score, core, reqs, company, role, pay, flag, section, ads} ], "error": "" }
 ```
+`section` is `main` or `stretch` (a posting whose title holds a `role_criteria.level_stretch_words` entry is ranked in its own section), `ads` is how many near-identical postings the row collapses (1 when none), `core` is the core-work score, and `flag` carries `LEVEL-BELOW` and the other flags.
 
 **apply** — a fill report, and nothing submitted.
 ```

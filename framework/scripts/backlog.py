@@ -10,7 +10,8 @@ comb back through the tracker by hand. Rows do not raise their own hands.
     backlog.py [--min 100] [--all] [--unscored] [--reqs] [--stale-days N]
 
 Lists `researching` rows whose score clears the bar, newest first, with the
-two things that decide whether the number can be trusted.
+two things that decide whether the number can be trusted. A row is on one of two
+scales, and `row_floor` holds it to the bar of its own (see TWO SCALES below).
 
 RANKED ON THE WEAKEST DIMENSION, NOT THE ONLY ONE. A row carries a score per
 requirement set -- `tech_fit` and `mgmt_fit` -- and ranks on min() of the ones
@@ -35,7 +36,12 @@ check is "is this worth re-verifying", not "is this dead". Note the age is
 measured from when the role was FOUND, not when it was posted; a listing
 can already be months old on the day it is swept.
 
-THE BAR HAS TO BEND FOR POSTINGS WITH NO PREFERRED LIST. tech_fit is
+TWO SCALES, ONE LIST. A row scored by the labelled method (fit_score.py: items marked `s:` or `b:`) is on
+the 80-point scale and ranks on min() of its technical score, its management score and its core-work
+score; every other row is on the legacy scale described below, unchanged. `row_floor` is the one place
+that decides which bar a row is held to, and daily_log.py reads it.
+
+THE BAR HAS TO BEND FOR POSTINGS WITH NO PREFERRED LIST (LEGACY ROWS ONLY). tech_fit is
 `hard_match_pct + 0.5 * nice_match_pct`, so a JD that names no
 preferred/nice-to-have section CANNOT SCORE ABOVE 100 -- a flawless match
 lands exactly on the threshold and a single missed requirement drops it
@@ -48,8 +54,12 @@ than inventing a second threshold.
 import argparse
 import csv
 import re
+import sys
 from datetime import date, datetime
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import fit_score
 
 ROOT = Path(__file__).resolve().parent.parent
 PRIV = ROOT if (ROOT / "job_tracker.csv").exists() else ROOT.parent / "private"
@@ -60,6 +70,9 @@ TRACKER = PRIV / "job_tracker.csv"
 # one of them and nothing announces it.
 DEFAULT_MIN = 100.0
 DEFAULT_MARGIN = 15.0
+# The bar for a row scored by the labelled method is `fit_score.BAR`: that module is the one definition
+# of it and of how such a row is scored. A row is of that kind when its `hard_reqs` carry `s:`/`b:` labels
+# (`fit_score.is_labelled`); every other row keeps the legacy bar above, margin and all.
 
 DISOWN = re.compile(r"\bWAS WRONG\b|NEEDS RESCORE|\bRESCORE\b|OVERSTATED"
                     r"|INFLATED|artifact-inflated", re.I)
@@ -99,6 +112,23 @@ def req_count(cell):
     return (int(n), False) if n is not None else (None, False)
 
 
+def row_scale(r):
+    """`labelled` for a row scored by the labelled method (fit_score.py), else `legacy`."""
+    return "labelled" if fit_score.is_labelled(r.get("hard_reqs")) else "legacy"
+
+
+def row_floor(r, legacy_min=DEFAULT_MIN, margin=DEFAULT_MARGIN, bar=None):
+    """The score a row has to reach to be listed, and whether it gets the no-preferred allowance.
+
+    A labelled row is held to `fit_score.BAR` with no allowance: a posting that names no preferred items
+    already scores 0 on that adjustment rather than losing the half-weight ceiling. A legacy row keeps the
+    old bar, lowered by the margin when it recorded `nice_reqs = 0`."""
+    if row_scale(r) == "labelled":
+        return (fit_score.BAR if bar is None else bar), False
+    no_pref = (r.get("nice_reqs", "").strip() == "0")
+    return (legacy_min - margin if no_pref else legacy_min), no_pref
+
+
 def row_score(r):
     """Rank a row by min() of the scoring dimensions it actually has.
 
@@ -114,21 +144,22 @@ def row_score(r):
         v = num(r.get(key))
         if v is not None:
             dims[short] = v
+    if dims and row_scale(r) == "labelled":
+        c = fit_score.core_score(r.get("core_work"))   # the third dimension, where the row has one
+        if c is not None:
+            dims["C"] = c
     if not dims:
         return None, {}
     return min(dims.values()), dims
-
-
-def floor_of(a):
-    """The plain floor, for flagging a row that clears on one dimension only."""
-    return a.min
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--min", type=float, default=DEFAULT_MIN,
-                   help=f"tech_fit floor (default {DEFAULT_MIN:.0f})")
+                   help=f"floor for a legacy row (default {DEFAULT_MIN:.0f})")
+    p.add_argument("--bar", type=float, default=None,
+                   help=f"floor for a row scored by the labelled method (default {fit_score.BAR:.0f})")
     p.add_argument("--margin", type=float, default=DEFAULT_MARGIN,
                    help="how far below the floor a no-preferred-list posting"
                         f" still counts (default {DEFAULT_MARGIN:.0f})")
@@ -150,8 +181,7 @@ def main():
         if score is None:
             (needs_rescore if SCORE_IN_NOTES.search(r.get("notes", "")) else unscored).append(r)
         else:
-            no_pref = (r.get("nice_reqs", "").strip() == "0")
-            floor = a.min - a.margin if no_pref else a.min
+            floor, no_pref = row_floor(r, a.min, a.margin, a.bar)
             # THE SCORE RANKS, IT DOES NOT GATE. A row whose min() falls under the
             # floor only because ONE dimension is short must still surface -- the
             # floor was calibrated for a single dimension, and letting it hide a
@@ -163,7 +193,8 @@ def main():
     hits.sort(key=lambda x: (row_date(x[1]), x[0]), reverse=True)
     today = date.today()
 
-    print(f"SCORED >= {a.min:.0f}, STATUS researching, NEVER APPLIED: {len(hits)}")
+    print(f"SCORED (legacy >= {a.min:.0f}, labelled >= {a.bar if a.bar is not None else fit_score.BAR:.0f}),"
+          f" STATUS researching, NEVER APPLIED: {len(hits)}")
     print(f"{'score':>6}  {'reqs':>12}  {'found':10}  {'age':>4}  company / role")
     print("-" * 100)
     for score, r, no_pref, dims in hits:
@@ -176,6 +207,8 @@ def main():
         flags = []
         if len(dims) > 1:
             flags.append("+".join(f"{k}{v:.0f}" for k, v in dims.items()))
+        if row_scale(r) == "labelled":
+            flags.append("80-SCALE")      # scored by fit_score.py: its own scale and bar, not the legacy 100
         if no_pref:
             flags.append("NO-PREF")       # ceiling is 100; read the score as hard-match %
         # THIN counts requirements ACROSS dimensions: 2 technical plus 3 management
@@ -183,7 +216,7 @@ def main():
         total_reqs = sum(x for x in (n_hard, n_mgmt) if x)
         if (n_hard is not None or n_mgmt is not None) and total_reqs <= 2:
             flags.append("THIN")          # too few requirements for the score to mean much
-        if len(dims) > 1 and min(dims.values()) < floor_of(a) <= max(dims.values()):
+        if len(dims) > 1 and min(dims.values()) < row_floor(r, a.min, a.margin, a.bar)[0] <= max(dims.values()):
             flags.append("SPLIT")         # one dimension clears, the other does not
         d = row_date(r)
         age = ""

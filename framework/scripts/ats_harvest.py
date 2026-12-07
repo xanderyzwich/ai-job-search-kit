@@ -646,6 +646,11 @@ def read_drop_rules(profile, explicit=False):
                         "the words to drop on go in level_avoid_words)" if prose else ""))
     if excluded is None:
         notes.append("constraints.excluded_employers is not set: no employer was excluded")
+    stretch = listed("role_criteria", "level_stretch_words")
+    both = sorted({w.lower() for w in (words or [])} & {w.lower() for w in (stretch or [])})
+    if both:
+        notes.append("role_criteria.level_stretch_words and level_avoid_words both hold " + ", ".join(both)
+                     + ": the drop list wins and those titles are dropped, not shown apart; take the word out of one list")
     return words or [], excluded or [], notes
 
 

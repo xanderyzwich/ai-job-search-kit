@@ -542,31 +542,32 @@ def show_backlog_summary():
         # two thresholds drift apart with nothing announcing it.
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         try:
+            import backlog
             from backlog import DEFAULT_MIN, DEFAULT_MARGIN
         except ImportError:
-            DEFAULT_MIN, DEFAULT_MARGIN = 100.0, 15.0
+            print("BACKLOG: backlog.py or fit_score.py is missing from scripts/ (re-run bootstrap.py): "
+                  "the backlog count was not made.")
+            return
         hits = []
         for r in rows:
             if r.get("application_status", "").strip() != "researching":
                 continue
-            try:
-                tf = float(r.get("tech_fit") or "")
-            except ValueError:
+            score, _dims = backlog.row_score(r)
+            if score is None:
                 continue
-            # A posting with no preferred list cannot score above 100, so the
-            # same allowance backlog.py makes has to be made here or the
-            # count at `open` disagrees with the list it points at.
-            floor = (DEFAULT_MIN - DEFAULT_MARGIN
-                     if r.get("nice_reqs", "").strip() == "0" else DEFAULT_MIN)
-            if tf >= floor:
+            # The floor, the no-preferred allowance and the scale a row is on are decided in
+            # backlog.py (`row_floor`), so the count at `open` agrees with the list it points at.
+            floor, _no_pref = backlog.row_floor(r)
+            if score >= floor or max(_dims.values()) >= floor:
                 hits.append(r)
         if not hits:
             return
         dates = [m.group(1) for r in hits
                  if (m := re.search(r"(\d{4}-\d{2}-\d{2})", r.get("sweep_id", "") or ""))]
         oldest = f", oldest found {min(dates)}" if dates else ""
-        print(f"BACKLOG: {len(hits)} scored roles (tech_fit >= {DEFAULT_MIN:.0f},"
-              f" or {DEFAULT_MIN-DEFAULT_MARGIN:.0f} with no preferred list)"
+        print(f"BACKLOG: {len(hits)} scored roles (clearing the bar: legacy rows {DEFAULT_MIN:.0f},"
+              f" or {DEFAULT_MIN-DEFAULT_MARGIN:.0f} with no preferred list; rows scored by the"
+              f" labelled method {backlog.fit_score.BAR:.0f})"
               f" still at `researching`{oldest}.")
         print("  python3 scripts/backlog.py   -- read the requirement count,"
               " not just the score")
