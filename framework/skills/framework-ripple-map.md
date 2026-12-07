@@ -107,7 +107,7 @@
   in a body block with a line grammar, which can at least report the lines it
   could not read.
 - **ANYTHING EXECUTABLE — a script, a template that gets COPIED, a schema a
-  parser reads** → **exercise it BEFORE the commit, not after.** Run the script
+  parser reads** → **exercise it BEFORE the first commit, not after.** (The review fixes amended into that commit do not change this.) Run the script
   against the real directory and against a throwaway one. Copy the template the
   way its own header says to, and look at what the copy produces. Feed the
   parser a malformed line and confirm it REPORTS rather than drops.

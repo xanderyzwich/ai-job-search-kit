@@ -6,6 +6,10 @@ generally land after the pattern they describe survived real use. The
 private search data has its own repository and its own history — nothing
 from it appears here.
 
+## 2026-12-07 — Commit before the review, amend after
+
+The post-change review (standards, ripple, dogfood) used to run over an uncommitted working tree, with the fixes it called for made before anything was committed. **The primary edits could therefore be lost** to a clobbered file or a crash between the edits and the review fixes, which happened once during the scoring change that day: a stray line emptied a template while the batch was still uncommitted, and git was the only way back. `skills/framework-audits.md` now says to **commit the primary edits first, run the three agents over the commit, and fold their confirmed fixes in with an amend**, and only while the commit is unpushed; once it has been pushed a fix is a new commit. The result is still one commit per batch, and the agents scope to a commit instead of a dirty tree. Nothing else changed.
+
 ## 2026-12-07 — A scoring method that reads the items, not the percentage, and asks what the job actually is
 
 **What this is for.** The score exists to find roles whose requirements and preferences include what the candidate can do, and to put those roles at the top of a stack rank. This change keeps that goal and fixes the places where the old number stopped serving it. Nothing here makes the score a verdict: it still ranks, it does not gate, and the owner still picks.

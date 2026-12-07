@@ -22,14 +22,29 @@ practice, not a favour.
 | ripple | `framework/skills/reviews/ripple.md` | did the change pay everything the ripple map says it owes, and what else does it touch that the map does not know? |
 | dogfood | `framework/skills/reviews/dogfood.md` | does the instance still follow its own rules, and do any two files now contradict each other? |
 
+**Commit first, then review, then amend.** Commit the primary edits BEFORE
+dispatching the agents, so the work between the edits and the review fixes can
+never be lost to a clobbered file or a crash, and fold the confirmed fixes into
+that commit with an amend. Amend only while the commit is unpushed: run
+`git merge-base --is-ancestor HEAD @{u}` immediately before each amend (exit 0
+means it is already pushed, so make a new commit instead; local remote refs are
+only as fresh as the owner's last fetch, so when unsure treat it as pushed).
+Before the first commit run the leak scan, exercise anything executable (the
+ripple map's rule stands), and stage only this batch's own files. A batch that
+spans both repos is one commit per repo: amend only a repo's own batch commit,
+never the private day's `log:` commit that `daily_log.py close` owns (if HEAD is
+not the batch commit, make a new commit). The agents then scope to the commit,
+not to a dirty working tree: give each one the SHA per repo. Fixes made by amend
+are re-checked by the lint, leak and changelog scripts, not by new agents.
+
 **Dispatch.** One agent per row, each given: (1) the exact path of its skill,
 (2) the scope as a git range or an explicit file list (public AND private
-repos), (3) its OWN report file, `private/temp/review-<date>/standards.md`, `ripple.md` or `dogfood.md` respectively. **No two agents ever write the same file**; the agents run concurrently and a shared file would be overwritten or interleaved. Name files,
+repos; after the commit above, the commit itself), (3) its OWN report file, `private/temp/review-<date>/standards.md`, `ripple.md` or `dogfood.md` respectively. **No two agents ever write the same file**; the agents run concurrently and a shared file would be overwritten or interleaved. Name files,
 not directories. The agents run in isolation, so the skill must be enough; do
 not paraphrase it into the prompt.
 
 **Then the coordinator:** verifies each finding against the file before acting
-(agents are wrong sometimes), fixes in the same batch, queues deliberate
+(agents are wrong sometimes), fixes in the same batch (an amend of the commit, as above), queues deliberate
 deferrals in `private/data/open_threads.md` with a reason, and re-runs
 `lint_skills.py`, `leak_scan.py` and the changelog check. Hand-backs are not
 the owner's authority; a finding that changes a rule goes to the owner.
