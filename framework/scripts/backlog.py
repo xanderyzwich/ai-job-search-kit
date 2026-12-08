@@ -106,7 +106,7 @@ def req_count(cell):
     cell = (cell or "").strip()
     if not cell:
         return None, False
-    if "|" in cell or cell[:1] in "+-":
+    if "|" in cell or cell[:1] in "+-~":
         return len([x for x in cell.split("|") if x.strip()]), True
     n = num(cell)
     return (int(n), False) if n is not None else (None, False)
@@ -233,7 +233,7 @@ def main():
         if a.reqs:
             for key, label in (("hard_reqs", "tech"), ("mgmt_reqs", "mgmt")):
                 cell = (r.get(key) or "").strip()
-                if cell and ("|" in cell or cell[:1] in "+-"):
+                if cell and ("|" in cell or cell[:1] in "+-~"):
                     print(f"{'':>8}{label}: " + "  ".join(x.strip() for x in cell.split("|")))
 
     if needs_rescore:

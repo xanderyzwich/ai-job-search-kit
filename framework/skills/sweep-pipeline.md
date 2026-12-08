@@ -20,7 +20,7 @@
 5a. fetch   2-4 agents in parallel, batched URLs per agent, raw text -> temp/<sweep_id>/
 5b. browser serial, only the URLs 5a failed (if a browser exists at all)
 6. score    N agents in parallel, read files, write score records to disk (items and core work; `fit_score.py` computes the numbers)
-6b. main     `framework/scripts/fit_score.py` over the score records: computes `tech_fit`, `mgmt_fit`, the core score and the rank score
+6b. main     `framework/scripts/fit_score.py` over the score records: computes `tech_fit`, `mgmt_fit`, the core score and the rank score; then the second (and, where core work is disputed, third) blind score for postings near or above the bar (`match-gap-scoring.md`, core-work step)
 7. rank     reads the computed records, returns ONE ranked table
 8. main     WRITE THE TRACKER ROWS · present · `sweep.py end --screened --known --minutes`
 9. owner    picks; the owner submits

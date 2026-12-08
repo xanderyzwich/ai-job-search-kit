@@ -2,7 +2,7 @@
 
 **Load when:** scoring a job description against the candidate, or an agent is told to score a batch for a sweep.
 
-**Pairs with:** `sweep-pipeline.md` and `stack-rank-presentation.md`; the arithmetic is `framework/scripts/fit_score.py`. **The numbers live in `private/profile.yml`** (`base_salary_floor_usd`, `comp_priority_threshold_usd`); read them there and never copy a figure into this file. Gates and calibration specific to one candidate belong in the instance's own scoring skill.
+**Pairs with:** `sweep-pipeline.md` and `stack-rank-presentation.md`; the arithmetic is `framework/scripts/fit_score.py`; the shared vocabulary is the instance's `data/scoring_terms.md` where it has one (the shape is `framework/templates/scoring_terms.md`). **The numbers live in `private/profile.yml`** (`base_salary_floor_usd`, `comp_priority_threshold_usd`); read them there and never copy a figure into this file. Gates and calibration specific to one candidate belong in the instance's own scoring skill.
 
 ---
 
@@ -26,15 +26,21 @@ A posting that states an entry marker is gated `entry-level` and not scored furt
 
 **Years are never scored as a gap in either direction.** A posting that asks five years and one that asks ten can be the same job, so the distance between the candidate's years and the posting's is not a signal. A required number of years is one baseline item (below). The one place years decide anything is the entry marker above.
 
+## Step 2a — Look the terms up before judging them
+
+**If the instance has a scoring terms file, read it first and look every requirement up in it.** A listed term takes the listed mark; scorers do not re-argue it from the JD's wording. This exists because independent scorers reading the same posting disagreed by a wide margin when each judged every term for itself, and a shared table of terms and kinds of work removed most of that disagreement. A term the table does not list takes the scorer's own call with its real mark (`+`, `~` or `-`, so the script scores it), `[?]` after the label in the item text, and a one-line reason in the record's `unlisted` list; the coordinator takes those to the owner so they join the table. The file also holds the baseline list, the core-work menu and the rule cards (sections after the skill table), which the later steps point to. **The table is only as good as the verified record behind it:** a fact the candidate has but the record lacks is scored as missed in every posting, so when the owner names something the table calls missed, correct the record first.
+
+**Measure it before trusting it, and again after the owner has ruled on a batch of its contested terms.** Draw a random sample of about thirty postings that already have two independent scores (the tracker's score columns and the sweep's score files show which), score each again with the table by two or three scorers who have not seen the earlier scores, and compare the mean absolute difference in rank score between scorers with the same statistic before the table. Do not retest only the postings that disagreed: they would narrow on any re-score, and the improvement would be the table's credit by accident. Two scorers can agree and both be wrong, so agreement measures noise, not accuracy; the owner's review of the missed rows is the accuracy check.
+
 ## Steps 2-3 — Judge the items; do not compute
 
-List every requirement the JD names (not preferred) as one item each, and mark it `+` met or `-` missed against the candidate's record, applying documented reframes only where the JD is not rigid about the literal technology. **Label every item** `s:` or `b:`:
+List every requirement the JD names (not preferred) as one item each, and mark it `+` met, `~` adjacent or `-` missed against the candidate's record, applying documented reframes only where the JD is not rigid about the literal technology. **Adjacent** is close enough to transfer: a technology worked beside but not owned, or a number of years a little short of the one asked. An adjacent item counts a fraction of a met one (`fit_score.py` holds the fraction). Where the JD asks for depth (an expert, a stated number of years the candidate lacks by a lot, internals, administration, the primary responsibility), an adjacent term is `-`. **Label every item** `s:` or `b:`:
 
 - **`s:` a skill** — a named technology, system, domain or kind of work. **Years tied to a domain or technology ("5 years of payments") are a skill.**
 - **`b:` a baseline** — plain years of experience, a degree, work authorization, or a soft skill ("communicates well", "team player", "passion for quality"). Nearly every candidate meets these and nearly every posting repeats them, so one cannot lift a score by itself.
 
 ```
-+s:Java services: 12 yrs | -s:Kubernetes: none | +b:BS or equivalent | +b:communicates well
++s:Java services: 12 yrs | ~s:Postgres: similar engine | -s:Kubernetes: none | +b:BS or equivalent | +b:communicates well
 ```
 
 Do the same for the items the JD frames as preferred: **one item each, labelled, in `nice_reqs`**, not a count. A posting that names no preferred items leaves the cell empty, which adds nothing to the score and takes nothing away. A second set the posting has (management duties) goes in `mgmt_reqs` the same way. A set the posting does not ask about is empty, never a failing score.
@@ -58,7 +64,7 @@ A requirement list can match while the job is another kind of work. From the des
 - `adjacent` — close enough to transfer, per the instance's lane definitions;
 - `missed` — a different kind of work.
 
-Write them as `share:mark:work` items in `core_work`, with the evidence (an employer and what was done) in the agent's record. **Look for the missed ones before marking a skill missed**: check the candidate's whole verified record, not only the skills ledgers. A second independent judgement of the same posting can differ, so a small gap between two roles is noise and a large one is not. One agent per posting that holds the whole description should do steps 2 to 4b; two agents splitting the judgements read it twice.
+Write them as `share:mark:work` items in `core_work`, with the evidence (an employer and what was done) in the agent's record. **Choose the kinds from the terms file's core-work menu where the instance has one**, quoting the phrase of the description that justifies each; a menu fixed the labels but not the choice of which kinds a posting is mostly made of, and the choice is where independent scorers still disagree most. **So the coordinator, after `fit_score.py` and before the rank is presented, gives every posting whose rank score is within ten points of `fit_score.BAR` or above it to a second scorer who has not seen the first score; where the two core-work scores are more than about fifteen points apart a third scorer decides, and the median of the three is used (the lower of two when no third is run).** The rest of the sweep keeps its single score. **Look for the missed ones before marking a skill missed**: check the candidate's whole verified record, not only the skills ledgers. A second independent judgement of the same posting can differ, so a small gap between two roles is noise and a large one is not. One agent per posting that holds the whole description should do steps 2 to 4b; two agents splitting the judgements read it twice.
 
 **Write the result to the tracker columns**, not only the row's note: `tech_fit`, `mgmt_fit`, `hard_reqs`, `mgmt_reqs`, `nice_reqs` and `core_work`. The `*_reqs` columns hold the items themselves, pipe-delimited and labelled, not counts. A score that exists only in prose cannot be queried.
 

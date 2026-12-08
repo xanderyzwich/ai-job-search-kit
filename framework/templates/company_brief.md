@@ -151,7 +151,7 @@ Non-stack summary: two or three lines on what the role actually is, in plain
 terms, and the one thing that would make it worth pursuing or not.
 
 Tech Fit: <tech_fit> (required <r> + preferred adjustment <p>), core work <core>, scored YYYY-MM-DD  <- from scripts/fit_score.py; an older brief reads 130 (85/45) = hard_match% / nice_match%
-Match:
+Match:   (an item scored adjacent, `~`, goes here too, marked as adjacent)
   Required: named, required, items, met
   Preferred: named, preferred, items, met
 Gap:

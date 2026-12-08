@@ -25,6 +25,10 @@ class Items(unittest.TestCase):
         self.assertEqual(fs.items("5"), [])                                       # a bare count is not a list
         self.assertEqual(fs.items(""), [])
 
+    def test_an_adjacent_mark_counts_a_fraction(self):
+        self.assertEqual(fs.items("~s:a|~b:b"), [(fs.ITEM_ADJACENT, "s"), (fs.ITEM_ADJACENT, "b")])
+        self.assertTrue(fs.is_labelled("~s:a"))
+
     def test_is_labelled(self):
         self.assertTrue(fs.is_labelled("+s:a|-b:b"))
         self.assertFalse(fs.is_labelled("+plain|-other"))
@@ -50,6 +54,15 @@ class Required(unittest.TestCase):
     def test_baseline_items_weigh_a_quarter(self):
         # three baselines met: (0.75 + 2.1) / (0.75 + 3) = 0.76, well under the same count of skills
         self.assertAlmostEqual(fs.required_score("+b:a|+b:b|+b:c"), 76.0)
+
+    def test_adjacent_sits_between_met_and_missed(self):
+        # one adjacent skill alone: (0.7 + 2.1) / (1 + 3); a met one scores higher, a missed one lower
+        self.assertAlmostEqual(fs.required_score("~s:a"), 70.0)
+        self.assertGreater(fs.required_score("+s:a"), fs.required_score("~s:a"))
+        self.assertGreater(fs.required_score("~s:a"), fs.required_score("-s:a"))
+
+    def test_an_adjacent_baseline_weighs_a_quarter_of_an_adjacent_skill(self):
+        self.assertAlmostEqual(fs.required_score("~b:a"), 100 * (0.7 * 0.25 + 2.1) / (0.25 + 3))
 
     def test_misses_cost_their_weight(self):
         # one skill met, one missed: (1 + 2.1) / (2 + 3) = 0.62

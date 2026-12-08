@@ -12,6 +12,10 @@ Each input is a JSON list of scorer records using the tracker's column names (`h
 
 THE ITEMS. Every requirement is one item in a pipe-delimited cell, `+s:` or `-s:` (a skill, met or
 missed) or `+b:` or `-b:` (a baseline: plain years, a degree, work authorization, "communicates well").
+A third mark, `~s:` or `~b:`, is ADJACENT: close enough to transfer, counted at ITEM_ADJACENT of a met
+item. A candidate who is a little short of a stated number of years, or who has worked beside a
+technology without owning it, is neither a clean hit nor a clean miss, and a binary mark forced scorers
+to disagree about which way to round. The instance's scoring terms file says which marks apply.
 A baseline is something nearly every candidate meets and nearly every posting repeats, so it carries
 BASELINE_WEIGHT of a skill and cannot lift a score on its own. Years tied to a domain are a skill.
 A cell whose items carry no label is a row scored before labels existed: every item counts as a skill
@@ -52,19 +56,21 @@ BASELINE_WEIGHT = 0.25     # a baseline item against a skill's 1
 BAR = 80.0                 # the working bar on the rank score
 MARK_VALUE = {"met": 1.0, "adjacent": 0.7, "missed": 0.0}
 PREFERRED_SPAN = 50        # points a fully met, long preferred list adds or a fully missed one removes
+ITEM_ADJACENT = MARK_VALUE["adjacent"]   # an adjacent item (`~`) counts what an adjacent core-work mark counts
 
 
 def items(cell):
-    """The items of a pipe-delimited cell as (met, kind) pairs; kind is 's' or 'b'.
+    """The items of a pipe-delimited cell as (value, kind) pairs; kind is 's' or 'b'.
 
+    The value is 1.0 for met (`+`), ITEM_ADJACENT for adjacent (`~`) and 0.0 for missed (`-`).
     A bare integer is a legacy count and has no items. An unlabelled item is a skill."""
     out = []
     for raw in (cell or "").split("|"):
         raw = raw.strip()
-        if not raw or raw[0] not in "+-":
+        if not raw or raw[0] not in "+-~":
             continue
         kind = "b" if raw[1:3].lower() == "b:" else "s"
-        out.append((raw[0] == "+", kind))
+        out.append(({"+": 1.0, "~": ITEM_ADJACENT}.get(raw[0], 0.0), kind))
     return out
 
 
@@ -72,7 +78,7 @@ def is_labelled(cell):
     """True when any item carries an `s:` or `b:` label: the cell was written by the labelled method."""
     for raw in (cell or "").split("|"):
         raw = raw.strip()
-        if raw[:1] in ("+", "-") and raw[1:3].lower() in ("s:", "b:"):
+        if raw[:1] in ("+", "-", "~") and raw[1:3].lower() in ("s:", "b:"):
             return True
     return False
 
@@ -80,7 +86,7 @@ def is_labelled(cell):
 def shrunk(its, prior):
     """Weighted met rate pulled toward `prior` by K imaginary items."""
     total = sum(1.0 if kind == "s" else BASELINE_WEIGHT for _, kind in its)
-    got = sum((1.0 if kind == "s" else BASELINE_WEIGHT) for met, kind in its if met)
+    got = sum(met * (1.0 if kind == "s" else BASELINE_WEIGHT) for met, kind in its)
     return (got + K * prior) / (total + K)
 
 
