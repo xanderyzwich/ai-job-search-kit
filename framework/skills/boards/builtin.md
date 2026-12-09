@@ -35,6 +35,8 @@ https://builtin.com/jobs/remote/dev-engineering?search=<QUERY>
 
 The board is far deeper than "roughly 8 pages". One broad query ran past 40 pages without ending, and multiple strings run to exhaustion produced thousands of distinct postings. Title strings outside the recorded title family (for example `manager`, `lead`) contributed a large share on their own.
 
+**Depth is capped per query, not left to exhaustion.** Three pages per query is the working cap, counted across every chunk of that query in a sweep; a query that needs more is a sign the query is too broad, not that the sweep must go deeper. Bare single-word queries (`engineer`, `software`) are too broad because the board maps them to most of the engineering market: use multi-word title phrases. A query that stops on an empty page after retries is recorded as a gap in that phrase's cursor for the sweep, not treated as the end of the results. Three consecutive all-duplicate pages end a query.
+
 Marginal yield, however, sits in the tail, not the top: a shallow page 1-2 re-sweep long after a full sweep found mostly already-tracked rows. **Dedup before fetching any JD**, or most of the acquisition cost is spent on rows already in the tracker.
 
 ## Title vocabulary — measured behaviour of the search

@@ -8,7 +8,7 @@
 
 ## Step 0 — Already decided?
 
-**In a delegated sweep skip this step:** the coordinator already deduped against the tracker at sweep start, and a scoring agent must not load the whole tracker. Run it for a single-posting check. Match the JD against the tracker by `job_url` first, then by normalized company + title. The title key is not unique: read every hit. Any existing status stops the scoring; return the company, title, status and the row's `notes` verbatim — that is usually the actual answer.
+**In a delegated sweep skip this step:** the coordinator already deduped against the seen store and the tracker at sweep start, and a scoring agent must not load the whole tracker. Run it for a single-posting check. Match the JD against the tracker by `job_url` first, then by normalized company + title. The title key is not unique: read every hit. Any existing status stops the scoring; return the company, title, status and the row's `notes` verbatim — that is usually the actual answer.
 
 ## Step 1 — Pay tier, and stop early if it is Bad
 

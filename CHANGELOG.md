@@ -6,6 +6,20 @@ generally land after the pattern they describe survived real use. The
 private search data has its own repository and its own history — nothing
 from it appears here.
 
+## 2026-12-09 — Harvest against a seen store, in chunks, under a page cap
+
+**The problem.** Dedup compared harvested listings only with the tracker, and the tracker keeps only the postings that survived vetting. Anything an earlier harvest had returned and deliberately left unscored was invisible, so a later sweep fetched and scored it again. Queries also ran until the board ran out of pages, and a whole week's token budget went into re-reading postings that could never reach the target.
+
+**What changed.**
+
+- **`sweep-pipeline.md`, step 4 and the dedup rule.** Dedup now runs first against the instance's seen store, one row per board id that any harvest has returned, and only then against the tracker. The seen store is a harvest cache, not the application record.
+- **Chunked harvest to a target.** A sweep harvests one page at a time, dedups and gates each chunk, fetches and scores only its survivors, and stops when the target count clears the bar. A sweep opens with a written budget (pages per query, fetches, scoring agents).
+- **Lazy scoring.** One scoring pass per chunk; a second blind score only for postings that would enter the target set; a third only where those two disagree on core work.
+- **`boards/builtin.md`.** Three pages per query, counted across chunks, and multi-word title phrases in place of bare one-word queries. An empty page after retries is recorded as a gap for that phrase, and three consecutive all-duplicate pages end a query.
+- **`match-gap-scoring.md`.** The single-posting dedup note now names the seen store as well as the tracker.
+
+**Where the instance keeps its data.** The seen store and the per-phrase cursor are instance files under the private data folder; their schema is in `CONTRACT.md`.
+
 ## 2026-12-08 — A shared scoring vocabulary, and an adjacent mark for items
 
 **The problem.** Independent scorers reading the same posting disagreed by a wide margin. In one instance a second blind pass differed from the first by about nine points on average, a third of the postings by more than ten, and a handful by thirty or more. Identical advertisement text scored sixty-two on one copy and seventy-seven on another. The arithmetic was not the cause: `fit_score.py` is deterministic. The judgements before it were: whether "event-driven" is met, whether "4+ years of coding" is a skill or a baseline, whether a posting that is mostly platform work is one kind of work or another. Each scorer judged every term afresh.
