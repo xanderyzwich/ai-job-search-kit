@@ -6,6 +6,14 @@ generally land after the pattern they describe survived real use. The
 private search data has its own repository and its own history — nothing
 from it appears here.
 
+## 2026-12-09 — Term review: table lookup, agent proposal, owner confirmation
+
+**The problem.** A scorer meets requirement terms the shared table does not list. In one instance that was 765 pending review rows, of which 248 had an agent proposal. The agent's proposals were checked by hand, and the first check found that 158 of the 248 quoted lines were not in the record, while the import checked only met marks, so 90 adjacent quotes went in unchecked. On a corrected check, 51 of the 158 matched the record and 107 did not.
+
+**The change.** `framework/skills/term-review.md` describes one method: a table lookup first, an agent proposal on a miss (a verbatim record quote, never a mark it cannot support), and the owner's confirmation last. The skill requires the instance's importer to refuse a met or adjacent mark whose quote is not in the record, and an absence of support is left as an open question rather than defaulted to a miss.
+
+**Not yet public.** The tooling that runs the steps stays in the instance until it is promoted; the skill says so.
+
 ## 2026-12-09 — Harvest against a seen store, in chunks, under a page cap
 
 **The problem.** Dedup compared harvested listings only with the tracker, and the tracker keeps only the postings that survived vetting. Anything an earlier harvest had returned and deliberately left unscored was invisible, so a later sweep fetched and scored it again. Queries also ran until the board ran out of pages, and a whole week's token budget went into re-reading postings that could never reach the target.
