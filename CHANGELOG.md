@@ -6,6 +6,14 @@ generally land after the pattern they describe survived real use. The
 private search data has its own repository and its own history — nothing
 from it appears here.
 
+## 2026-12-29 — The skill routing is put back into context by hooks
+
+**The problem.** The routing map was generated once, early. In a long session it drifts far from the decision it should steer, and compaction drops it.
+
+- `.claude/settings.json` adds two Claude Code hooks. At session start, resume, clear and after compaction: every skill with its condition, and the sub-agent roster, kept under 9,500 characters. On every message: a names-only reminder.
+- Both come from `build_context_map.py --tier0`, which writes nothing. Set `CONTEXT_HOOKS=off` to silence them.
+- The effect has not been measured yet. Tests: `test_context_map.py`.
+
 ## 2026-12-29 — Routing evals
 
 **The problem.** A skill that is never loaded fails silently, and there was no way to measure how often that happens or whether a change to delivery helps.

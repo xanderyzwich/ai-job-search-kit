@@ -20,8 +20,13 @@ section of framework-ripple-map.md stays the source of truth for ripples.
 Never hand-edit the output — fix the source and rerun.
 
 Invoked automatically by daily_log.py open; safe to run standalone anytime.
+
+`--tier0 session|prompt` prints the short routing payload that the hooks in
+.claude/settings.json put back into context, and writes nothing. CONTEXT_HOOKS=off
+silences it (the baseline arm of run_evals.py).
 Paths resolve from this script's own location.
 """
+import os
 import re
 import sys
 from datetime import datetime
@@ -127,6 +132,70 @@ def scan_scripts(*script_dirs):
     return [v for _, v in sorted(found.items())]
 
 
+# Claude Code replaces a hook's output with a file preview past 10,000 characters.
+TIER0_MAX_CHARS = 9500
+
+
+def first_line_of_comment(path):
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.startswith("#"):
+            return line.lstrip("# ").strip()
+    return ""
+
+
+def roster(*agent_dirs):
+    """{name: what it is for}; an instance record replaces the public one of its name."""
+    found = {}
+    for d in agent_dirs:
+        if d.is_dir():
+            for f in sorted(d.glob("*.yml")):
+                found[f.stem] = first_line_of_comment(f)
+    return found
+
+
+def clip(text, width):
+    return text if len(text) <= width else text[:width].rsplit(" ", 1)[0].rstrip(" ,;:.") + "…"
+
+
+def session_payload(skills, agents, limit=TIER0_MAX_CHARS):
+    """Every routed skill with as much of its condition as fits; none is dropped."""
+    def render(width):
+        out = ["Skill routing for this repository. Each line is a file and when it applies;",
+               "the file governs that task and is read before the task is acted on.", ""]
+        out += [f"{rel}: {clip(lw, width)}" for rel, lw in skills]
+        if agents:
+            out += ["", "Sub-agent records (framework/agents, private/agents), spawned only when asked:"]
+            out += [f"{name}: {clip(what, width)}" for name, what in sorted(agents.items())]
+        return "\n".join(out)
+    for width in range(240, 19, -5):
+        text = render(width)
+        if len(text) <= limit:
+            return text
+    return render(20)
+
+
+def prompt_payload(skills):
+    """A names-only reminder, small because it is added on every message."""
+    groups = {}
+    for rel, _ in skills:
+        base, _, rest = rel.partition("skills/")
+        groups.setdefault(base + "skills/", []).append(rest.removesuffix(".md"))
+    listed = "; ".join(f"{base} {', '.join(names)}" for base, names in groups.items())
+    return ("Skills in this repository govern their tasks. The one matching the current request "
+            f"is read before acting on it, unless it is already in context. {listed}")
+
+
+def tier0(kind):
+    if os.environ.get("CONTEXT_HOOKS") == "off":
+        return
+    skills = scan_load_when(FRAMEWORK / "skills", PRIVATE / "skills")
+    skills = [(r, re.sub(r" \[declared size budget \d+ lines\]$", "", lw)) for r, lw in skills]
+    if kind == "prompt":
+        print(prompt_payload(skills))
+    else:
+        print(session_payload(skills, roster(FRAMEWORK / "agents", PRIVATE / "agents")))
+
+
 def ignore_working_folders(private=PRIVATE):
     """Make .cache/ and run/ ignore themselves, so an instance whose own
     .gitignore predates them never commits their contents."""
@@ -138,6 +207,9 @@ def ignore_working_folders(private=PRIVATE):
 
 
 def main():
+    if sys.argv[1:2] == ["--tier0"]:
+        tier0(sys.argv[2] if len(sys.argv) > 2 else "session")
+        return
     ignore_working_folders()
     skills = scan_load_when(FRAMEWORK / "skills", PRIVATE / "skills")
     now = datetime.now().strftime("%Y-%m-%d %H:%M")

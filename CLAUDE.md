@@ -66,7 +66,9 @@ applied to), and **regenerates `private/.cache/context_map.md`.**
 write a one-off query. The answer is usually already a skill or already a
 command.** The failure mode is not that the map is missing; it is that a session
 generates it, prints one line, and forgets it exists while context compaction
-drops the older output.
+drops the older output. In Claude Code, hooks in `.claude/settings.json` put a
+short routing list back at start, after compaction and on each message; other
+harnesses have no such delivery and rely on the map.
 
 If the map is absent, both halves are discoverable directly — skills by their
 `Load when:` header, scripts by their first docstring line:
