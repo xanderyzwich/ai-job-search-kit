@@ -78,6 +78,12 @@ def main():
             check("a case naming a missing file is refused", False, True)
         except ValueError:
             pass
+        block = case(root, "block", "expect:\n  - framework/skills/a.md\navoid: [framework/skills/a.md]\nsplit: test\n")
+        try:
+            E.load_case(block)
+            check("a block-style list is refused, not read as empty", False, True)
+        except ValueError:
+            pass
         bad = case(root, "bad", "split: train\n")
         try:
             E.load_case(bad)

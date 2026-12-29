@@ -30,7 +30,10 @@ BLOCKED = "Bash,Edit,Write,NotebookEdit,WebFetch,WebSearch,Agent,Task"
 
 
 def inline_list(text, key):
-    m = re.search(rf"^{key}:\s*\[(.*?)\]\s*$", text, re.M)
+    m = re.search(rf"^{key}:[ \t]*\[(.*?)\][ \t]*(?:#.*)?$", text, re.M)
+    # A list written any other way must not read as empty: the case would pass unchecked.
+    if not m and re.search(rf"^{key}:", text, re.M):
+        raise ValueError(f"`{key}` must be an inline list, [a, b]")
     return [x.strip().strip("'\"") for x in m.group(1).split(",") if x.strip()] if m else []
 
 
@@ -75,11 +78,13 @@ def reads_by_turn(stream, root):
             event = json.loads(line)
         except ValueError:
             continue
+        if not isinstance(event, dict):
+            continue
         if event.get("type") == "assistant":
             for block in event.get("message", {}).get("content", []):
                 if isinstance(block, dict) and block.get("type") == "tool_use" and block.get("name") == "Read":
                     path = str(block.get("input", {}).get("file_path", ""))
-                    current.append(path.replace(str(root) + os.sep, ""))
+                    current.append(os.path.normpath(path.replace(str(root) + os.sep, "")) if path else "")
         elif event.get("type") == "result":
             done.append({"reads": current, "error": bool(event.get("is_error")),
                          "usd": event.get("total_cost_usd") or 0})
@@ -144,6 +149,8 @@ def main(argv=None):
     if set(arms) - set(ARMS) or any(not (d in ("start", "compact") or d.isdigit() and int(d) > 0)
                                     for d in distances):
         ap.error("--arms is off,on; --distance is start, compact or a turn number")
+    if args.runs < 1:
+        ap.error("--runs must be at least 1")
     cases = [c for c in find_cases(args.root, args.suite) if not args.case or args.case in c["name"]]
     if not cases:
         ap.error("no cases found")
@@ -153,6 +160,8 @@ def main(argv=None):
           f"{args.runs} run(s) = {len(plan)} session(s), stopping at ${args.max_usd:.2f}")
     if args.dry_run:
         return 0
+    if not shutil.which(args.claude):
+        ap.error(f"no such command: {args.claude}")
     private = args.root / "private"
     out = args.out or (private / "run" if private.is_dir() else Path(tempfile.gettempdir())) / "evals"
     out.mkdir(parents=True, exist_ok=True)

@@ -4,7 +4,8 @@ One question: given a request phrased as a person would say it, does the session
 read the skill that governs it, however far the request is from session start?
 
 **Public cases test the method; private cases test the instance.** A case here
-uses only invented employers and roles and runs with `private/` deleted. Cases
+uses only invented employers and roles and can run without `private/`. With
+`private/` present, a public case also measures the instance's own files. Cases
 that need real data live in `private/evals/` with their own names; neither suite
 overrides the other.
 
@@ -19,7 +20,7 @@ overrides the other.
 
 The first three follow the layout `claude plugin eval` reads; `route.yaml` is
 what `run_evals.py` grades from, so a case needs both a grader and a route that
-say the same thing.
+say the same thing. The runner does not read the run settings in `prompt.md`.
 
 **Pass:** every `expect` path was read, and no `avoid` path, while answering the
 last message. A session that fails to run is an `error`, never a miss.
