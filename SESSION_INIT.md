@@ -91,6 +91,8 @@ ai-job-search-kit/
 │   │                                  per-contact records, assessment cards,
 │   │                                  sweeps/ (generated search output) and
 │   │                                  analysis/ (dated one-off studies),
+│   │                                  research/ (kept research files and job descriptions),
+│   │                                  watches/ (what watch scripts have seen),
 │   │                                  probe_logs/ (the dated probe history behind each
 │   │                                  board or ATS skill), answers/ (copy-and-paste
 │   │                                  application answers, one file per company),

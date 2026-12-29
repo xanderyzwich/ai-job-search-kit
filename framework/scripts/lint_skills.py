@@ -19,6 +19,11 @@ Checks, in order of how much damage they prevent:
   ERROR   a backticked file reference that resolves to nothing, unless an
           `absent-refs` annotation says it is deliberately missing
   ERROR   an `absent-refs` annotation naming a file that now exists
+  ERROR   an agent record naming a skill or read that does not exist, using
+          a key the schema does not define, writing a list other than inline,
+          or holding resident files over its own `budget_tokens`
+  ERROR   a skill, agent record or root doc pointing at a concrete run/ entry
+          (data files doing so are only counted, as a warning)
 
 `python3 framework/scripts/lint_skills.py --report` prints a history-density view
 (dated markers per 100 lines, by skill). It never warns and never changes the exit
@@ -74,7 +79,19 @@ ROOT_DOCS = ["README.md", "ARCHITECTURE.md", "QUICKSTART.md", "SESSION_INIT.md",
 # lie about its own history. Where such an entry should still be navigable, the
 # convention is a link whose TEXT is the historical path and whose TARGET is the
 # current one -- which is why link text is stripped before matching below.
-DATA_SKIP = ("archive/", "session_log.md")
+# `research/` holds research files and job descriptions kept as they arrived.
+DATA_SKIP = ("archive/", "session_log.md", "research/")
+
+# `run/` is swept, so a pointer into it is expected to die. The reference check
+# leaves such pointers to check_run_refs: an ERROR where something is told to
+# read the file, a warning where a record only says where its evidence was.
+RUN_PREFIX = r"(?:(?:\.\./)+|\./|private/)?run/"
+RUN_REF = re.compile(r"(?<![^\s`\"'(\[*=])" + RUN_PREFIX + r"([A-Za-z0-9_][A-Za-z0-9_.-]*)")
+# Ignored working folders: nothing may resolve only because a file sits in one.
+# What a sweep writes, named bare in skills. Listed so that naming one never
+# depends on a run folder happening to hold it.
+RUN_OUTPUTS = ("harvest.json", "harvest_dropped.json", "harvest_report.json", "screened_out.json")
+UNINDEXED = {".git", "run", ".cache", "temp"}
 
 # MOVED-REFS ANNOTATION. A write-once record -- a dated stack rank, a one-off
 # study -- states what was true the day it was written, and repointing it at a
@@ -203,7 +220,7 @@ def _index(root):
     """(relative paths, basenames) of every real file in the repo."""
     paths, names = set(), set()
     for p in root.rglob("*"):
-        if p.is_file() and ".git" not in p.parts:
+        if p.is_file() and not UNINDEXED.intersection(p.relative_to(root).parts[:-1]):
             paths.add(p.relative_to(root).as_posix())
             names.add(p.name)
     return paths, names
@@ -241,7 +258,9 @@ def check_refs(path, root, index):
             continue    # declared moved, and the destination was verified above
         if any(k in ref for k in ("<", "*", "example", "your", "YYYY")):
             continue
-        if any(ref.endswith(t) for t in TRANSIENT):
+        if re.match(RUN_PREFIX, ref):
+            continue
+        if ref in RUN_OUTPUTS or any(ref.endswith(t) for t in TRANSIENT):
             continue
         if (path.parent / ref).exists() or (root / ref).exists():
             continue
@@ -254,6 +273,129 @@ def check_refs(path, root, index):
         bad.append(f"line {line}: `{ref}` resolves to nothing"
                    " — a move or rename probably left it behind")
     return bad
+
+
+def run_refs(path):
+    """-> [(line, name)] for each concrete run/ entry a file names. A
+    placeholder such as run/<sweep_id>/ says where output goes and is not one."""
+    text = path.read_text(encoding="utf-8", errors="replace")
+    for block in (MOVED, ABSENT):    # an annotation names old paths; keep the line count
+        text = block.sub(lambda m: "\n" * m.group(0).count("\n"), text)
+    text = re.sub(r"\[`[^`]+`\]\(([^)]*)\)", r"`\1`", text)    # link text is display
+    found = []
+    for m in RUN_REF.finditer(text):
+        name, after = m.group(1).rstrip("."), text[m.end():m.end() + 2]
+        if after[:1] in ("<", "{") or (after[:1] == "*" and after != "**"):
+            continue
+        if "YYYY" in name or re.fullmatch(r"[A-Z_]+", name):
+            continue
+        found.append((text[:m.start()].count("\n") + 1, name))
+    return found
+
+
+def check_run_refs(root):
+    """-> (errors, warnings)."""
+    errors, warns = [], []
+    must = [root / d for d in ROOT_DOCS + ["CLAUDE.md", "private/CLAUDE.md"]]
+    must += [root / "framework/CONTRACT.md", root / "framework/ats_boards/README.md"]
+    for d in ("framework/skills", "private/skills", "framework/agents", "private/agents",
+              "framework/templates"):
+        must += sorted((root / d).rglob("*.md")) + sorted((root / d).rglob("*.yml"))
+    for path in must:
+        if path.is_file():
+            errors += [f"{path.relative_to(root).as_posix()}: line {n}: points at run/{name},"
+                       " which gets swept — move the file to data/ first"
+                       for n, name in run_refs(path)]
+    data = root / "private" / "data"
+    hits = [p for p in sorted(data.rglob("*.md"))
+            if not any(k in p.relative_to(data).as_posix() for k in DATA_SKIP)
+            for _ in run_refs(p)]
+    if hits:
+        warns.append(f"private/data: {len(hits)} pointer(s) into run/ in {len(set(hits))}"
+                     " file(s); they stop resolving when run/ is swept")
+    return errors, warns
+
+
+def _record(path):
+    """-> dict for one agent record: flat `key: value`, inline lists, # comments."""
+    out = {}
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.split("#", 1)[0].strip()
+        if ":" not in line:
+            continue
+        key, value = (s.strip() for s in line.split(":", 1))
+        if value.startswith("[") and value.endswith("]"):
+            value = [v.strip().strip("\"'") for v in value[1:-1].split(",") if v.strip()]
+        out[key] = value
+    return out
+
+
+RECORD_KEYS = ("name", "model", "effort", "partition", "batch_size", "max_parallel",
+               "skills", "derived", "reads", "capabilities", "commands",
+               "timeout_minutes", "returns", "budget_tokens")
+LIST_KEYS = ("skills", "reads", "capabilities", "commands")
+
+
+def load_agents(root):
+    """-> {name: merged record}. An overlay's lists add; other keys replace."""
+    agents = {}
+    for d in ("framework/agents", "private/agents"):
+        for path in sorted((root / d).glob("*.yml")):
+            rec = agents.setdefault(path.stem, {})
+            for key, value in _record(path).items():
+                if key in LIST_KEYS and not isinstance(value, list):
+                    rec.setdefault("_bad", []).append(key)
+                elif isinstance(value, list):
+                    rec[key] = rec.get(key, []) + [v for v in value if v not in rec.get(key, [])]
+                else:
+                    rec[key] = value
+    return agents
+
+
+def resident_tokens(root, rec):
+    """Estimated tokens (bytes / 4) of the files resident at an agent's start."""
+    files = rec.get("skills", []) + rec.get("reads", [])
+    return sum((root / f).stat().st_size for f in files if (root / f).is_file()) // 4
+
+
+def check_agents(root):
+    """-> [error]. A record with no skills is legitimate."""
+    errors = []
+    for name, rec in sorted(load_agents(root).items()):
+        errors += [f"agent {name}: unknown key `{k}`" for k in rec
+                   if k not in RECORD_KEYS and k != "_bad"]
+        for key in rec.get("_bad", []):
+            errors.append(f"agent {name}: `{key}` must be an inline list, [a, b]")
+        for key in ("skills", "reads"):
+            errors += [f"agent {name}: {key} file `{f}` does not exist"
+                       for f in rec.get(key, []) if not (root / f).is_file()]
+        budget = rec.get("budget_tokens")
+        if budget is None:
+            continue
+        if not re.fullmatch("[0-9]+", str(budget)):
+            errors.append(f"agent {name}: budget_tokens `{budget}` is not a whole number")
+        elif resident_tokens(root, rec) > int(budget):
+            errors.append(f"agent {name}: about {resident_tokens(root, rec)} tokens resident,"
+                          f" over its budget_tokens of {budget}")
+    return errors
+
+
+def agent_report(root):
+    agents = load_agents(root)
+    if not agents:
+        return
+    print("\nresident at start per agent (estimate, bytes / 4):")
+    for name, rec in sorted(agents.items(), key=lambda a: -resident_tokens(root, a[1])):
+        print(f"  {resident_tokens(root, rec):7d} tokens  {name}"
+              f"  (budget {rec.get('budget_tokens', 'none')})")
+    named = {s for rec in agents.values() for s in rec.get("skills", [])}
+    loose = [p.relative_to(root).as_posix() for d in SKILL_DIRS if d.is_dir()
+             for p in sorted(d.rglob("*.md"))]
+    loose = [p for p in loose if p not in named]
+    print(f"\nskills no agent record names ({len(loose)}); the main session or a"
+          " `derived` surface may still load them:")
+    for p in loose:
+        print(f"  {p}")
 
 
 def check(path: Path):
@@ -322,6 +464,7 @@ def history_report():
     print("dated markers per 100 lines (a prompt to look, not a verdict):")
     for dens, c, n, rel in rows[:15]:
         print(f"  {dens:5.1f}  {c:4d} dates in {n:4d} lines  {rel}")
+    agent_report(ROOT)
     return 0
 
 
@@ -334,6 +477,11 @@ def main():
     for e in check_installed_copies():
         out.append(f"  ERROR  {e}")
         fails += 1
+    run_errors, run_warns = check_run_refs(ROOT)
+    for e in check_agents(ROOT) + run_errors:
+        out.append(f"  ERROR  {e}")
+        fails += 1
+    out += [f"  warn   {w}" for w in run_warns]
     for d in SKILL_DIRS + DATA_DIRS:
         if not d.is_dir():
             continue

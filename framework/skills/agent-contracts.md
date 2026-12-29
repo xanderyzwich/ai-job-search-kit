@@ -93,6 +93,7 @@ file.
 - **A role whose record lists no skills gets its literal return shape in the prompt.**
 - **Interleave scoring batches.** Never group a batch by employer: one employer's boilerplate requirements would fill it and skew it.
 - **Keep an overlap sample.** Give about one posting in ten to a second scorer and compare where each places it in the rank, not the raw scores. Disjoint batches cannot reveal disagreement, or a formula defect several scorers hit at once. This is on top of the second score for postings near the bar.
+- **Keep what outlives the run.** A research file or job description worth keeping moves to `private/data/research/<topic>/`; the run folder gets swept.
 - **Split by the record.** `batch_size` and `max_parallel` come from measured runs; a larger batch risks running out of time with work unwritten.
 
 ## The contracts

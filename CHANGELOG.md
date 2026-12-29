@@ -6,6 +6,16 @@ generally land after the pattern they describe survived real use. The
 private search data has its own repository and its own history — nothing
 from it appears here.
 
+## 2026-12-29 — Lint checks agent records and pointers into run/
+
+**The problem.** Nothing checked that a record's files existed, and a file name could pass the reference check only because a disposable run folder happened to hold one: with that folder removed, the same tree failed with 13 errors.
+
+- **Agent records:** a named skill or read that does not exist is an error, as is a list not written inline. A new optional `budget_tokens` key caps what is resident when the agent starts; `lint_skills.py --report` lists each agent's estimated size and the skills no record names. No ceilings are set yet.
+- **Pointers into `run/`:** an error in a skill, agent record or root doc; a counted warning in data files. They no longer fail the ordinary reference check, so sweeping `run/` cannot break lint.
+- `data/research/` holds research files and job descriptions worth keeping; lint does not check their links. `data/watches/` holds what a watch script has already seen.
+- A key the record schema does not define is an error.
+- Tests: `test_lint_agents.py`.
+
 ## 2026-12-29 — Working files sorted by how long they live
 
 **The problem.** One ignored scratch folder held sweep output, review reports, the generated context map, backups and one-off scripts together. In one instance it had passed a thousand entries: nothing could be cleared safely, because nothing said which of them still had a reader.
