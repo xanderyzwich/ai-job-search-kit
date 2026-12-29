@@ -164,7 +164,7 @@ same shape and keeps a gate of the same kind (it leaves closed postings and
 systems it cannot read out of the rate and lists them, and it never says "run it
 again" of a posting whose host refused), so both rules below hold for it too. The one
 case in which a map board's postings come to `fetch_jds.py` is a system that
-fetcher cannot read: it then writes their public URLs to `private/temp/<sweep_id>/fallback_urls.json`,
+fetcher cannot read: it then writes their public URLs to `private/run/<sweep_id>/fallback_urls.json`,
 a plain list this script takes as it is; `ats-board-sweep.md` has the command.)
 
 **TRIAGE BEFORE YOU FETCH. Do not hand it the whole harvest.** Card data —

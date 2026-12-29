@@ -61,7 +61,9 @@ DIRS = [
     # header on the first real sweep of the board map.
     # agents/ starts EMPTY: an overlay is written only when this search adds
     # something to a public sub-agent record (CONTRACT.md, "Agent records").
-    "agents", "scripts", "feedback", "resume", "temp",
+    "agents", "scripts", "feedback", "resume",
+    # Ignored working folders (CONTRACT.md, "Working folders").
+    "temp", "run", ".cache",
 ]
 
 COPIES = [  # (source relative to framework/, destination relative to private/)
@@ -97,6 +99,10 @@ COPIES = [  # (source relative to framework/, destination relative to private/)
 
 
 SEEDS = {
+    ".gitignore":
+        "# hand scratch, run folders (swept) and regenerated views\ntemp/\nrun/\n.cache/\n"
+        "*.pyc\n__pycache__/\ndata/ats_boards/.lock\ndata/ats_boards/ats/.lock\n"
+        "data/ats_boards/*.tmp\n",
     "data/session_log.md":
         "# Session Log\n\nChronological session notes, newest first. The"
         " daily-log tool (scripts/daily_log.py) folds each day's working"

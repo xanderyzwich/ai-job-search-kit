@@ -8,7 +8,7 @@
 
 ## Scope
 
-The dispatcher gives you a scope: a git range or a file list. Review that, not the whole repo. If you were given no scope, say so in the report and review `git log` since the last review report you can find under `temp/review-*/`; mark the scope as UNVERIFIED.
+The dispatcher gives you a scope: a git range or a file list. Review that, not the whole repo. If you were given no scope, say so in the report and review `git log` since the last review report you can find under `run/review-*/`; mark the scope as UNVERIFIED.
 
 ## Where the standards live (read each that exists, in this order)
 

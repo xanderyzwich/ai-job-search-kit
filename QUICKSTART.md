@@ -27,7 +27,7 @@ independent git repository:
 
 ```bash
 mkdir -p private/skills private/data/companies private/data/archive \
-         private/scripts private/agents private/feedback private/resume private/temp
+         private/scripts private/agents private/feedback private/resume private/temp private/run private/.cache
 cd private && git init && cd ..
 ```
 

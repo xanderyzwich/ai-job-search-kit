@@ -49,8 +49,8 @@ ai-job-search-kit/
 ├── SESSION_INIT.md        — entry point; checks for and loads the private
 │                           session-init skill if one exists
 ├── LICENSE                — MIT
-├── .gitignore              — excludes private/ (which holds private/temp/, the scratch
-│                            directory) and output/; a repo-ROOT temp/ is deliberately
+├── .gitignore              — excludes private/ (which holds private/temp/, run/ and
+│                            .cache/) and output/; a repo-ROOT temp/ is deliberately
 │                            NOT ignored, so a misplaced scratch file shows in git status
 ├── site/                  — the project site (Eleventy): renders README, QUICKSTART,
 │                           ARCHITECTURE and CHANGELOG as-is, reading those four files

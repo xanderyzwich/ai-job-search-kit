@@ -121,10 +121,10 @@ step, which no script does.
 
 **fetch / browser-JD** — a manifest, never the text.
 ```
-{ "written": ["temp/<sweep_id>/<id>.txt"], "failed_urls": [], "error": "" }
+{ "written": ["run/<sweep_id>/<id>.txt"], "failed_urls": [], "error": "" }
 ```
 For those same boards `framework/scripts/ats_fetch_postings.py` is the fetch: the
-files it lists in `private/temp/<sweep_id>/fetch_index.json` (each a JSON file in the cache folder, with
+files it lists in `private/run/<sweep_id>/fetch_index.json` (each a JSON file in the cache folder, with
 the description in `desc`) are `written`, and its `fetch_failures.jsonl` is
 `failed_urls`, each entry carrying its `kind` (`gone`, `unfetchable`, `refused`,
 `retryable`, or `unmatched` for an `--only` entry no record has) and what to do
@@ -137,7 +137,7 @@ silent.
 
 **score** — the record goes to disk; only the count returns.
 ```
-{ "scored": N, "records": ["temp/<sweep_id>/scores/<id>.json"], "error": "" }
+{ "scored": N, "records": ["run/<sweep_id>/scores/<id>.json"], "error": "" }
 ```
 Each record holds the agent's **judgements, not its arithmetic**: `id`, `company`, `title`, `url`, the labelled item lists (`hard_reqs`, `nice_reqs`, `mgmt_reqs`), the `core_work` items, an optional `unlisted` list (terms the instance's scoring terms file did not cover, each with the scorer's call and a one-line reason), the gate, the pay tier and the flags (`match-gap-scoring.md` says how to write them). The coordinator runs `framework/scripts/fit_score.py` over the records to compute `tech_fit`, `mgmt_fit` and the rank score, so a constant lives in one place and a scorer cannot get a sum wrong.
 
@@ -159,7 +159,7 @@ the human ("this one wants an account — worth it?"), never as a silent block.
 
 **process** (runner) — one command, reported as it ended.
 ```
-{ "exit_code": N, "log": "private/temp/<sweep_id>/<name>.log", "minutes": null, "error": "" }
+{ "exit_code": N, "log": "private/run/<sweep_id>/<name>.log", "minutes": null, "error": "" }
 ```
 `minutes` is filled only when the runner timed the command itself.
 

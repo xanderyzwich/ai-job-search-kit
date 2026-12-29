@@ -41,7 +41,7 @@ are re-checked by the lint, leak and changelog scripts, not by new agents.
 record names (`framework/agents/review-standards.yml`, `review-ripple.yml`,
 `review-dogfood.yml`), each given: (1) the exact path of its skill,
 (2) the scope as a git range or an explicit file list (public AND private
-repos; after the commit above, the commit itself), (3) its OWN report file, `private/temp/review-<date>/standards.md`, `ripple.md` or `dogfood.md` respectively. **No two agents ever write the same file**; the agents run concurrently and a shared file would be overwritten or interleaved. Name files,
+repos; after the commit above, the commit itself), (3) its OWN report file, `private/run/review-<date>/standards.md`, `ripple.md` or `dogfood.md` respectively. **No two agents ever write the same file**; the agents run concurrently and a shared file would be overwritten or interleaved. Name files,
 not directories. The agents run in isolation, so the skill must be enough; do
 not paraphrase it into the prompt.
 
@@ -51,7 +51,7 @@ deferrals in `private/data/open_threads.md` with a reason, and re-runs
 `lint_skills.py`, `leak_scan.py` and the changelog check. Hand-backs are not
 the owner's authority; a finding that changes a rule goes to the owner.
 
-**If `leak_scan.py` reports hits, dispatch a fourth read-only agent** (record `framework/agents/review-leak-triage.yml`) that reads `framework/skills/reviews/leak-triage.md` and writes `private/temp/review-<date>/leak-triage.md`. It classifies each hit (common word, technology or vendor, real mention, count without a name, cannot tell) and recommends a change; it never edits, never adds an allow marker and never touches the `STOP` set. The coordinator decides and applies. A vendor that is also an employer gets a line-level marker, never a `STOP` entry.
+**If `leak_scan.py` reports hits, dispatch a fourth read-only agent** (record `framework/agents/review-leak-triage.yml`) that reads `framework/skills/reviews/leak-triage.md` and writes `private/run/review-<date>/leak-triage.md`. It classifies each hit (common word, technology or vendor, real mention, count without a name, cannot tell) and recommends a change; it never edits, never adds an allow marker and never touches the `STOP` set. The coordinator decides and applies. A vendor that is also an employer gets a line-level marker, never a `STOP` entry.
 
 The three closing audits below are folded into these agents (docs match
 reality and wiring: ripple; reader trace: dogfood). Run them by hand only for a

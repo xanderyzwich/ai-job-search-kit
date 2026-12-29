@@ -13,7 +13,7 @@ obligations in front of it instead of relying on a remembered header scan:
 WHY GENERATED, NOT VERSIONED:
 A checked-in index of skills/ripples would be one more mirror to keep in sync
 — the exact drift this framework fights. So this file is rebuilt every
-session from the canonical sources and written to private/temp/context_map.md
+session from the canonical sources and written to private/.cache/context_map.md
 (gitignored). It is a VIEW, never a source: it never re-encodes the map, it
 extracts it. Skill headers stay the source of truth for routing; the ripple
 section of framework-ripple-map.md stays the source of truth for ripples.
@@ -31,7 +31,7 @@ FRAMEWORK = Path(__file__).resolve().parent.parent
 ROOT = FRAMEWORK.parent
 PRIVATE = ROOT / "private"
 MAINT = FRAMEWORK / "skills" / "framework-ripple-map.md"   # the ripple map lives in its own skill file
-OUT = PRIVATE / "temp" / "context_map.md"
+OUT = PRIVATE / ".cache" / "context_map.md"
 RIPPLE_HEADING = "## The ripple map"
 
 
@@ -127,8 +127,18 @@ def scan_scripts(*script_dirs):
     return [v for _, v in sorted(found.items())]
 
 
+def ignore_working_folders(private=PRIVATE):
+    """Make .cache/ and run/ ignore themselves, so an instance whose own
+    .gitignore predates them never commits their contents."""
+    for name in (".cache", "run"):
+        marker = private / name / ".gitignore"
+        marker.parent.mkdir(parents=True, exist_ok=True)
+        if not marker.exists():
+            marker.write_text("*\n", encoding="utf-8")
+
+
 def main():
-    OUT.parent.mkdir(parents=True, exist_ok=True)
+    ignore_working_folders()
     skills = scan_load_when(FRAMEWORK / "skills", PRIVATE / "skills")
     now = datetime.now().strftime("%Y-%m-%d %H:%M")
     out = [

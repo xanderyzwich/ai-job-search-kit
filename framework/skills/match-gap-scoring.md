@@ -79,7 +79,7 @@ Location and remote clarity (read the employer's own work-arrangement sentence; 
 ## Evidence, agents and the working bar
 
 - **The evidence set is the candidate's whole verified record** (`experience_summary.md` and the resume ledgers), not only the skills ledgers. A requirement met by verified work is matched even if no ledger names the technology.
-- **Rating agents are text-only:** they read the JD file from `temp/<sweep_id>/` and return the row; they do not browse.
+- **Rating agents are text-only:** they read the JD file from `run/<sweep_id>/` and return the row; they do not browse.
 - **The working-bar floor lives downstream** (in `backlog.py`'s admission floor), not in the scorer. Score honestly; let the threshold act later.
 
 ## Gates are not gaps

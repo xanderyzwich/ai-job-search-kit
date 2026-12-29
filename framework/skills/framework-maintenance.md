@@ -175,7 +175,7 @@ a date on a learning is allowed, so the count is a prompt to look, not a verdict
 
 `daily_log.py open` runs `build_context_map.py`, which materializes the
 ripple map (kept in `framework-ripple-map.md`) plus every skill's `Load when` header into
-`private/temp/context_map.md` (gitignored, rebuilt each session — a view,
+`private/.cache/context_map.md` (gitignored, rebuilt each session — a view,
 never a source). It exists so "what do I touch when" is in context from the
 first moment instead of depending on a remembered header scan: this was
 added after a documentation ripple was missed because the routing scan is a
@@ -188,7 +188,7 @@ the section heading there, which fails loudly (an empty section) if the heading 
 
 ## The ripple map lives in its own file now
 
-**`framework-ripple-map.md` holds the "when X changes, also touch Y" table**, moved out of this skill on 2026-11-17 because it is consulted AFTER a change and was 184 lines of a 468-line file. Walk it at the end of a batch, before the changelog entry and the close. A verbatim copy is generated into `private/temp/context_map.md` every session, so you rarely need to open it; open the file only to edit the table. Edit it THERE, not here.
+**`framework-ripple-map.md` holds the "when X changes, also touch Y" table**, moved out of this skill on 2026-11-17 because it is consulted AFTER a change and was 184 lines of a 468-line file. Walk it at the end of a batch, before the changelog entry and the close. A verbatim copy is generated into `private/.cache/context_map.md` every session, so you rarely need to open it; open the file only to edit the table. Edit it THERE, not here.
 
 ## The changelog entry — what it owes, and how to rebuild one
 

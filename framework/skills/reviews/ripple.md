@@ -12,7 +12,7 @@ The dispatcher gives you a git range or a file list. Every change in scope is a 
 
 ## Where the ripples live
 
-- **`framework/skills/framework-ripple-map.md`** is the table of "when X changes, also touch Y". Read it in full. `private/temp/context_map.md` carries a generated verbatim copy; it is a view, never the source.
+- **`framework/skills/framework-ripple-map.md`** is the table of "when X changes, also touch Y". Read it in full. `private/.cache/context_map.md` carries a generated verbatim copy; it is a view, never the source.
 - **The mirrors the table names:** the README trees, `framework/README.md`, `SESSION_INIT.md`, `QUICKSTART.md`, the CONTRACT layout and schemas, `framework/scripts/bootstrap.py` (its `DIRS`, `COPIES` and `SEEDS` lists, the one place layout is deliberately duplicated in code), the instance's README tree and session-init map, and the always-loaded instruction files that DESCRIBE a changed thing.
 
 ## Method

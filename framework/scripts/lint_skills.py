@@ -144,7 +144,7 @@ REF = re.compile(r"`([A-Za-z0-9_\-./]+\.(?:md|py|csv|yml|json))`")
 # and deleted by `sweep.py end`, so at rest it is correctly absent.
 # `builtin_cursor.json` is the same kind of per-sweep state. A bare
 # `today.md` is the same file as temp/today.md named without its directory.
-TRANSIENT = ("temp/today.md", "temp/context_map.md", "today.md",
+TRANSIENT = ("temp/today.md", ".cache/context_map.md", "today.md",
              "sweep_open.json", "builtin_cursor.json")
 
 

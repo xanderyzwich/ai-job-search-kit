@@ -45,7 +45,7 @@ Adapt this to your actual file names, but the shape holds:
    entry of your session log — what's open and due, plus recent positioning.
 3. If your instance has the daily-log tool, run its `open` step: it creates
    the day's working-notes file (`private/temp/today.md`) and regenerates a
-   gitignored `private/temp/context_map.md` — skill routing plus the ripple
+   gitignored `private/.cache/context_map.md` — skill routing plus the ripple
    map. **Write the day's notes to that exact path.** Every script resolves
    its paths from its own location, so they all read and write under
    `private/` regardless of where you invoke them; if your repo also has a

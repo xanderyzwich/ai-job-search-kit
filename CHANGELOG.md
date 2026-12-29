@@ -6,6 +6,19 @@ generally land after the pattern they describe survived real use. The
 private search data has its own repository and its own history — nothing
 from it appears here.
 
+## 2026-12-29 — Working files sorted by how long they live
+
+**The problem.** One ignored scratch folder held sweep output, review reports, the generated context map, backups and one-off scripts together. In one instance it had passed a thousand entries: nothing could be cleared safely, because nothing said which of them still had a reader.
+
+**What changed.**
+
+- **`private/run/`** takes one folder per sweep or review run. **`private/.cache/`** takes regenerated views, starting with the context map. `temp/` is left for hand scratch and the day's notes.
+- **A sweep of `run/`.** `daily_log.py close` lists entries untouched for 60 days; `daily_log.py sweep --delete` removes them. It never deletes on its own, never lists a folder holding the open sweep's files and never follows a link; a session runs `--delete` only after the owner has agreed to the list. `test_run_sweep.py` holds its tests.
+- **The graduation rule** in `CONTRACT.md`: a file moves to `data/` when it acquires a reader.
+- **`bootstrap.py`** now writes the private repo's ignore rules, which a fresh instance did not get.
+- Existing files under `temp/` were not moved.
+- **Upgrading an existing instance:** `.cache/` and `run/` ignore themselves from the first context-map build. Re-copy `framework/scripts/daily_log.py` to `private/scripts/` to get the sweep.
+
 ## 2026-12-29 — Sub-agents are declared as records
 
 **The problem.** What each kind of sub-agent loaded was a prose table, its model and effort were chosen again at every dispatch, and how work was split among agents was remembered rather than written. Nothing could check any of it, and the framework's own audit said so. It had a cost: a large scoring run had its agents run out of time with part of the work unwritten, because nothing recorded how much one agent should take.

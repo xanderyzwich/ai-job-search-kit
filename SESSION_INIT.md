@@ -56,8 +56,8 @@ ai-job-search-kit/
 ├── SESSION_INIT.md        — this file (generic, public)
 ├── QUICKSTART.md          — step-by-step setup for a fresh clone
 ├── LICENSE                — MIT
-├── .gitignore             — excludes private/ (which holds private/temp/, the scratch
-│                           directory) and output/; a repo-ROOT temp/ is deliberately
+├── .gitignore             — excludes private/ (which holds private/temp/, run/ and
+│                           .cache/) and output/; a repo-ROOT temp/ is deliberately
 │                           NOT ignored, so a misplaced scratch file shows in git status
 ├── site/                 — the project site (Eleventy); reads README, QUICKSTART,
 │                           ARCHITECTURE and CHANGELOG by name, never private/ or output/
@@ -105,8 +105,9 @@ ai-job-search-kit/
 │   ├── scripts/                       installed tooling (see the context map)
 │   ├── feedback/                      external input received along the way
 │   ├── resume/                        generated resumes and their build scripts
-│   └── temp/                          scratch and the generated context map; gitignored
-│                                      by the private repo, never kept long term
+│   ├── run/                           sweep and review run folders; ignored, swept
+│   ├── .cache/                        regenerated views (the context map); ignored
+│   └── temp/                          hand scratch and today.md; ignored
 │
 └── output/                — generated deliverables (GITIGNORED)
 ```
@@ -128,7 +129,7 @@ it supersedes this section.
    context. A brand-new instance won't have these yet; that's expected.
 3. **Regenerate and read the context map**: run
    `python3 framework/scripts/build_context_map.py`, then read
-   `private/temp/context_map.md` — skill routing plus the ripple map. Before editing
+   `private/.cache/context_map.md` — skill routing plus the ripple map. Before editing
    any `framework/` or root-doc file, consult its ripple section and touch every
    mirror it names in the same batch. (Once your private instance has the daily-log
    tool, its `open` step does this for you automatically.)

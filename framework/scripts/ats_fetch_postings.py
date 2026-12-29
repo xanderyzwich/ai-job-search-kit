@@ -404,7 +404,7 @@ def run(argv):
     if len(pos) != 1:
         raise Refused("give exactly one harvest file (the harvest.json that ats_harvest.py wrote)")
     if not opts["--cache"]:
-        raise Refused("--cache <dir> is required (a folder under private/, for example private/temp/<sweep_id>/jd_cache)")
+        raise Refused("--cache <dir> is required (a folder under private/, for example private/run/<sweep_id>/jd_cache)")
     harvest = Path(pos[0])
     failures_path = Path(opts["--failures"]) if opts["--failures"] else harvest.parent / "fetch_failures.jsonl"
     for name, value in (("the harvest file", harvest), ("--cache", opts["--cache"]), ("--only", opts["--only"]),

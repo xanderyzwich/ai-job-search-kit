@@ -55,7 +55,7 @@ Usage (run from the repository root, like every command this script prints):
                   carries is refused, with the sources that are present
   --out           folder for harvest.json, harvest_dropped.json and harvest_report.json. A
                   folder that already holds a harvest.json is refused: one run, one folder
-                  (so one folder per system: private/temp/<sweep_id>/)
+                  (so one folder per system: private/run/<sweep_id>/)
   --terms         text file, one search term per line; blank lines and # comments are skipped.
                   Required unless --all. A term file with no terms is refused
   --employers     text file, one company name per line (as the map spells it, any case); # comments
@@ -1374,7 +1374,7 @@ def run(argv):
     if source and not oldest:
         raise Refused("--source narrows --list and --oldest to one published list; a run that names its employers has no use for it")
     if not opts["--out"]:
-        raise Refused("--out <dir> is required (a folder under private/, for example private/temp/<sweep_id>)")
+        raise Refused("--out <dir> is required (a folder under private/, for example private/run/<sweep_id>)")
     words_file = None
     if vocab:
         if pull_all or opts["--terms"] or opts["--max-pages"]:

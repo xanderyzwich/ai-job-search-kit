@@ -4,7 +4,7 @@
 Workflow:
   open    create private/temp/today.md, a cheap working file for the day's entries —
           append session notes there during the day instead of editing the
-          full log. Also refreshes private/temp/context_map.md (skill routing + the
+          full log. Also refreshes private/.cache/context_map.md (skill routing + the
           ripple map) so "what to touch when" is in context from the start.
   handoff print an open cross-harness handoff (--clear marks it consumed).
           Protocol: framework/skills/cross-harness-handoff.md
@@ -18,6 +18,9 @@ Workflow:
           This is the mid-session checkpoint: run it as often as you like to
           keep an amended recovery point current. Bare `close` is end-of-day
           and is the only form that can run and stamp the weekly review.
+  sweep [--delete]
+          list run/ folders untouched for RUN_KEEP_DAYS; --delete removes them.
+          close lists them too and never deletes
   status  show whether a working file and/or today's commit exist
   ritual NAME
           stamp a non-daily ritual as run today in data/rituals.yml —
@@ -56,9 +59,12 @@ Notes:
     local commits. Amending stops automatically once today's commit has
     been pushed (a pushed commit gets an addendum commit instead).
 
-Usage: python3 scripts/daily_log.py {open|close [--mid-day]|status}
+Usage: python3 scripts/daily_log.py {open|close [--mid-day]|status|sweep [--delete]}
 """
+import json
+import os
 import re
+import shutil
 import subprocess
 import sys
 from datetime import date, datetime, timedelta
@@ -73,6 +79,11 @@ TODAY_FILE = ROOT / "temp" / "today.md"
 # raises nothing. Detected and reported rather than left to fail quietly.
 DECOY_FILE = ROOT.parent / "temp" / "today.md"
 ARCHIVE_DIR = ROOT / "data" / "archive"
+# Sweep and review run folders. Anything here may be deleted once stale; a file
+# that acquires a reader graduates to data/ (CONTRACT, "Working folders").
+RUN_DIR = ROOT / "run"
+OPEN_SWEEP = ROOT / "data" / "sweep_open.json"
+RUN_KEEP_DAYS = 60
 RITUALS = ROOT / "data" / "rituals.yml"
 FUNNEL_MD = ROOT / "data" / "dashboard" / "funnel_report.md"
 ARCHIVE_DAYS = 21
@@ -247,7 +258,7 @@ def parse_header_date(text):
 
 
 def refresh_context_map():
-    """Best-effort: rebuild private/temp/context_map.md (skill routing + ripple map)
+    """Best-effort: rebuild private/.cache/context_map.md (skill routing + ripple map)
     via the framework script, so the 'when to do what' reference is current in
     context from the first moment of the session. Never blocks session start."""
     script = ROOT.parent / "framework" / "scripts" / "build_context_map.py"
@@ -904,6 +915,75 @@ def run_ats_boards_check():
         return
 
 
+def open_sweep_id():
+    """-> the open sweep's id, "" when none is open, None when it cannot be read."""
+    if not OPEN_SWEEP.exists() and not OPEN_SWEEP.is_symlink():
+        return ""
+    try:
+        sweep = json.loads(OPEN_SWEEP.read_text(encoding="utf-8"))["sweep_id"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    return sweep if isinstance(sweep, str) and sweep.strip() else None
+
+
+def _walk(entry):
+    """Every path inside entry, links not followed; raises if one is unreadable."""
+    def fail(err):
+        raise err
+    for top, dirs, files in os.walk(entry, onerror=fail):
+        for name in dirs + files:
+            yield Path(top) / name
+
+
+def stale_runs(now=None):
+    """-> [(path, age_days)] of run/ entries untouched for RUN_KEEP_DAYS.
+
+    Age is the NEWEST modification time anywhere inside the entry. An entry
+    with the open sweep's id in any name inside it is never listed, nor is one
+    that cannot be read, and nothing at all is listed when the open sweep
+    cannot be read. Symlinks and dot files are neither followed nor listed.
+    """
+    sweep = open_sweep_id()
+    if sweep is None or RUN_DIR.is_symlink() or not RUN_DIR.is_dir():
+        return []
+    now = now or datetime.now().timestamp()
+    found = []
+    for entry in sorted(RUN_DIR.iterdir()):
+        if entry.is_symlink() or entry.name.startswith("."):
+            continue
+        try:
+            paths = [entry, *(_walk(entry) if entry.is_dir() else [])]
+            newest = max(p.lstat().st_mtime for p in paths)
+        except OSError:
+            continue
+        if sweep and any(sweep in p.name for p in paths):
+            continue
+        age = int((now - newest) // 86400)
+        if age >= RUN_KEEP_DAYS:
+            found.append((entry, age))
+    return found
+
+
+def cmd_sweep(delete=False):
+    """List stale run/ entries; delete them only when asked with --delete."""
+    if open_sweep_id() is None:
+        print("run/: data/sweep_open.json cannot be read, so nothing was listed"
+              " or deleted.")
+        return
+    found = stale_runs()
+    if not found:
+        print(f"run/: nothing older than {RUN_KEEP_DAYS} days.")
+        return
+    for entry, age in found:
+        if delete:
+            shutil.rmtree(entry) if entry.is_dir() else entry.unlink()
+        print(f"  {'deleted' if delete else 'stale  '}  run/{entry.name}  ({age} days)")
+    if not delete:
+        print(f"{len(found)} stale run/ entr{'y' if len(found) == 1 else 'ies'}."
+              " Nothing was deleted: move out anything wanted, then run"
+              " `daily_log.py sweep --delete`.")
+
+
 def cmd_close(mid_day=False):
     warn_decoy()  # before folding — this is the last moment to rescue it
     warn_stranded_log_entries()  # same moment, same class of silent loss
@@ -916,6 +996,8 @@ def cmd_close(mid_day=False):
     run_changelog_check()
     run_leak_scan()
     run_ats_boards_check()
+    if open_sweep_id() is None or stale_runs():
+        cmd_sweep()  # lists only; deleting is its own command
     # A record edited this session may have changed a Scheduled block, and the
     # calendar renders at open. Between a reschedule logged at midday and the
     # next open it would show the date that was just changed, stamped as if
@@ -996,6 +1078,11 @@ def main():
                      " (only --mid-day is supported)")
         mid_day = "--mid-day" in flags
         args = [args[0]]
+    if args and args[0] == "sweep":
+        if args[1:] not in ([], ["--delete"]):
+            sys.exit("usage: daily_log.py sweep [--delete]")
+        cmd_sweep(delete=bool(args[1:]))
+        return
     if args and args[0] == "handoff":
         flags = [a for a in args[1:] if a.startswith("-")]
         unknown = [f for f in flags if f != "--clear"]

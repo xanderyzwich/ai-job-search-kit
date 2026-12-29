@@ -6,7 +6,7 @@ analyses -- a dozen dated stack-rank files, lane explorations, superseded
 proposals -- and the handful of CURRENT rendered views were filed among them in
 alphabetical order. On a laptop that is untidy. On a phone, through a web view
 of the repository, it makes the views effectively unfindable, and the whole
-reason those views are committed rather than left in the ignored temp directory
+reason those views are committed rather than left in the ignored cache directory
 is that the search gets read in the evening with the machine off.
 
 A web view renders README.md when you open a directory, so this file turns
@@ -61,7 +61,7 @@ def main():
          " records kept elsewhere — committed so the search reads from a phone"
          " with the machine off. **Fix the record and regenerate; never edit a"
          " view.** The assistant's own working references are not here: they"
-         " are rebuilt each session into the ignored `temp/` directory.", ""]
+         " are rebuilt each session into the ignored `.cache/` directory.", ""]
 
     if not views:
         L += ["*No views rendered yet.*", ""]

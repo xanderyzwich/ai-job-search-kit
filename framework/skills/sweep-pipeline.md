@@ -8,16 +8,16 @@
 
 ## The principle
 
-**Main context holds decisions and tables. Agents hold pages and text. Disk holds everything in between.** The coordinator never receives job-description text; agents write it to `private/temp/<sweep_id>/` and the coordinator passes paths. The one thing the coordinator does hold is the ranked table a human reads.
+**Main context holds decisions and tables. Agents hold pages and text. Disk holds everything in between.** The coordinator never receives job-description text; agents write it to `private/run/<sweep_id>/` and the coordinator passes paths. The one thing the coordinator does hold is the ranked table a human reads.
 
 ## The flow
 
 ```
-1. main     pick the board · `sweep.py start <board>` · create temp/<sweep_id>/
+1. main     pick the board · `sweep.py start <board>` · create run/<sweep_id>/
 2. harvest  ONE capability probe for this sweep (not per listing)
 3. harvest  listings -> structured rows; screen out level/excluded-employer drops here
 4. main     dedup against the instance's SEEN STORE (every id any harvest has returned, not only the tracker's rows) and then the tracker's rows -> already_known
-5a. fetch   agents in parallel (the fetch record's limit), batched URLs per agent, raw text -> temp/<sweep_id>/
+5a. fetch   agents in parallel (the fetch record's limit), batched URLs per agent, raw text -> run/<sweep_id>/
 5b. browser serial, only the URLs 5a failed (if a browser exists at all)
 6. score    N agents in parallel, read files, write score records to disk (items and core work; `fit_score.py` computes the numbers)
 6b. main     `framework/scripts/fit_score.py` over the score records: computes `tech_fit`, `mgmt_fit`, the core score and the rank score; then the second (and, where core work is disputed, third) blind score for postings near or above the bar (`match-gap-scoring.md`, core-work step)
@@ -35,7 +35,7 @@
 - **Harvest in chunks until the target is met.** Harvest one page at a time, dedup and gate each chunk, fetch and score only its survivors, and stop when the sweep's target count of postings clears the bar (ten, in the instance's current practice). A sweep opens with a written budget (maximum pages per query, maximum fetches, maximum scoring agents) in its open record, and closes when the budget is spent or the target is met, whichever comes first.
 - **Score lazily.** One scoring pass on the chunk; a second blind score only for postings that would enter the target set; a third only where those two disagree on core work. The one other second score is the overlap sample (`match-gap-scoring.md`, core-work step).
 - **Drop level and excluded employers at harvest**, before any JD is fetched or scored (a title level word in `role_criteria.level_stretch_words` is NOT dropped: it is scored and shown in its own section, see `stack-rank-presentation.md`), and count the drops in the sweep's screened-out record. The rules come from `profile.yml`, never from this file: `role_criteria.level_avoid_words` and `constraints.excluded_employers` are the lists any harvest drops on, by script or by agent, and the prose `role_criteria.level_avoid` is the reason behind the first (`framework/CONTRACT.md` says which governs). When `framework/scripts/ats_harvest.py` did the harvest, the screened-out record is its `harvest_dropped.json`, and the counts are in `harvest_report.json`.
-- **Write the tracker rows at step 8, before presenting, for every vetted role including the noes.** A sweep that scores 50 roles and keeps them only as JSON in `temp/` leaves `backlog.py` blind, the ledger's `rows_created` at 0, and the next session re-scoring finished work. Rows carry `sweep_id`, the per-dimension scores `fit_score.py` computed (copied from its output, which is a file beside the records and not the tracker), the labelled requirement lists and `core_work` (see `match-gap-scoring.md`).
+- **Write the tracker rows at step 8, before presenting, for every vetted role including the noes.** A sweep that scores 50 roles and keeps them only as JSON in `run/` leaves `backlog.py` blind, the ledger's `rows_created` at 0, and the next session re-scoring finished work. Rows carry `sweep_id`, the per-dimension scores `fit_score.py` computed (copied from its output, which is a file beside the records and not the tracker), the labelled requirement lists and `core_work` (see `match-gap-scoring.md`).
 - **Open the ledger first, close it last.** `screened` and `already_known` are unrecoverable once the page is closed; the tracker keeps only survivors.
 - **Delegated prompts name files, not directories.** An agent told to search a directory reported it empty when it held seventeen files; its conclusion happened to be right, which is the dangerous shape — a broken method returning a right answer reads as confirmation. Hand over the index, tell the agent to read the matching file by name, and say plainly that a listing that renders no entries does not mean the directory is empty.
 - **A fetched page is not proof of liveness.** Many boards cannot be verified live without a browser; say "liveness unconfirmed" on the row instead of presenting a stale listing as open.

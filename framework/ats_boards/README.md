@@ -537,17 +537,17 @@ short form, for one system, every command run from the repository root:
 python3 framework/scripts/ats_harvest.py workday --list
 python3 framework/scripts/ats_harvest.py workday --list --source sp500
 # the plan: which rows, which terms, how many requests at most (no request is made)
-python3 framework/scripts/ats_harvest.py workday --out private/temp/<sweep_id> --terms private/data/ats_boards/terms.txt \
-        --employers private/temp/<sweep_id>/employers.txt --sweep-id <sweep_id> --dry-run
+python3 framework/scripts/ats_harvest.py workday --out private/run/<sweep_id> --terms private/data/ats_boards/terms.txt \
+        --employers private/run/<sweep_id>/employers.txt --sweep-id <sweep_id> --dry-run
 # or, in place of --employers, the owner's RULE: the 5 boards whose turn was longest ago (never-swept first)
-python3 framework/scripts/ats_harvest.py workday --out private/temp/<sweep_id> --terms private/data/ats_boards/terms.txt \
+python3 framework/scripts/ats_harvest.py workday --out private/run/<sweep_id> --terms private/data/ats_boards/terms.txt \
         --oldest 5 --source sp500 --sweep-id <sweep_id> --dry-run
 # a board's FIRST sweep only: what it calls its jobs, one page per word of the instance's word list
-python3 framework/scripts/ats_harvest.py workday --vocab --out private/temp/<sweep_id> --company "Company Name" \
+python3 framework/scripts/ats_harvest.py workday --vocab --out private/run/<sweep_id> --company "Company Name" \
         --sweep-id <sweep_id> --dry-run
 # then the harvest line without --dry-run; then, after dedup against the tracker, the postings
-python3 framework/scripts/ats_fetch_postings.py private/temp/<sweep_id>/harvest.json --cache private/temp/<sweep_id>/jd_cache \
-        --only private/temp/<sweep_id>/survivors.txt --dry-run
+python3 framework/scripts/ats_fetch_postings.py private/run/<sweep_id>/harvest.json --cache private/run/<sweep_id>/jd_cache \
+        --only private/run/<sweep_id>/survivors.txt --dry-run
 ```
 
 - **The harvester searches only rows with `browserless = yes` and `board_status = live`** whose
