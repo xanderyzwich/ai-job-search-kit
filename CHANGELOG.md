@@ -24,6 +24,8 @@ from it appears here.
 
 ## 2026-12-29 — Routing evals
 
+<!-- covers: 5edcc66 -->
+
 **The problem.** A skill that is never loaded fails silently, and there was no way to measure how often that happens or whether a change to delivery helps.
 
 - `run_evals.py` runs a request at session start, at a later turn or after compaction, with delivery hooks off and on, and records which skills the session read.
