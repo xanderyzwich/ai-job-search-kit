@@ -116,7 +116,8 @@ before falling back to manual scroll.
 - **Reader quirks:** iCIMS serves the req inside an iframe
   (`document.body.innerText` came back at 116 chars) — read
   `document.querySelector('iframe').contentDocument.body.innerText`, or fetch the
-  Getro sibling listing, which carried the full req; and in-page script execution refuses
+  Getro sibling listing, which carried the full req; and in-page script execution in one
+  harness refused
   output containing query-string-looking text ("[BLOCKED: Cookie/query string
   data]"), firing on the code text as well as page text, so strip `?…` from URLs
   and page results in ~500-char slices.

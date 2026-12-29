@@ -20,7 +20,7 @@ from it appears here.
 
 - `.claude/settings.json` adds two Claude Code hooks. At session start, resume, clear and after compaction: every skill with as much of its condition as fits, and the sub-agent roster, kept under 9,500 characters. On every message: a names-only reminder of about 1,300 characters.
 - Both come from `build_context_map.py --tier0`, which writes nothing. Set `CONTEXT_HOOKS=off` to silence them.
-- The effect has not been measured yet. Tests: `test_context_map.py`.
+- The effect has not been measured yet. A failure to build the routing says so instead of printing nothing. Tests: `test_context_map.py`.
 
 ## 2026-12-29 — Routing evals
 

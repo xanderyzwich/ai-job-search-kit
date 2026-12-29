@@ -14,5 +14,6 @@ skills. `lint_skills.py` rejects a listed tool name in `framework/skills/`,
 | interactive-element scan, element search | `read_page`, `find` |
 | setting a field's value | `form_input` |
 | listing and opening tabs | `tabs_context_mcp`, `tabs_create_mcp` |
+| going to an address; screenshot and pointer actions | `navigate`, `computer` |
 | built-in web search, plain fetch | `WebSearch`, `WebFetch` |
 | delivery of skill routing | hooks in `.claude/settings.json` |

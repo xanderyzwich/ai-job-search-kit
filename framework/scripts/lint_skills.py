@@ -400,7 +400,8 @@ def agent_report(root):
 
 # A shared skill names the capability; framework/adapters/ names the tool.
 HARNESS_TOOLS = re.compile(
-    r"\b(javascript_tool|get_page_text|read_page|tabs_context\w*|tabs_create\w*|form_input|"
+    r"\b(javascript_tool|get_page_text|read_page|tabs_context\w*|tabs_create\w*|tabs_close\w*|form_input|"
+    r"browser_batch|read_network_requests|read_console_messages|start_process|web_search|TodoWrite|DesktopCommander|"
     r"mcp__\w+|WebSearch|WebFetch|AskUserQuestion|Desktop Commander)(?!\w)")
 
 

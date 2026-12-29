@@ -4,6 +4,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -40,6 +41,15 @@ def main():
     hooks = json.loads((B.ROOT / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"]
     check("compaction re-delivers", "compact" in hooks["SessionStart"][0]["matcher"])
     check("both events are wired", set(hooks) == {"SessionStart", "UserPromptSubmit"})
+    for event, groups in hooks.items():
+        command = groups[0]["hooks"][0]["command"]
+        with tempfile.TemporaryDirectory() as elsewhere:
+            ran = subprocess.run(command, shell=True, cwd=elsewhere, capture_output=True, text=True,
+                                 env=dict(os.environ, CLAUDE_PROJECT_DIR=str(B.ROOT), CONTEXT_HOOKS="on",
+                                          PYTHONIOENCODING="ascii"))
+        check(f"the {event} command delivers from any directory", "framework/skills/" in ran.stdout)
+    check("an on-request-only skill is not listed bare",
+          "gone" not in B.prompt_payload([("framework/skills/gone.md", "the owner asks; otherwise never.")]))
     for f in failures:
         print("FAIL", f)
     print("test_context_map:", "OK" if not failures else f"{len(failures)} failure(s)")

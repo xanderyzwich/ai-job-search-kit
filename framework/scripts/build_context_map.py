@@ -65,7 +65,7 @@ def scan_load_when(*skill_dirs):
                 key = path.parent.relative_to(ROOT).as_posix()
                 collapsed.setdefault(key, []).append(path.stem)
                 continue
-            head = "\n".join(path.read_text(encoding="utf-8").splitlines()[:8])
+            head = "\n".join(path.read_text(encoding="utf-8", errors="replace").splitlines()[:8])
             m = re.search(r"\*\*Load when:\*\*\s*(.+?)(?:\n\n|\Z)", head, re.S)
             lw = " ".join(m.group(1).split()) if m else "(!! no Load-when header)"
             mb = re.search(r"\*\*Size budget:\*\*\s*(\d+)", head)
@@ -137,7 +137,7 @@ TIER0_MAX_CHARS = 9500
 
 
 def first_line_of_comment(path):
-    for line in path.read_text(encoding="utf-8").splitlines():
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
         if line.startswith("#"):
             return line.lstrip("# ").strip()
     return ""
@@ -167,20 +167,23 @@ def session_payload(skills, agents, limit=TIER0_MAX_CHARS):
         out += [f"{rel}: {'files addressed by name; derive one from the board or system, do not scan' if rel.endswith('/') else clip(lw, width)}"
                 for rel, lw in skills]
         if agents:
-            out += ["", "Sub-agent records (framework/agents, private/agents), spawned only when asked:"]
+            out += ["", "Sub-agent records (framework/agents, private/agents), spawned only when the owner, CLAUDE.md or a skill asks:"]
             out += [f"{name}: {clip(what, width)}" for name, what in sorted(agents.items())]
         return "\n".join(out)
     for width in range(240, 19, -5):
         text = render(width)
         if len(text) <= limit:
             return text
+    print(f"routing payload is over {limit} characters even fully clipped", file=sys.stderr)
     return render(20)
 
 
 def prompt_payload(skills):
     """A names-only reminder, small because it is added on every message."""
     groups = {}
-    for rel, _ in skills:
+    for rel, lw in skills:
+        if "otherwise never" in lw:      # a bare name would drop the condition
+            continue
         base, _, rest = rel.partition("skills/")
         groups.setdefault(base + "skills/", []).append(rest.removesuffix(".md"))
     listed = "; ".join(f"{base} {', '.join(names)}" for base, names in groups.items())
@@ -191,12 +194,19 @@ def prompt_payload(skills):
 def tier0(kind):
     if os.environ.get("CONTEXT_HOOKS") == "off":
         return
-    skills = scan_load_when(FRAMEWORK / "skills", PRIVATE / "skills")
-    skills = [(r, re.sub(r" \[declared size budget \d+ lines\]$", "", lw)) for r, lw in skills]
-    if kind == "prompt":
-        print(prompt_payload(skills))
-    else:
-        print(session_payload(skills, roster(FRAMEWORK / "agents", PRIVATE / "agents")))
+    # A hook must not block the session, and must not go silent either.
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    try:
+        skills = scan_load_when(FRAMEWORK / "skills", PRIVATE / "skills")
+        skills = [(r, re.sub(r" \[declared size budget \d+ lines\]$", "", lw)) for r, lw in skills]
+        if kind == "prompt":
+            print(prompt_payload(skills))
+        else:
+            print(session_payload(skills, roster(FRAMEWORK / "agents", PRIVATE / "agents")))
+    except Exception as err:
+        print(f"Skill routing could not be built ({type(err).__name__}: {err}); "
+              "find skills by their `Load when:` headers.")
 
 
 def ignore_working_folders(private=PRIVATE):
