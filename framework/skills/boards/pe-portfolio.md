@@ -71,7 +71,7 @@ before falling back to manual scroll.
   ROLES facet (predefined skill tags only; it silently returns "no matches found"
   for a free-typed title). `?q=` and `?filter=<base64>` are Getro params and get
   silently stripped on Consider.
-- **Getro boards (front end):** fresh full-page `navigate` per query to
+- **Getro boards (front end):** fresh full-page load per query of
   `?filter=<base64 JSON>&q=<query>`. Typing into the search box and pressing
   Return sometimes silently no-ops in an already-hydrated session. The location
   filter blob `{"searchable_location_option":["remote"]}` (base64
@@ -84,9 +84,9 @@ before falling back to manual scroll.
   fuzzy and inconsistent — 3-word generic queries degrade into loose OR sorted by
   recency, while some 2-word phrases AND-match to zero. **A zero on a Getro board
   is not evidence of absence.** Single words caught reqs phrase queries missed.
-- **Stale-render trap.** After a `javascript_tool` call, a fresh `navigate` can
-  update the tab URL while the SPA does not re-render — `get_page_text` then
-  returns the PREVIOUS query's results. `get_page_text` echoes the URL it
+- **Stale-render trap.** After running script in the page, a fresh load can
+  update the tab URL while the SPA does not re-render — a page-text read then
+  returns the PREVIOUS query's results. The page-text read echoes the URL it
   actually read: **cross-check it against the tab URL every time, and
   `location.reload()` if they disagree.**
 - **Comp trap, the most dangerous thing on these boards.** On Consider,
@@ -116,7 +116,7 @@ before falling back to manual scroll.
 - **Reader quirks:** iCIMS serves the req inside an iframe
   (`document.body.innerText` came back at 116 chars) — read
   `document.querySelector('iframe').contentDocument.body.innerText`, or fetch the
-  Getro sibling listing, which carried the full req; and `javascript_tool` refuses
+  Getro sibling listing, which carried the full req; and in-page script execution refuses
   output containing query-string-looking text ("[BLOCKED: Cookie/query string
   data]"), firing on the code text as well as page text, so strip `?…` from URLs
   and page results in ~500-char slices.

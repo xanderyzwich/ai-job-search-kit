@@ -68,6 +68,8 @@ ai-job-search-kit/
 │   │                        templates, and scripts; read at session start
 │   ├── skills/              small, focused methodology files, loaded on demand
 │   ├── agents/              sub-agent records: model class, effort, skills
+│   ├── evals/                  routing cases: does a session load the right skill
+│   ├── adapters/               per harness: which tool provides each capability
 │   ├── scripts/              working tooling — not listed here; each script's
 │   │                         first docstring line is its header and the
 │   │                         generated context map indexes them all
@@ -103,6 +105,7 @@ ai-job-search-kit/
 │   │                                  candidate reads (calendar, contact index,
 │   │                                  funnel, application history), committed so
 │   │                                  the search reads with the machine off
+│   ├── evals/                         routing cases that need this instance's data
 │   ├── agents/                        this search's additions to the sub-agent records
 │   ├── scripts/                       installed tooling (see the context map)
 │   ├── feedback/                      external input received along the way

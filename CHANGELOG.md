@@ -6,6 +6,14 @@ generally land after the pattern they describe survived real use. The
 private search data has its own repository and its own history — nothing
 from it appears here.
 
+## 2026-12-29 — Shared skills name capabilities, not harness tools
+
+**The problem.** A few shared skills named one harness's tools, so they did not read correctly anywhere else.
+
+- The names are replaced by the capability; `framework/adapters/claude.md` maps each back to its tool.
+- Lint fails on a listed tool name in `framework/skills/`, `templates/` or `agents/`.
+- Also: `run_evals.py` refuses a case that names a missing file, and the eval folders are now in the directory trees.
+
 ## 2026-12-29 — The skill routing is put back into context by hooks
 
 **The problem.** The routing map was generated once, early. In a long session it drifts far from the decision it should steer, and compaction drops it.

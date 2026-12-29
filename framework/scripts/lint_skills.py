@@ -398,6 +398,25 @@ def agent_report(root):
         print(f"  {p}")
 
 
+# A shared skill names the capability; framework/adapters/ names the tool.
+HARNESS_TOOLS = re.compile(
+    r"\b(javascript_tool|get_page_text|read_page|tabs_context\w*|tabs_create\w*|form_input|"
+    r"mcp__\w+|WebSearch|WebFetch|AskUserQuestion|Desktop Commander)(?!\w)")
+
+
+def check_tool_names(root):
+    errors = []
+    for folder in ("skills", "templates", "agents"):
+        for path in sorted((root / "framework" / folder).rglob("*")):
+            if path.suffix not in (".md", ".yml"):
+                continue
+            for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+                for name in HARNESS_TOOLS.findall(line):
+                    errors.append(f"{path.relative_to(root).as_posix()}:{n}: names the harness tool "
+                                  f"`{name}`; name the capability (framework/adapters/)")
+    return errors
+
+
 def check(path: Path):
     """-> (errors, warnings) for one skill file."""
     errors, warns = [], []
@@ -478,7 +497,7 @@ def main():
         out.append(f"  ERROR  {e}")
         fails += 1
     run_errors, run_warns = check_run_refs(ROOT)
-    for e in check_agents(ROOT) + run_errors:
+    for e in check_agents(ROOT) + run_errors + check_tool_names(ROOT):
         out.append(f"  ERROR  {e}")
         fails += 1
     out += [f"  warn   {w}" for w in run_warns]

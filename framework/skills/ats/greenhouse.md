@@ -73,7 +73,7 @@ Registry tokens were verified against `boards-api.greenhouse.io`, which is a DIF
 
 ## Forms hidden behind branded pages (read-only relevance: locating the live req)
 
-A careers-site posting can render the full JD with no apply button or form anywhere (confirmed by a full scroll and an `all`-filter accessibility read), or hide the form in an IFRAME so `get_page_text` returns zero fields. Navigating to the plain `job-boards.greenhouse.io/<token>/jobs/<gh_jid>` URL may redirect back to the branded page. The form lives at
+A careers-site posting can render the full JD with no apply button or form anywhere (confirmed by a full scroll and an `all`-filter accessibility read), or hide the form in an IFRAME so a page-text read returns zero fields. Navigating to the plain `job-boards.greenhouse.io/<token>/jobs/<gh_jid>` URL may redirect back to the branded page. The form lives at
 `job-boards.greenhouse.io/embed/job_app?for=<token>&token=<gh_jid>` — go straight there rather than concluding the form is broken or missing.
 
 ## Location fields lie

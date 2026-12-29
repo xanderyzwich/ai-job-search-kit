@@ -44,6 +44,7 @@ def main():
 
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp).resolve()
+        write(root / "framework" / "skills" / "a.md", "# a\n")
         case(root, "hit", "expect: [framework/skills/a.md]\nsplit: train\n")
         case(root, "near-miss", "avoid: [framework/skills/a.md]\nsplit: test\n")
         stub = root / "claude"
@@ -71,6 +72,12 @@ def main():
             del os.environ["STUB_DIE"]
         dead = json.loads(next((root / "dead").glob("*.json")).read_text())
         check("stops after three errors", [r["status"] for r in dead["rows"]], ["error"] * 3)
+        stale = case(root, "stale", "avoid: [framework/skills/gone.md]\nsplit: test\n")
+        try:
+            E.load_case(stale, root)
+            check("a case naming a missing file is refused", False, True)
+        except ValueError:
+            pass
         bad = case(root, "bad", "split: train\n")
         try:
             E.load_case(bad)

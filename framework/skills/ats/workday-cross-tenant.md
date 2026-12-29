@@ -29,7 +29,7 @@ Workday has no global job search, but a Google x-ray covers every tenant at
 once: `site:myworkdayjobs.com "Fully Remote" "<title or stack term>"` with
 `&tbs=qdr:w` (past week). "Fully Remote" is Workday's own remote-type label, so
 it filters well. Google returns 10 per query; run several terms. **Run it in the
-browser (google.com), not a WebSearch tool, which ignores `site:`.** Then read
+browser (google.com), not a built-in web search, which may ignore `site:`.** Then read
 each JD from the tenant's own JSON API instead of the JS-rendered page.
 
 ## The tenant CXS API works without a browser (verified 2026-11-17)

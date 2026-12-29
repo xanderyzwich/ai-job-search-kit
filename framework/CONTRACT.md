@@ -15,7 +15,7 @@ into `private/` under the name listed here, then fill it in.
 
 ## Required layout
 
-`private/` is organized into six subdirectories, plus a small set of root files
+`private/` is organized into subdirectories, plus a small set of root files
 that are pure structured or verified data rather than methodology. The organizing
 principle: root files are canonical facts, `skills/` is methodology, `data/` is
 working state, `feedback/` is external input, `resume/` and `scripts/` are
@@ -64,6 +64,9 @@ private/
 │                            outreach queue, per-company call briefs, and
 │                            generated views (e.g. application_history.md,
 │                            rendered from job_tracker.csv, never hand-edited)
+│
+├── evals/                   OPTIONAL routing cases that need this instance's
+│                            data; layout in framework/evals/README.md
 │
 ├── agents/                  OPTIONAL overlays on framework/agents/*.yml: what
 │                            this search adds to a sub-agent's load list (see

@@ -34,7 +34,7 @@ def inline_list(text, key):
     return [x.strip().strip("'\"") for x in m.group(1).split(",") if x.strip()] if m else []
 
 
-def load_case(folder):
+def load_case(folder, root=None):
     route = (folder / "route.yaml").read_text(encoding="utf-8")
     prompt = (folder / "prompt.md").read_text(encoding="utf-8")
     prompt = re.sub(r"\A---\n.*?\n---\n", "", prompt, flags=re.S).strip()
@@ -43,13 +43,17 @@ def load_case(folder):
             "avoid": inline_list(route, "avoid"), "split": split.group(1) if split else None}
     if not prompt or not case["split"] or not (case["expect"] or case["avoid"]):
         raise ValueError(f"{folder}: needs a prompt, a split, and expect or avoid")
+    # A stale `avoid` path would otherwise pass without testing anything.
+    missing = [p for p in case["expect"] + case["avoid"] if root and not (root / p).is_file()]
+    if missing:
+        raise ValueError(f"{folder}: names no such file: {', '.join(missing)}")
     return case
 
 
 def find_cases(root, suite):
     dirs = {"public": [root / "framework" / "evals"], "private": [root / "private" / "evals"]}
     dirs["all"] = dirs["public"] + dirs["private"]
-    return [load_case(p.parent) for d in dirs[suite] for p in sorted(d.glob("*/route.yaml"))]
+    return [load_case(p.parent, root) for d in dirs[suite] for p in sorted(d.glob("*/route.yaml"))]
 
 
 def turns(case, distance):

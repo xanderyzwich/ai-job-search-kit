@@ -65,6 +65,13 @@ class Checks(unittest.TestCase):
         errors, warns = lint.check_run_refs(self.root)
         self.assertEqual((len(errors), len(warns)), (1, 1))
 
+    def test_a_shared_skill_names_capabilities_not_tools(self):
+        self.write("framework/skills/s.md", "Run `javascript_tool`, then mcp__x__read.\n")
+        self.write("framework/adapters/h.md", "`javascript_tool`\n")
+        self.write("private/skills/p.md", "`get_page_text`\n")
+        errors = lint.check_tool_names(self.root)
+        self.assertEqual(len(errors), 2, errors)
+
 
 if __name__ == "__main__":
     unittest.main()

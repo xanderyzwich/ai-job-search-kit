@@ -59,12 +59,12 @@ An Ashby board can be publicly listed while `api.ashbyhq.com/posting-api/job-boa
 |---|---|
 | application form | **mostly** text-readable (~1.1K chars) |
 
-Inputs are named by **placeholder, not label**, so ref→label needs order inference or a lookup. The read tools were refused on this domain once while `javascript_tool` still worked — that script is the fallback.
+Inputs are named by **placeholder, not label**, so ref→label needs order inference or a lookup. The read tools were refused on this domain once while in-page script execution still worked — that script is the fallback.
 
 **Re-probe once per SWEEP, not per listing**, and update this block with the date. A surface's capability is stable within a sweep and not across months. **A capability change is reported, not self-written**: an agent returns it as `capability_delta` and a context that knows this repo's standards writes it here.
 
 ## Form-reading quirks (read-side relevance)
 
-- Ashby renders some fields lazily as the page scrolls; `read_page`'s interactive-element scan can skip a field entirely (an Email field never appeared in one scan). Do not rely solely on `read_page`/`find` for completeness on multi-section progressive-render forms; finish with a full top-to-bottom scroll and screenshot pass.
+- Ashby renders some fields lazily as the page scrolls; the interactive-element scan can skip a field entirely (an Email field never appeared in one scan). Do not rely solely on element scans or element search for completeness on multi-section progressive-render forms; finish with a full top-to-bottom scroll and screenshot pass.
 - Ashby forms are short and often omit whole sections (across two forms: no work history, education, salary, cover letter or disability self-identification). Absent sections are normal. Required fields can appear in unusual places (pronouns required in Personal information rather than the EEO block; middle name required on a legal-name field).
 - Location pickers vary in kind: one was a CITY autocomplete offering decoy same-name cities in other states, another a STATE-only picker. Read which kind you are in.

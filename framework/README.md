@@ -17,6 +17,9 @@ No personal data lives anywhere in `framework/`.
   `skills/framework-maintenance.md`). Scan alongside the private
   instance's `skills/` at task time:
   `grep -rA2 --include='*.md' '^\*\*Load when' framework/skills private/skills`
+- **`evals/`** — routing cases: whether a session loads the governing skill. Run by
+  `scripts/run_evals.py`; schema in its README. Instance cases go in `private/evals/`.
+- **`adapters/`** — per harness, the tool behind each capability a skill names.
 - **`ats_boards/`** — reference data, not method: CSVs mapping large US
   employers to the job-board system behind their careers site, with whether a
   script can search it without a browser and the date that was last checked.

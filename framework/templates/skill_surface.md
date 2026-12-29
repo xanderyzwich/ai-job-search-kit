@@ -27,7 +27,7 @@ layout block.
 |---|---|---|
 | listing page | text-readable / needs browser / n/a | |
 | individual posting | fetches / needs browser / API | |
-| application form | text-readable / `form_input` works / n/a | |
+| application form | text-readable / setting field values works / n/a | |
 
 **Re-probe once per SWEEP, not per listing, and update this block with the
 date when it changes.** A surface's capability is stable within a sweep and not

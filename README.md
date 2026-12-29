@@ -71,6 +71,8 @@ ai-job-search-kit/
 │   │                          construction
 │   ├── agents/                 one record per kind of sub-agent: model class,
 │   │                          effort, skills, return shape
+│   ├── evals/                  routing cases: does a session load the right skill
+│   ├── adapters/               per harness: which tool provides each capability
 │   ├── scripts/                working tooling. Nothing enumerates them — a
 │   │                          script's first docstring line is its header, and
 │   │                          the session-start context map indexes every one
