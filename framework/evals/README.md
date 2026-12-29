@@ -32,8 +32,12 @@ its result makes it a `train` case.
 ## Running
 
     python3 framework/scripts/run_evals.py --dry-run
-    python3 framework/scripts/run_evals.py --distance start,5 --max-usd 10
+    python3 framework/scripts/run_evals.py --distance start,5,compact --runs 1 --max-usd 10
+    python3 framework/scripts/run_evals.py --distance 50 --runs 1 --max-usd 10
 
 Needs a signed-in `claude` command. `--arms off` is the baseline (delivery hooks
 silent), `on` the delivery under test. Results go to `private/run/evals/`, or the
-system temporary folder without `private/`.
+system temporary folder without `private/`. A default run is every case at four
+distances, three times, in both arms: hundreds of sessions, more than the default
+spending cap. `run/` is swept, so copy the summary of a run worth keeping to
+`private/data/analysis/`.

@@ -29,7 +29,7 @@ from it appears here.
 - `run_evals.py` runs a request at session start, at a later turn or after compaction, with delivery hooks off and on, and records which skills the session read.
 - Public cases in `framework/evals/` use invented data; instance cases go in `private/evals/`. Schema: `framework/evals/README.md`.
 - `leak_scan.py` now also reads `.yaml`, `.json` and `.sh` under `framework/`.
-- No measurements are published yet. Tests: `test_run_evals.py`.
+- No measurements are published yet. Every run is a real model session on the signed-in account; `--dry-run` counts them and `--max-usd` caps them. Tests: `test_run_evals.py`.
 
 ## 2026-12-29 — Lint checks agent records and pointers into run/
 
