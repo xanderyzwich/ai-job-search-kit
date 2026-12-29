@@ -88,6 +88,7 @@ grep -rA2 --include='*.md' '^\*\*Load when' framework/skills private/skills
 | the instance's own manual — loads first, every session | `private/skills/session_init.md` |
 | what `private/` must contain, and every schema | `framework/CONTRACT.md` |
 | what to touch when changing the framework itself | `framework/skills/framework-maintenance.md` |
+| framework work still open, blocked or deferred (check before starting, and update when an item closes) | `framework/BACKLOG.md` |
 | why it is built this way | `README.md`, `ARCHITECTURE.md` |
 
 ---
