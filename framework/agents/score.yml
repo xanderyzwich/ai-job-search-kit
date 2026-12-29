@@ -1,0 +1,11 @@
+# Judges a batch of postings against the candidate's verified record.
+# Schema: framework/CONTRACT.md, "Agent records".
+name: score
+model: reasoning
+effort: high
+partition: batch
+batch_size: 20
+max_parallel: 10
+skills: [framework/skills/agent-contracts.md, framework/skills/match-gap-scoring.md]
+capabilities: [read-files, write-output]
+returns: score

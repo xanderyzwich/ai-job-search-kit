@@ -1,0 +1,9 @@
+# Reads every computed score record and returns the one table a human reads.
+# Schema: framework/CONTRACT.md, "Agent records".
+name: rank
+model: reasoning
+effort: high
+partition: single
+skills: [framework/skills/agent-contracts.md, framework/skills/match-gap-scoring.md, framework/skills/stack-rank-presentation.md]
+capabilities: [read-files, write-output]
+returns: rank

@@ -1,0 +1,11 @@
+# One per board or surface. Turns a board's listings into structured rows.
+# Schema: framework/CONTRACT.md, "Agent records".
+name: harvest
+model: fast
+effort: low
+partition: per-surface      # browser harvests run one at a time: there is one browser
+skills: [framework/skills/agent-contracts.md, framework/skills/browser-delegation.md]
+derived: [board, ats]
+capabilities: [read-files, write-output, fetch, browser, run-commands]
+commands: [framework/scripts/*]
+returns: harvest

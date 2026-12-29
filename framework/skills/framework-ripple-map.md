@@ -17,6 +17,7 @@
   and README tree · QUICKSTART steps 1–2 ·
   **bootstrap.py's DIRS/COPIES/SEEDS lists** — the one place layout is
   deliberately duplicated in code, and the easiest to forget.
+- **An agent record added or changed** (`framework/agents/`, or an overlay in `private/agents/`) → the schema in `framework/CONTRACT.md`'s "Agent records" (a new key or value is defined there first) · the contract it `returns` in `framework/skills/agent-contracts.md` · its overlay or public counterpart · a skill RENAMED or given a new `Depends on:` is a change to every record that lists it. The records are the only load lists: never restate one in a skill.
 - **A board or ATS skill added or changed** → the **mechanics / overlay split**:
   `framework/skills/boards/<x>.md` (a job BOARD: a surface that lists many
   employers' jobs) or `framework/skills/ats/<x>.md` (ONE ATS vendor's API: every

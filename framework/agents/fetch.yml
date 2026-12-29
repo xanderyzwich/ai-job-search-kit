@@ -1,0 +1,11 @@
+# Acquires posting text for a batch of URLs and writes it to disk.
+# Schema: framework/CONTRACT.md, "Agent records".
+name: fetch
+model: fast
+effort: low
+partition: batch
+max_parallel: 4
+skills: [framework/skills/agent-contracts.md]
+derived: [board, ats]
+capabilities: [read-files, write-output, fetch, run-commands]
+returns: fetch

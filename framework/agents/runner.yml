@@ -1,0 +1,11 @@
+# Wraps one long-running command so it shows as its own background task. No judgement.
+# Schema: framework/CONTRACT.md, "Agent records".
+name: runner
+model: fast
+effort: low
+partition: single
+skills: []
+capabilities: [read-files, run-commands]
+commands: [framework/scripts/*]
+timeout_minutes: 60
+returns: process

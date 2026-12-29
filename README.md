@@ -69,6 +69,8 @@ ai-job-search-kit/
 │   │                          a "Load when" header within its first 8 lines,
 │   │                          so one grep lists them all, current by
 │   │                          construction
+│   ├── agents/                 one record per kind of sub-agent: model class,
+│   │                          effort, skills, return shape
 │   ├── scripts/                working tooling. Nothing enumerates them — a
 │   │                          script's first docstring line is its header, and
 │   │                          the session-start context map indexes every one

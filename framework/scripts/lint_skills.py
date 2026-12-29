@@ -141,10 +141,11 @@ REF = re.compile(r"`([A-Za-z0-9_\-./]+\.(?:md|py|csv|yml|json))`")
 # often than present; a template's relative links resolve from the directory it
 # is copied INTO, not from the template itself.
 # `sweep_open.json` is the in-flight sweep marker: written by `sweep.py start`
-# and deleted by `sweep.py end`, so at rest it is correctly absent. A bare
+# and deleted by `sweep.py end`, so at rest it is correctly absent.
+# `builtin_cursor.json` is the same kind of per-sweep state. A bare
 # `today.md` is the same file as temp/today.md named without its directory.
 TRANSIENT = ("temp/today.md", "temp/context_map.md", "today.md",
-             "sweep_open.json")
+             "sweep_open.json", "builtin_cursor.json")
 
 
 def absent_refs(text, root):

@@ -59,7 +59,9 @@ DIRS = [
     # (CONTRACT.md), its terms and vocabulary files are one person's search and
     # have no template, and ats_harvest.py creates board_notes.csv with its
     # header on the first real sweep of the board map.
-    "scripts", "feedback", "resume", "temp",
+    # agents/ starts EMPTY: an overlay is written only when this search adds
+    # something to a public sub-agent record (CONTRACT.md, "Agent records").
+    "agents", "scripts", "feedback", "resume", "temp",
 ]
 
 COPIES = [  # (source relative to framework/, destination relative to private/)

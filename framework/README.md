@@ -8,6 +8,9 @@ discoverable. Read it at session start — it's small on purpose.
 
 No personal data lives anywhere in `framework/`.
 
+- **`agents/`** — one record per kind of sub-agent: model class, effort, how its
+  work is split, the skills it loads and what it returns. Schema in
+  `CONTRACT.md`; an instance adds to a record in `private/agents/`.
 - **`skills/`** — generic methodology, one file per concern (including
   `communications/`, `boards/` (one file per job board) and `ats/` (one file per ATS vendor, every per-system skill in the one folder) — mechanics of reading each, addressed by name — `sweep-pipeline.md`, `match-gap-scoring.md`, `stack-rank-presentation.md` (the sweep method), and `reviews/` — the three post-change review-agent skills). Routing lives in each file's first 8 lines
   (`**Load when:**` — see the header contract in

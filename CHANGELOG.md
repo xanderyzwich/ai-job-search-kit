@@ -6,6 +6,17 @@ generally land after the pattern they describe survived real use. The
 private search data has its own repository and its own history — nothing
 from it appears here.
 
+## 2026-12-29 — Sub-agents are declared as records
+
+**The problem.** What each kind of sub-agent loaded was a prose table, its model and effort were chosen again at every dispatch, and how work was split among agents was remembered rather than written. Nothing could check any of it, and the framework's own audit said so. It had a cost: a large scoring run had its agents run out of time with part of the work unwritten, because nothing recorded how much one agent should take.
+
+**What changed.**
+
+- **`framework/agents/`**, one record per kind of sub-agent: model class, effort, partition, the complete list of resident skills, capabilities and return shape. Model and effort are classes, not identifiers, so a new model release or another harness changes no record. An instance adds to a record in `private/agents/`.
+- **`agent-contracts.md`** points at the records instead of carrying its own table, and gains dispatch rules: the coordinator allocates the sweep id, no agent is asked for a number it could only guess, scoring batches are interleaved, and about one posting in ten is scored twice (also written into the scoring and pipeline skills).
+- **A runner record** covers wrapping a long command so it can be watched, and the review agents and the term-assessment agent have records of their own.
+- **Lint:** a per-sweep harvest cursor that exists only while a sweep is running is no longer reported as a missing file.
+
 ## 2026-12-09 — Term review: table lookup, agent proposal, owner confirmation
 
 **The problem.** A scorer meets requirement terms the shared table does not list. In one instance that was 765 pending review rows, of which 248 had an agent proposal. The agent's proposals were checked by hand, and the first check found that 158 of the 248 quoted lines were not in the record, while the import checked only met marks, so 90 adjacent quotes went in unchecked. On a corrected check, 51 of the 158 matched the record and 107 did not.

@@ -1,0 +1,11 @@
+# Reads, in a browser, the postings that fetch could not. One at a time: one browser.
+# Schema: framework/CONTRACT.md, "Agent records".
+name: browser-jd
+model: standard
+effort: normal
+partition: batch
+max_parallel: 1
+skills: [framework/skills/agent-contracts.md, framework/skills/browser-delegation.md]
+derived: [board, ats]
+capabilities: [read-files, write-output, browser]
+returns: fetch

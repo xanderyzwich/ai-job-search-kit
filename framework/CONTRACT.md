@@ -15,7 +15,7 @@ into `private/` under the name listed here, then fill it in.
 
 ## Required layout
 
-`private/` is organized into five subdirectories, plus a small set of root files
+`private/` is organized into six subdirectories, plus a small set of root files
 that are pure structured or verified data rather than methodology. The organizing
 principle: root files are canonical facts, `skills/` is methodology, `data/` is
 working state, `feedback/` is external input, `resume/` and `scripts/` are
@@ -64,6 +64,10 @@ private/
 │                            outreach queue, per-company call briefs, and
 │                            generated views (e.g. application_history.md,
 │                            rendered from job_tracker.csv, never hand-edited)
+│
+├── agents/                  OPTIONAL overlays on framework/agents/*.yml: what
+│                            this search adds to a sub-agent's load list (see
+│                            "Agent records" below)
 │
 ├── scripts/                 tooling for the data layer. Which scripts get
 │                            installed is bootstrap.py's COPIES; what each one
@@ -279,6 +283,40 @@ linkedin_open_to_work_titles: [string]
 Any framework skill or script that needs a personal value reads it from here at
 runtime. If you're extending the framework and find yourself wanting to hardcode a
 number, add a key to this schema instead.
+
+## Agent records
+
+One file per kind of sub-agent: `framework/agents/<name>.yml` is the generic
+record and `private/agents/<name>.yml`, when present, is this search's overlay.
+The coordinating session is not an agent and has no record.
+
+A record is flat `key: value` lines. A list is inline, on one line: `[a, b]`.
+A `#` starts a comment.
+
+| key | meaning |
+|---|---|
+| `name` | the file's name without `.yml` |
+| `model` | a class: `reasoning`, `standard` or `fast`. The coordinator maps it to what its harness offers (most capable, middle, smallest); no model identifier is written here |
+| `effort` | `high`, `normal` or `low` |
+| `partition` | `per-surface` (one agent per board), `batch` (split by count) or `single` |
+| `batch_size`, `max_parallel` | optional limits for a partitioned role |
+| `skills` | the COMPLETE list of skill files resident in the agent, as paths from the kit root. It includes every skill named in a listed skill's `Depends on:`. Data files a skill depends on go in `reads`; a role that does not judge (ranking) may leave them out |
+| `derived` | optional: `board` or `ats`. The agent also loads that framework file for the surface it is given, and the like-named private overlay if there is one |
+| `reads` | optional: non-skill files resident at the start, listed only where the role judges against them |
+| `capabilities` | what it may do: `read-files`, `write-output` (inside the folder it is given), `fetch`, `browser`, `run-commands`, `write-report` |
+| `commands` | optional: which commands a `run-commands` agent is limited to |
+| `timeout_minutes` | optional |
+| `returns` | a contract named in `framework/skills/agent-contracts.md`: `harvest`, `fetch`, `score`, `rank`, `process`, `report` or `assessment` |
+
+**Merging an overlay:** a list key adds to the public list; any other key
+replaces the public value. A public record names only public files, so it reads
+correctly with `private/` deleted.
+
+**When to add a record.** An agent exists for judgement or for isolation. If a
+script can do the work and nothing needs isolating, run the script. A new record
+needs a different model, effort or skill set; a different task is not a reason.
+
+---
 
 ## `job_tracker.csv` column schema
 

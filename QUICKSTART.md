@@ -27,7 +27,7 @@ independent git repository:
 
 ```bash
 mkdir -p private/skills private/data/companies private/data/archive \
-         private/scripts private/feedback private/resume private/temp
+         private/scripts private/agents private/feedback private/resume private/temp
 cd private && git init && cd ..
 ```
 
@@ -41,6 +41,8 @@ methodology in `skills/` — see `framework/CONTRACT.md` for what goes where.
 ```bash
 python3 framework/scripts/bootstrap.py
 ```
+
+`private/agents/` starts empty; add an overlay only when your search needs a sub-agent to load something of its own (`framework/CONTRACT.md`, "Agent records").
 
 **That script's `COPIES` list is the authoritative set of files an instance
 starts with** — which template lands where, and which scripts get installed.

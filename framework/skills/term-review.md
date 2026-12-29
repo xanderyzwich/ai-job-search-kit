@@ -20,7 +20,7 @@ Match the scorer's item against the table by term name and by aliases, longest n
 
 ## Step 2 — Agent assessment on an unlisted term
 
-An unlisted term goes to an agent with three instructions:
+An unlisted term goes to an agent (record `framework/agents/term-assess.yml`) with three instructions:
 
 1. Find a line in the candidate's record that supports the item. Quote it **verbatim**, with the file and line number.
 2. Propose a mark: `met` (the record shows the work), `adjacent` (related work in a different stack or a partial match, with the difference named), or blank.

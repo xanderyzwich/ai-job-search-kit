@@ -67,6 +67,7 @@ ai-job-search-kit/
 │   ├── README.md            the public half's index — routes to skills,
 │   │                        templates, and scripts; read at session start
 │   ├── skills/              small, focused methodology files, loaded on demand
+│   ├── agents/              sub-agent records: model class, effort, skills
 │   ├── scripts/              working tooling — not listed here; each script's
 │   │                         first docstring line is its header and the
 │   │                         generated context map indexes them all
@@ -100,6 +101,7 @@ ai-job-search-kit/
 │   │                                  candidate reads (calendar, contact index,
 │   │                                  funnel, application history), committed so
 │   │                                  the search reads with the machine off
+│   ├── agents/                        this search's additions to the sub-agent records
 │   ├── scripts/                       installed tooling (see the context map)
 │   ├── feedback/                      external input received along the way
 │   ├── resume/                        generated resumes and their build scripts

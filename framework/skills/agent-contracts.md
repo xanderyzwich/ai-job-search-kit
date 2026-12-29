@@ -55,14 +55,14 @@ fail at the last step — a whole batch lost for one missing `mkdir`.
 parent hands the agent a surface name; the agent derives the path. Nothing scans
 an index to choose.
 
-| role | fixed | derived |
-|---|---|---|
-| harvest | contracts · browser rules · constraints · **search-execution** | the board file for the named board |
-| fetch | contracts | the board file for the named board |
-| browser-JD | contracts · browser rules | the board file |
-| score | contracts · the scoring skill **and its `Depends on:` set, minus anything the coordinator already did** (it dedups upstream, so the tracker is not loaded here) | — |
-| rank | contracts · the scoring skill (its sort rule and flag vocabulary) | — |
-| apply | contracts · browser rules · cross-vendor form rules (which carry the JD-divergence check) · the profile · the resume-lane skill | the ATS file for the named vendor |
+**The list for each role is its agent record**, `framework/agents/<name>.yml`
+plus the instance's `private/agents/<name>.yml` overlay (schema:
+`framework/CONTRACT.md`, "Agent records"). The record also fixes the model
+class, the effort, how the work is partitioned and what returns. Read both
+files before dispatching and hand the agent exactly the skills and `reads`
+they name. This file does not repeat the lists.
+
+The deprecated `apply` flow has no record.
 
 **A ROLE INHERITS ITS SKILLS' DEPENDENCIES.** If a skill declares
 `Depends on: X`, a role that loads that skill loads X too. This is not
@@ -71,9 +71,11 @@ backbone *and documents a real under-scoring caused by that record's absence* �
 agents marked genuine, already-written-down experience as unmatched because the
 evidence pack was short. A load list that names the skill but not its
 dependencies rebuilds that exact failure structurally. **Close the list
-transitively, or the `Depends on:` header is decoration.**
+transitively, or the `Depends on:` header is decoration.** The one exception:
+a role that does not judge (ranking) may leave out the DATA files a skill
+depends on. It never leaves out a skill.
 
-**Why harvest loads a query-construction skill and the others do not:** a board
+**Why an instance's overlay adds a query-construction skill to harvest and to no other role:** a board
 and a careers site do not share a title vocabulary, so a query narrowed against
 the wrong words measures the query rather than the board. That rule is
 execution-time knowledge and it has to reach the agent running the sweep, not
@@ -83,18 +85,29 @@ only the coordinator choosing the board.
 new-surface evaluation in `board-evaluation.md`, whose deliverable IS that
 file.
 
+## Dispatching
+
+- **Skills are resident from the start.** Name the files in the prompt; an agent never searches for them.
+- **The coordinator allocates the sweep id and opens the ledger before dispatch.** No agent opens a ledger row: the ledger holds one open sweep while agents run in parallel.
+- **Never ask an agent for a number it can only estimate.** `minutes` is measured by the coordinator or a script, or it is `null`; `signal` is the coordinator's judgement, never an agent's. A field that permits a guess collects one, and it arrives looking like a measurement.
+- **A role whose record lists no skills gets its literal return shape in the prompt.**
+- **Interleave scoring batches.** Never group a batch by employer: one employer's boilerplate requirements would fill it and skew it.
+- **Keep an overlap sample.** Give about one posting in ten to a second scorer and compare where each places it in the rank, not the raw scores. Disjoint batches cannot reveal disagreement, or a formula defect several scorers hit at once. This is on top of the second score for postings near the bar.
+- **Split by the record.** `batch_size` and `max_parallel` come from measured runs; a larger batch risks running out of time with work unwritten.
+
 ## The contracts
 
 Shapes below are the minimum. Add fields freely; never drop one.
 
-**harvest** — one row per listing seen, plus the sweep's own cost.
+**harvest** — one row per listing seen, plus the sweep's own counts.
 ```
 { "rows": [ {company, role, url, comp, location, remote, posted, live} ],
-  "screened": N, "already_known": N, "minutes": N,
+  "screened": N, "already_known": null, "minutes": null,
   "capability_delta": "" , "error": "" }
 ```
-`screened` and `already_known` **cannot be recovered later** — the tracker keeps
-only survivors. `already_known` is free: the agent hits those collisions anyway.
+`screened` and `already_known` **cannot be recovered later**: the tracker keeps
+only survivors. `screened` is the agent's count. `already_known` is the
+coordinator's count at the dedup step, so an agent returns `null`.
 
 **When a script did the harvest** (`framework/scripts/ats_harvest.py`, for boards
 in the public ATS map), the rows are not returned: they are `harvest.json` on
@@ -143,6 +156,20 @@ Each record holds the agent's **judgements, not its arithmetic**: `id`, `company
 `needs_foreground` is for fields a DOM-level set cannot drive — typeahead
 widgets, comboboxes, file upload. `login_required` returns as a **decision** for
 the human ("this one wants an account — worth it?"), never as a silent block.
+
+**process** (runner) — one command, reported as it ended.
+```
+{ "exit_code": N, "log": "private/temp/<sweep_id>/<name>.log", "minutes": null, "error": "" }
+```
+`minutes` is filled only when the runner timed the command itself.
+
+**report** (the three reviewers) — the findings go to the report file; three
+sentences naming that file come back. The shape of the report is in each review skill.
+
+**assessment** (term-assess) — proposals only; the owner decides.
+```
+{ "proposals": [ {"term": "", "quote": "", "source": "file:line", "mark": "", "core_kind": ""} ], "error": "" }
+```
 
 ## What an agent must never do
 

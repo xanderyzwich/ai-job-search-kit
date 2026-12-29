@@ -37,7 +37,9 @@ not the batch commit, make a new commit). The agents then scope to the commit,
 not to a dirty working tree: give each one the SHA per repo. Fixes made by amend
 are re-checked by the lint, leak and changelog scripts, not by new agents.
 
-**Dispatch.** One agent per row, each given: (1) the exact path of its skill,
+**Dispatch.** One agent per row, with the model class, effort and skills its
+record names (`framework/agents/review-standards.yml`, `review-ripple.yml`,
+`review-dogfood.yml`), each given: (1) the exact path of its skill,
 (2) the scope as a git range or an explicit file list (public AND private
 repos; after the commit above, the commit itself), (3) its OWN report file, `private/temp/review-<date>/standards.md`, `ripple.md` or `dogfood.md` respectively. **No two agents ever write the same file**; the agents run concurrently and a shared file would be overwritten or interleaved. Name files,
 not directories. The agents run in isolation, so the skill must be enough; do
@@ -49,7 +51,7 @@ deferrals in `private/data/open_threads.md` with a reason, and re-runs
 `lint_skills.py`, `leak_scan.py` and the changelog check. Hand-backs are not
 the owner's authority; a finding that changes a rule goes to the owner.
 
-**If `leak_scan.py` reports hits, dispatch a fourth read-only agent** that reads `framework/skills/reviews/leak-triage.md` and writes `private/temp/review-<date>/leak-triage.md`. It classifies each hit (common word, technology or vendor, real mention, count without a name, cannot tell) and recommends a change; it never edits, never adds an allow marker and never touches the `STOP` set. The coordinator decides and applies. A vendor that is also an employer gets a line-level marker, never a `STOP` entry.
+**If `leak_scan.py` reports hits, dispatch a fourth read-only agent** (record `framework/agents/review-leak-triage.yml`) that reads `framework/skills/reviews/leak-triage.md` and writes `private/temp/review-<date>/leak-triage.md`. It classifies each hit (common word, technology or vendor, real mention, count without a name, cannot tell) and recommends a change; it never edits, never adds an allow marker and never touches the `STOP` set. The coordinator decides and applies. A vendor that is also an employer gets a line-level marker, never a `STOP` entry.
 
 The three closing audits below are folded into these agents (docs match
 reality and wiring: ripple; reader trace: dogfood). Run them by hand only for a
@@ -155,11 +157,7 @@ For each role in turn:
    expensive for a good reason (honest matching needs the whole verified
    record) is different from one that is expensive by accident.
 
-**Why this is not a script.** The mechanical half — resolve the paths, check
-the transitive closure — could be automated, and it would have caught the worst
-defect. It is not automated yet because the load lists are prose in a table,
-and making them machine-readable means either parsing that prose, which is
-fragile, or adding a structured copy, which is a second source of truth about
-the same thing. **If those lists ever become structured for another reason,
-build the check that day.** Until then the procedure above finds more than the
-script would, because step 4 is the half that matters and no parser can do it.
+**The lists are data now, the judgement is not.** Role load lists live in
+`framework/agents/` and the instance's overlays, so steps 2 and 3 can be
+checked mechanically; no lint check does that yet. Step 4 is the half that
+matters and no parser can do it.

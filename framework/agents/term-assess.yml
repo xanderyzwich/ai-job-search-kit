@@ -1,0 +1,9 @@
+# Proposes a mark for a term the shared table does not list. Never decides.
+# Schema: framework/CONTRACT.md, "Agent records".
+name: term-assess
+model: standard
+effort: high
+partition: batch
+skills: [framework/skills/term-review.md]
+capabilities: [read-files, write-output]
+returns: assessment
