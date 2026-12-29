@@ -10,7 +10,7 @@ from it appears here.
 
 **The problem.** A few shared skills named one harness's tools, so they did not read correctly anywhere else.
 
-- The names are replaced by the capability; `framework/adapters/claude.md` maps each back to its tool.
+- About a dozen lines in five files changed. The names are replaced by the capability; `framework/adapters/claude.md` maps each back to its tool.
 - Lint fails on a listed tool name in `framework/skills/`, `templates/` or `agents/`.
 - Also: `run_evals.py` refuses a case that names a missing file, and the eval folders are now in the directory trees.
 
@@ -18,7 +18,7 @@ from it appears here.
 
 **The problem.** The routing map was generated once, early. In a long session it drifts far from the decision it should steer, and compaction drops it.
 
-- `.claude/settings.json` adds two Claude Code hooks. At session start, resume, clear and after compaction: every skill with its condition, and the sub-agent roster, kept under 9,500 characters. On every message: a names-only reminder.
+- `.claude/settings.json` adds two Claude Code hooks. At session start, resume, clear and after compaction: every skill with as much of its condition as fits, and the sub-agent roster, kept under 9,500 characters. On every message: a names-only reminder of about 1,300 characters.
 - Both come from `build_context_map.py --tier0`, which writes nothing. Set `CONTEXT_HOOKS=off` to silence them.
 - The effect has not been measured yet. Tests: `test_context_map.py`.
 

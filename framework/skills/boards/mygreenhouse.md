@@ -36,8 +36,8 @@ the URL, so a search can be re-run by link:
 - A salary filter exists (stepped thresholds from the low tens of thousands up),
   but it likely drops postings with no pay shown, so leave it off on a first look.
 - Location takes effect only after clicking Search.
-- **Results load by infinite scroll and need real wheel scrolling (the
-  `computer` scroll action); a programmatic scrollTo does not trigger loading.**
+- **Results load by infinite scroll and need real wheel scrolling (a
+  pointer scroll, not script); a programmatic scrollTo does not trigger loading.**
 - Results are ranked by Greenhouse's AI relevance, so quality falls off after the
   first ~40 cards (interns, solutions engineers, QA).
 - A broad title term returns far more cards than a technology term, and the

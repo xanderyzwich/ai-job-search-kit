@@ -27,6 +27,9 @@ def main():
     check("payload stays under the cap", len(text) <= B.TIER0_MAX_CHARS)
     check("no skill is dropped to fit", all(rel + ":" in text for rel, _ in skills))
     check("the roster is included", "score: Judges postings." in text)
+    check("an overlay does not replace a record's purpose",
+          B.roster(B.FRAMEWORK / "agents", B.PRIVATE / "agents")["harvest"]
+          == B.first_line_of_comment(B.FRAMEWORK / "agents" / "harvest.yml"))
     reminder = B.prompt_payload([("framework/skills/a.md", "x"), ("framework/skills/c/b.md", "y")])
     check("reminder names skills by path under skills/", reminder.endswith("framework/skills/ a, c/b"))
     for kind in ("session", "prompt"):

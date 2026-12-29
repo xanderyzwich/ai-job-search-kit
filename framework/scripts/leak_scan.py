@@ -40,7 +40,7 @@ PUBLIC_ROOT_GLOBS = ["*.md"]
 # Folders scanned through git, tracked files and new files git would add: the project
 # site and its workflow. Asked of git, so installed packages and build output (ignored)
 # are never read. A new public top-level folder belongs here too.
-PUBLIC_TRACKED = ["site", ".github"]
+PUBLIC_TRACKED = ["site", ".github", ".claude"]
 TRACKED_SUFFIXES = (".md", ".py", ".yml", ".yaml", ".csv", ".js", ".mjs", ".cjs", ".ts",
                     ".njk", ".css", ".json", ".html", ".svg", ".txt")
 TRACKED_SKIP = {"package-lock.json"}   # third-party package names and hashes only

@@ -3,6 +3,8 @@
 **Load when:** you are the agent doing browser work — harvesting listings,
 fetching a posting a plain request could not, or filling an application form.
 
+The tool behind each capability named here is in `framework/adapters/claude.md`.
+
 > **DEPRECATED AS THE DEFAULT, 2026-11-16: the apply agent (its form-filling part).** The owner ran
 > the delegated fill-and-stop flow in real use and found it significantly slower
 > than applying by hand, and it costs more: a browser-driving agent's time and

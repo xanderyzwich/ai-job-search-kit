@@ -61,6 +61,7 @@ ai-job-search-kit/
 │                           NOT ignored, so a misplaced scratch file shows in git status
 ├── site/                 — the project site (Eleventy); reads README, QUICKSTART,
 │                           ARCHITECTURE and CHANGELOG by name, never private/ or output/
+├── .claude/settings.json  — hooks that put the skill routing back into context
 ├── .github/workflows/    — builds site/ and deploys it to GitHub Pages
 │
 ├── framework/             — the reusable system (tracked in git, no personal data)

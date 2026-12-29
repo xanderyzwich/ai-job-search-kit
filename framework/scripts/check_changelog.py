@@ -66,7 +66,7 @@ CHANGELOG = ROOT / "CHANGELOG.md"
 # Earlier commits predate it; see the docstring on why they are not chased.
 RULE_START = "2026-10-01"
 # A change to any of these owes an entry.
-PUBLIC = re.compile(r"^(framework/|site/|\.github/|README\.md|SESSION_INIT\.md|QUICKSTART\.md"
+PUBLIC = re.compile(r"^(framework/|site/|\.github/|\.claude/|README\.md|SESSION_INIT\.md|QUICKSTART\.md"
                     r"|ARCHITECTURE\.md|CLAUDE\.md|AGENTS\.md)")
 COVERS = re.compile(r"<!--\s*covers:\s*([0-9a-f\s]+?)\s*(?:·|-->)")
 # The exemption has to be spelled out, with a reason, in the commit message.

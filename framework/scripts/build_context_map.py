@@ -144,12 +144,13 @@ def first_line_of_comment(path):
 
 
 def roster(*agent_dirs):
-    """{name: what it is for}; an instance record replaces the public one of its name."""
+    """{name: what it is for}. An instance overlay adds to a public record, so the
+    public record's purpose stands; an instance-only record supplies its own."""
     found = {}
     for d in agent_dirs:
         if d.is_dir():
             for f in sorted(d.glob("*.yml")):
-                found[f.stem] = first_line_of_comment(f)
+                found.setdefault(f.stem, first_line_of_comment(f))
     return found
 
 
@@ -162,7 +163,9 @@ def session_payload(skills, agents, limit=TIER0_MAX_CHARS):
     def render(width):
         out = ["Skill routing for this repository. Each line is a file and when it applies;",
                "the file governs that task and is read before the task is acted on.", ""]
-        out += [f"{rel}: {clip(lw, width)}" for rel, lw in skills]
+        # A folder line is not a condition to clip: what matters is how to use it.
+        out += [f"{rel}: {'files addressed by name; derive one from the board or system, do not scan' if rel.endswith('/') else clip(lw, width)}"
+                for rel, lw in skills]
         if agents:
             out += ["", "Sub-agent records (framework/agents, private/agents), spawned only when asked:"]
             out += [f"{name}: {clip(what, width)}" for name, what in sorted(agents.items())]

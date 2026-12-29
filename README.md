@@ -55,6 +55,7 @@ ai-job-search-kit/
 ├── site/                  — the project site (Eleventy): renders README, QUICKSTART,
 │                           ARCHITECTURE and CHANGELOG as-is, reading those four files
 │                           by name and nothing else (never private/ or output/)
+├── .claude/settings.json  — hooks that put the skill routing back into context
 ├── .github/workflows/     — builds site/ and deploys it to GitHub Pages
 │
 ├── framework/              — the reusable system (tracked in git, no personal data)
