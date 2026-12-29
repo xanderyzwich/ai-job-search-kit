@@ -41,3 +41,7 @@ system temporary folder without `private/`. A default run is every case at four
 distances, three times, in both arms: hundreds of sessions, more than the default
 spending cap. `run/` is swept, so copy the summary of a run worth keeping to
 `private/data/analysis/`.
+
+A session that hangs is killed at `--timeout` (default 900 seconds). A run stops
+after three errors in a row and is reported INCOMPLETE; any error at all also makes
+the run INCOMPLETE. Read the error reasons before rerunning.

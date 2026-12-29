@@ -12,14 +12,21 @@ import run_evals as E
 
 STUB = """#!/usr/bin/env python3
 import json, os, sys
-msgs = [json.loads(l)["message"]["content"] for l in sys.stdin if l.strip()]
+# Answers each message as it arrives, like the real CLI: the runner waits for a result before the next turn.
 if os.environ.get("STUB_DIE"):
     sys.exit("Not logged in")
-for i, m in enumerate(msgs):
-    if i == len(msgs) - 1 and os.environ["CONTEXT_HOOKS"] == "on":
+answered = 0
+for line in sys.stdin:
+    if not line.strip():
+        continue
+    answered += 1
+    if os.environ.get("STUB_STOP_AFTER") and answered > int(os.environ["STUB_STOP_AFTER"]):
+        sys.exit("stub stopped early")
+    m = json.loads(line)["message"]["content"]
+    if m == "Do the thing." and os.environ["CONTEXT_HOOKS"] == "on":
         print(json.dumps({"type": "assistant", "message": {"content": [
-            {"type": "tool_use", "name": "Read", "input": {"file_path": os.getcwd() + "/framework/skills/a.md"}}]}}))
-    print(json.dumps({"type": "result", "is_error": False, "total_cost_usd": 0.01}))
+            {"type": "tool_use", "name": "Read", "input": {"file_path": os.getcwd() + "/framework/skills/a.md"}}]}}), flush=True)
+    print(json.dumps({"type": "result", "is_error": False, "total_cost_usd": 0.01}), flush=True)
 """
 
 
@@ -72,6 +79,17 @@ def main():
             del os.environ["STUB_DIE"]
         dead = json.loads(next((root / "dead").glob("*.json")).read_text())
         check("stops after three errors", [r["status"] for r in dead["rows"]], ["error"] * 3)
+        os.environ["STUB_STOP_AFTER"] = "1"
+        try:
+            check("a session that stops early is an error, not a miss",
+                  E.main(argv[:-1] + [str(root / "early")]), 1)
+        finally:
+            del os.environ["STUB_STOP_AFTER"]
+        early = json.loads(next((root / "early").glob("*.json")).read_text())
+        hit3 = next(r for r in early["rows"] if r["case"] == "hit" and r["arm"] == "off" and r["distance"] == "3")
+        check("early stop is recorded as an error", hit3["status"], "error")
+        check("early stop says how many turns answered",
+              hit3.get("why", "").startswith("1 of 3 turns answered"), True)
         stale = case(root, "stale", "avoid: [framework/skills/gone.md]\nsplit: test\n")
         try:
             E.load_case(stale, root)

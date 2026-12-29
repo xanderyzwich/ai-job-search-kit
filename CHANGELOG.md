@@ -6,6 +6,14 @@ generally land after the pattern they describe survived real use. The
 private search data has its own repository and its own history — nothing
 from it appears here.
 
+## 2026-12-29 — The eval runner sends each turn after the last one is answered
+
+**The problem.** At distance 50 the runner wrote all fifty messages to the CLI at once and graded the output afterwards. The CLI answered fewer turns than it was sent, so each of the three sessions that ran was counted as an error, and the run stopped after three in a row ($0.27 spent of a $12 cap). The test stand-in masked this because it read all its input before answering.
+
+- `run_evals.py` now writes one turn, reads its result, then writes the next. A session that ends early is an error that says how many turns were answered and the last stderr line. A session that hangs is killed at `--timeout`.
+- `test_run_evals.py`'s stand-in now answers as messages arrive, like the real CLI, and a new test covers a session that stops early.
+- Checked live: one case at distance 5, both arms, 2 of 2 passed (`private/run/evals/routing-2026-12-29-144333.json`).
+
 ## 2026-12-29 — Shared skills name capabilities, not harness tools
 
 **The problem.** A few shared skills named one harness's tools, so they did not read correctly anywhere else.

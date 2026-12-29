@@ -4,8 +4,9 @@
 Each case is a folder in framework/evals/ (public, synthetic) or private/evals/
 (instance). The runner starts a `claude -p` session, optionally pushes the probe
 away from the start with filler turns or a compaction, sends the case's prompt,
-and records which files the session read while answering it. Layout and the
-grading rule: framework/evals/README.md.
+and records which files the session read while answering it. Turns are sent one at a
+time: each waits for the previous answer, and a session that hangs is killed at --timeout.
+Layout and the grading rule: framework/evals/README.md.
 
 These are real model runs on the signed-in account. --dry-run prints the count.
 
@@ -20,6 +21,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 from datetime import datetime
 from pathlib import Path
 
@@ -70,26 +72,43 @@ def turns(case, distance):
     return before + [case["prompt"]]
 
 
-def reads_by_turn(stream, root):
-    """[[paths read]] per turn of a stream-json transcript; a `result` line ends a turn."""
-    done, current = [], []
-    for line in stream.splitlines():
+def _absorb(event, reads, root):
+    """Fold one stream-json event into the current turn's reads; a `result` event ends the turn."""
+    if event.get("type") == "assistant":
+        for block in event.get("message", {}).get("content", []):
+            if isinstance(block, dict) and block.get("type") == "tool_use" and block.get("name") == "Read":
+                path = str(block.get("input", {}).get("file_path", ""))
+                reads.append(os.path.normpath(path.replace(str(root) + os.sep, "")) if path else "")
+        return None
+    if event.get("type") == "result":
+        return {"error": bool(event.get("is_error")), "subtype": event.get("subtype"),
+                "usd": event.get("total_cost_usd") or 0, "reads": list(reads)}
+    return None
+
+
+def _events(lines):
+    for line in lines:
         try:
             event = json.loads(line)
         except ValueError:
             continue
-        if not isinstance(event, dict):
+        if isinstance(event, dict):
+            yield event
+
+
+def read_turn(stream, root):
+    """Read one turn from a live session: its reads and result, or None if the session ended first."""
+    reads = []
+    while True:
+        line = stream.readline()
+        if not line:
+            return None
+        result = next(_events([line]), None)
+        if result is None:
             continue
-        if event.get("type") == "assistant":
-            for block in event.get("message", {}).get("content", []):
-                if isinstance(block, dict) and block.get("type") == "tool_use" and block.get("name") == "Read":
-                    path = str(block.get("input", {}).get("file_path", ""))
-                    current.append(os.path.normpath(path.replace(str(root) + os.sep, "")) if path else "")
-        elif event.get("type") == "result":
-            done.append({"reads": current, "error": bool(event.get("is_error")),
-                         "usd": event.get("total_cost_usd") or 0})
-            current = []
-    return done
+        outcome = _absorb(result, reads, root)
+        if outcome is not None:
+            return outcome
 
 
 def grade(case, reads):
@@ -97,25 +116,62 @@ def grade(case, reads):
 
 
 def run_one(args, case, arm, distance):
+    """One session: send each turn only after the previous turn's result has arrived."""
     messages = turns(case, distance)
     command = [args.claude, "-p", "--input-format", "stream-json", "--output-format", "stream-json",
                "--verbose", "--model", args.model, "--disallowedTools", BLOCKED,
                "--allowedTools", "Read,Glob,Grep", "--strict-mcp-config"]
-    feed = "".join(json.dumps({"type": "user", "message": {"role": "user", "content": m}}) + "\n"
-                   for m in messages)
     env = dict(os.environ, CONTEXT_HOOKS=arm)
-    try:
-        proc = subprocess.run(command, input=feed, cwd=args.root, env=env, capture_output=True,
-                              text=True, timeout=args.timeout)
-    except subprocess.TimeoutExpired:
-        return {"status": "error", "why": "timeout", "usd": 0, "reads": []}
-    result = reads_by_turn(proc.stdout, args.root)
-    spent = result[-1]["usd"] if result else 0
+    results, timed_out = [], threading.Event()
+    with tempfile.TemporaryFile(mode="w+", encoding="utf-8") as errlog:
+        proc = subprocess.Popen(command, cwd=args.root, env=env, stdin=subprocess.PIPE,
+                                stdout=subprocess.PIPE, stderr=errlog, text=True,
+                                encoding="utf-8", errors="replace", bufsize=1)
+
+        def expire():
+            timed_out.set()
+            proc.kill()
+
+        timer = threading.Timer(args.timeout, expire)
+        timer.start()
+        try:
+            for message in messages:
+                feed = json.dumps({"type": "user", "message": {"role": "user", "content": message}}) + "\n"
+                try:
+                    proc.stdin.write(feed)
+                    proc.stdin.flush()
+                except (BrokenPipeError, OSError):
+                    break
+                turn = read_turn(proc.stdout, args.root)
+                if turn is None:
+                    break
+                results.append(turn)
+        finally:
+            timer.cancel()
+            try:
+                proc.stdin.close()
+            except OSError:
+                pass
+            try:
+                proc.wait(timeout=30)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait()
+        errlog.seek(0)
+        stderr_lines = errlog.read().strip().splitlines()
+    spent = results[-1]["usd"] if results else 0
+    if timed_out.is_set():
+        return {"status": "error", "why": f"timeout after {args.timeout}s, {len(results)} of {len(messages)} turns",
+                "usd": spent, "reads": []}
     # A run that did not reach the probe's own result is not a miss: it is no measurement.
-    if len(result) < len(messages) or result[-1]["error"]:
-        why = (proc.stderr or proc.stdout).strip().splitlines()
-        return {"status": "error", "why": why[-1][:200] if why else "no output", "usd": spent, "reads": []}
-    reads = result[-1]["reads"]
+    if len(results) < len(messages):
+        tail = f"; stderr: {stderr_lines[-1][:160]}" if stderr_lines else ""
+        return {"status": "error", "why": f"{len(results)} of {len(messages)} turns answered{tail}",
+                "usd": spent, "reads": []}
+    if results[-1]["error"]:
+        return {"status": "error", "why": f"probe turn ended with an error ({results[-1]['subtype']})",
+                "usd": spent, "reads": []}
+    reads = results[-1]["reads"]
     return {"status": "pass" if grade(case, reads) else "fail", "usd": spent, "reads": reads}
 
 
