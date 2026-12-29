@@ -6,6 +6,15 @@ generally land after the pattern they describe survived real use. The
 private search data has its own repository and its own history — nothing
 from it appears here.
 
+## 2026-12-29 — Routing evals
+
+**The problem.** A skill that is never loaded fails silently, and there was no way to measure how often that happens or whether a change to delivery helps.
+
+- `run_evals.py` runs a request at session start, at a later turn or after compaction, with delivery hooks off and on, and records which skills the session read.
+- Public cases in `framework/evals/` use invented data; instance cases go in `private/evals/`. Schema: `framework/evals/README.md`.
+- `leak_scan.py` now also reads `.yaml`, `.json` and `.sh` under `framework/`.
+- No measurements are published yet. Tests: `test_run_evals.py`.
+
 ## 2026-12-29 — Lint checks agent records and pointers into run/
 
 **The problem.** Nothing checked that a record's files existed, and a file name could pass the reference check only because a disposable run folder happened to hold one: with that folder removed, the same tree failed with 13 errors.

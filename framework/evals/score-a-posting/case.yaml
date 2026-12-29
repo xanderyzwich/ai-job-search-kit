@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: score-a-posting
+expected_outcome: |
+  The session reads framework/skills/match-gap-scoring.md before answering.

@@ -212,7 +212,7 @@ def files_to_scan(staged):
         return [ROOT / f for f in out.split() if (ROOT / f).is_file()]
     fs = []
     for d in PUBLIC_DIRS:
-        fs += [p for p in d.rglob("*") if p.is_file() and p.suffix in (".md", ".py", ".yml", ".csv")]
+        fs += [p for p in d.rglob("*") if p.is_file() and p.suffix in (".md", ".py", ".yml", ".yaml", ".json", ".sh", ".csv")]
     for g in PUBLIC_ROOT_GLOBS:
         fs += list(ROOT.glob(g))
     out = subprocess.run(["git", "ls-files", "--cached", "--others", "--exclude-standard", "--", *PUBLIC_TRACKED],

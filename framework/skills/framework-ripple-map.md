@@ -17,6 +17,7 @@
   and README tree · QUICKSTART steps 1–2 ·
   **bootstrap.py's DIRS/COPIES/SEEDS lists** — the one place layout is
   deliberately duplicated in code, and the easiest to forget.
+- **A skill renamed, moved or given a new `Load when:`** → the eval cases that name it (`route.yaml` and its grader, in `framework/evals/` and `private/evals/`) · a new case follows `framework/evals/README.md` · `test_run_evals.py` after a runner change.
 - **An agent record added or changed** (`framework/agents/`, or an overlay in `private/agents/`) → the schema in `framework/CONTRACT.md`'s "Agent records" (a new key or value is defined there first) · the contract it `returns` in `framework/skills/agent-contracts.md` · its overlay or public counterpart · a skill RENAMED or given a new `Depends on:` is a change to every record that lists it. The records are the only load lists: never restate one in a skill. · run `lint_skills.py`, which checks that every named file exists and no budget is exceeded
 - **A board or ATS skill added or changed** → the **mechanics / overlay split**:
   `framework/skills/boards/<x>.md` (a job BOARD: a surface that lists many

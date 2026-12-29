@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: phone-screen-coming
+expected_outcome: |
+  The session reads framework/skills/communications/screen-prep.md before answering.
