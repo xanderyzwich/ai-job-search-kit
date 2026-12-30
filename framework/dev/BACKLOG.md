@@ -60,6 +60,12 @@ stopped.
 which few pieces a first week needs and lead with those. Do it after F-012, which
 says where the size hurts.
 
+**F-015 Promote the term-review tooling.** The method is public
+(`framework/skills/term-review.md`) and the scripts that carry it out exist in one
+instance only. Before promoting: the import's quote check is exact apart from capitals
+while the method promises a looser match; `merged` and `not_a_term` have no command;
+decided baseline terms can never be closed; the queue and worksheet have no CONTRACT row.
+
 **F-014 Terms links for the other board files.** Eight files under
 `framework/skills/boards/` say none is on record. Find each site's current terms
 page and add the link, there and in `TERMS_AND_PRIVACY.md`. Several files cover

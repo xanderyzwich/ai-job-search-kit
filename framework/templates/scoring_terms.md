@@ -17,7 +17,7 @@ The terms below are placeholders showing the format. Replace them; add no real f
 
 ## 2. Skill table
 
-Group the rows by area (languages, data, cloud, practices, domain, leadership). One row per term.
+Group the rows by area (languages, data, cloud, practices, domain, leadership). One row per term, named without a scorer's notes (no `[?]`, no mark). Separate aliases with commas.
 
 | term | aliases | mark | evidence |
 |---|---|---|---|

@@ -6,6 +6,21 @@ generally land after the pattern they describe survived real use. The
 private search data has its own repository and its own history — nothing
 from it appears here.
 
+## 2026-12-30 — run_checks.py also runs an instance's own tests
+
+An instance's private scripts had no home for tests. The first one written went into
+`private/dev/tests/`, and nothing ran it, indexed it or mentioned it: the next
+session to change those scripts would not have known it existed.
+
+- `run_checks.py` now also runs `private/dev/tests/test_*.py` when there are any,
+  marked `(private/)` in its output. It finds them by name, so there is no list to
+  keep. GitHub and a fresh fork have no `private/` and see no difference.
+- The contract and `framework/dev/CLAUDE.md` name the folder.
+- The scoring-terms template now says to separate aliases with commas and to keep a
+  scorer's notes out of the name. In a developed instance one row's aliases never
+  matched because of semicolons, and 48 decided terms could not be found by their
+  plain name because `[?]` or a comment had been stored as part of it.
+
 ## 2026-12-30 — review fixes for the framework/dev/ move: --update knew too little, and an old copy stayed silent
 
 Three review agents read the move after it was published. Nothing severe, but

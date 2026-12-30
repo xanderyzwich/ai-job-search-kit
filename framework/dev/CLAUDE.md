@@ -54,5 +54,5 @@ If `private/dev/CLAUDE.md` exists, read it too: it holds this owner's own habits
 | `skills/` | how to change the kit, the ripple map, the review method |
 | `agents/` | the records for the review agents |
 | `scripts/` | the checks (`run_checks.py` runs them all), the upkeep index, the daily hook, the routing-eval runner |
-| `tests/` | the tests, run by `run_checks.py` |
+| `tests/` | the tests, run by `run_checks.py`, which also runs `private/dev/tests/` |
 | `evals/` | routing cases: does a session load the right skill |

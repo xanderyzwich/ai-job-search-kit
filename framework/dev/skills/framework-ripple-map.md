@@ -234,6 +234,7 @@
 - **Anything public-visible** → a CHANGELOG entry, tied to the failure or
   need that motivated it.
 
+- **A script only one instance has, tested** → its test goes in `private/dev/tests/test_<script>.py`, where `run_checks.py` finds it. No list to update. Say when to run it in `private/dev/CLAUDE.md`, never in a search skill: nothing outside `dev/` depends on what is inside.
 - **A new check or annotation in `framework/scripts/check_skills.py` (everyone) or `framework/dev/scripts/lint_skills.py` (the shared half)** → its docstring
   list · the header-contract section of `framework-maintenance.md` (the annotations
   are part of the authoring contract) · `build_context_map.py` if it changes what a
