@@ -6,6 +6,46 @@ generally land after the pattern they describe survived real use. The
 private search data has its own repository and its own history — nothing
 from it appears here.
 
+## 2026-12-30 — a script draws the second-scorer sample, and minutes are measured
+
+Backlog item F-005 listed four sweep rules as status unknown. All four had been
+written into `agent-contracts.md` the day before, and none was enforced: no script
+mixed the scoring batches or drew the overlap sample, and `sweep.py` asked for "rough"
+minutes while the rule said never to estimate them. A skipped sample left no trace. In
+one instance two invented figures had to be corrected by hand (42 minutes to 5, 24 to 9)
+and about a dozen more rows were marked as guesses.
+
+- **`score_batches.py plan`** deals each employer's postings evenly across the batches
+  and picks about one posting in ten for a second scorer. It runs once per chunk and
+  keeps to one in ten over the whole sweep.
+- **`score_batches.py check`** compares where the two scorers place each posting, not
+  their raw scores, and reports a move of more than a fifth of the list. It fails while
+  a score is missing. It changes no score. The fifth is a first guess, not a measurement.
+- **Minutes are measured, from `sweep.py start` to the new `sweep.py stop`**, run when
+  the results are presented. The first version counted to `end`, and a review showed a
+  sweep left open for nine hours recorded as nine hours of work. With no `stop`, more
+  than 3 hours is left blank; with one, more than 12. A `--minutes` figure longer
+  than the sweep has been open is refused. Older rows may still hold estimates.
+- **`fit_score.py` accepts one record per file**, which is what the contract tells a
+  scoring agent to write. It crashed on that shape before.
+- **Each kind of score has its own folder**, so none overwrites another: `scores/`,
+  `scores_overlap/` for the sample, `scores_second/` and `scores_third/` for postings
+  near the bar.
+- **A sweep the map fetcher did not fetch needs a list first.** The coordinator writes
+  `postings.csv` (`id`, `company`, `file`) and passes it to `plan` with `--postings`.
+- **The handoff skill no longer asks for "rough minutes",** and says to run `stop`
+  before handing over an open sweep.
+- **`sweep.py end` says when a scored sweep has no compared sample.** It never refuses to
+  close. Nothing can prove that an agent did not read the other scorer's folder, or that
+  the sweep was opened before the agents were started; those two stay instructions.
+
+**Not yet proven.** Tested on made-up postings only; F-016 in the backlog is to try it on
+real sweeps and set the limit for a large move from what they show.
+
+**To adopt.** Run `python3 framework/scripts/bootstrap.py --update`. If your own notes
+give the sweep steps, add `plan`, `check` and `sweep.py stop` to them, and drop
+`--minutes` from the closing command.
+
 ## 2026-12-30 — run_checks.py also runs an instance's own tests
 
 An instance's private scripts had no home for tests. The first one written went into

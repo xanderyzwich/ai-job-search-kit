@@ -89,10 +89,11 @@ file.
 
 - **Skills are resident from the start.** Name the files in the prompt; an agent never searches for them.
 - **The coordinator allocates the sweep id and opens the ledger before dispatch.** No agent opens a ledger row: the ledger holds one open sweep while agents run in parallel.
-- **Never ask an agent for a number it can only estimate.** `minutes` is measured by the coordinator or a script, or it is `null`; `signal` is the coordinator's judgement, never an agent's. A field that permits a guess collects one, and it arrives looking like a measurement.
+- **Never ask an agent for a number it can only estimate.** `minutes` is measured (`sweep.py` counts it from `start` to `stop`), or it is `null`; `signal` is the coordinator's judgement, never an agent's. A field that permits a guess collects one, and it arrives looking like a measurement.
 - **A role whose record lists no skills gets its literal return shape in the prompt.**
+- **Let `framework/scripts/score_batches.py plan` make the first-score batches and the overlap sample**; never split those by hand. (Second scores near the bar are few: hand them out yourself, mixed the same way.) It does the next two rules, and each batch file it writes goes to a new agent.
 - **Interleave scoring batches.** Never group a batch by employer: one employer's boilerplate requirements would fill it and skew it.
-- **Keep an overlap sample.** Give about one posting in ten to a second scorer and compare where each places it in the rank, not the raw scores. Disjoint batches cannot reveal disagreement, or a formula defect several scorers hit at once. This is on top of the second score for postings near the bar.
+- **Keep an overlap sample.** Give about one posting in ten to a second scorer and compare where each places it in the rank, not the raw scores. Disjoint batches cannot reveal disagreement, or a formula defect several scorers hit at once. `score_batches.py check` does the comparison and fails while a score is missing; `sweep.py end` says so if it was never run. This is on top of the second score for postings near the bar.
 - **Keep what outlives the run.** A research file or job description worth keeping moves to `private/data/research/<topic>/`; the run folder gets swept.
 - **Split by the record.** `batch_size` and `max_parallel` come from measured runs; a larger batch risks running out of time with work unwritten.
 
@@ -124,6 +125,8 @@ step, which no script does.
 ```
 { "written": ["run/<sweep_id>/<id>.txt"], "failed_urls": [], "error": "" }
 ```
+`score_batches.py plan` needs the employer too, so the coordinator writes `private/run/<sweep_id>/postings.csv` from the harvest rows and this manifest, with the columns `id`, `company` and `file`.
+
 For those same boards `framework/scripts/ats_fetch_postings.py` is the fetch: the
 files it lists in `private/run/<sweep_id>/fetch_index.json` (each a JSON file in the cache folder, with
 the description in `desc`) are `written`, and its `fetch_failures.jsonl` is
@@ -140,6 +143,8 @@ silent.
 ```
 { "scored": N, "records": ["run/<sweep_id>/scores/<id>.json"], "error": "" }
 ```
+The batch file names the folder to write to: `scores/`, or `scores_overlap/` for the overlap sample. The second and third scores of a posting near the bar go to `scores_second/` and `scores_third/`, so no score overwrites another; a sampled posting already has an unseen second score, so use that one. An agent never opens a folder it was not given. Each file is one JSON object, one record.
+
 Each record holds the agent's **judgements, not its arithmetic**: `id`, `company`, `title`, `url`, the labelled item lists (`hard_reqs`, `nice_reqs`, `mgmt_reqs`), the `core_work` items, an optional `unlisted` list (terms the instance's scoring terms file did not cover, each with the scorer's call and a one-line reason), the gate, the pay tier and the flags (`match-gap-scoring.md` says how to write them). The coordinator runs `framework/scripts/fit_score.py` over the records to compute `tech_fit`, `mgmt_fit` and the rank score, so a constant lives in one place and a scorer cannot get a sum wrong.
 
 **rank** — the one artifact the parent actually shows a human.

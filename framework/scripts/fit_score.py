@@ -7,7 +7,7 @@ one place and a tracker row can be re-scored from its own columns.
 
     fit_score.py scores.json [more.json ...] [--core core.json ...] [--out rows.csv]
 
-Each input is a JSON list of scorer records using the tracker's column names (`hard_reqs`, `nice_reqs`,
+Each input is one scorer record or a JSON list of them, using the tracker's column names (`hard_reqs`, `nice_reqs`,
 `mgmt_reqs`, `core_work`). It prints one line per record and, with --out, writes the computed columns.
 
 THE ITEMS. Every requirement is one item in a pipe-delimited cell, `+s:` or `-s:` (a skill, met or
@@ -156,6 +156,13 @@ def score_row(row):
     return {"tech_fit": rnd(t), "mgmt_fit": rnd(m), "core_score": rnd(c), "rank_score": rnd(r)}
 
 
+def records(path):
+    """The scorer records in a file: a list of them, or the one record a scoring agent writes per posting."""
+    with open(path, encoding="utf-8") as f:
+        data = json.load(f)
+    return [data] if isinstance(data, dict) else data
+
+
 def main(argv):
     paths, cores, out = [], [], None
     it = iter(argv)
@@ -174,11 +181,11 @@ def main(argv):
         return 2
     core_cells = {}
     for p in cores:
-        for r in json.load(open(p)):
+        for r in records(p):
             core_cells[str(r.get("id"))] = r.get("core_work") or ""
     rows = []
     for p in paths:
-        for r in json.load(open(p)):
+        for r in records(p):
             r = dict(r)
             if not r.get("core_work"):
                 r["core_work"] = core_cells.get(str(r.get("id")), "")

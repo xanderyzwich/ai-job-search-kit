@@ -19,10 +19,12 @@
 4. main     dedup against the instance's SEEN STORE (every id any harvest has returned, not only the tracker's rows) and then the tracker's rows -> already_known
 5a. fetch   agents in parallel (the fetch record's limit), batched URLs per agent, raw text -> run/<sweep_id>/
 5b. browser serial, only the URLs 5a failed (if a browser exists at all)
-6. score    N agents in parallel, read files, write score records to disk (items and core work; `fit_score.py` computes the numbers)
-6b. main     `framework/scripts/fit_score.py` over the score records: computes `tech_fit`, `mgmt_fit`, the core score and the rank score; then the second (and, where core work is disputed, third) blind score for postings near or above the bar (`match-gap-scoring.md`, core-work step)
+5c. main    the instance's own gate before scoring, if it has one
+5d. main    `framework/scripts/score_batches.py plan <sweep_id>` (for a sweep the map fetcher did not fetch, add `--postings private/run/<sweep_id>/postings.csv --cache private/run/<sweep_id>`, see `agent-contracts.md`): mixes employers across batches and draws the one-in-ten overlap sample; run it again for each new chunk
+6. score    one new agent per batch file, in parallel, read files, write score records to disk (items and core work; `fit_score.py` computes the numbers)
+6b. main     `framework/scripts/fit_score.py` over the score records: computes `tech_fit`, `mgmt_fit`, the core score and the rank score; then the second (and, where core work is disputed, third) blind score for postings near or above the bar (`match-gap-scoring.md`, core-work step), written to `scores_second/` and `scores_third/`; then `score_batches.py check <sweep_id>`, which compares the overlap sample
 7. rank     reads the computed records, returns ONE ranked table
-8. main     WRITE THE TRACKER ROWS · present · `sweep.py end --screened --known --minutes`
+8. main     WRITE THE TRACKER ROWS · present · `sweep.py stop` (ends the measured minutes) · `sweep.py end --screened --known`
 9. owner    picks; the owner submits
 ```
 

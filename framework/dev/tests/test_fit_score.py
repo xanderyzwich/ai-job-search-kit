@@ -39,6 +39,19 @@ class Items(unittest.TestCase):
         self.assertFalse(fs.is_labelled("+Java: twelve years"))
 
 
+class Records(unittest.TestCase):
+    def test_a_file_holds_one_record_or_a_list(self):
+        with tempfile.TemporaryDirectory() as d:
+            one, many = os.path.join(d, "one.json"), os.path.join(d, "many.json")
+            for path, data in ((one, {"id": "1", "hard_reqs": "+s:a"}), (many, [{"id": "2", "hard_reqs": "-s:a"}])):
+                with open(path, "w") as f:
+                    json.dump(data, f)
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(fs.main([one, many]), 0)
+            self.assertIn("2 records", out.getvalue())
+
+
 class Required(unittest.TestCase):
     def test_empty_list_scores_the_prior(self):
         self.assertAlmostEqual(fs.required_score(""), 70.0)

@@ -95,8 +95,9 @@ that closes it, and the baton does not need to carry sweep state.
 
 The exception is a handoff mid-sweep, or one where the receiving side will do
 the applying. An open sweep is live state in a file, and the counts needed to
-close it (listings screened, how many were already tracked, rough minutes)
+close it (listings screened, how many were already tracked)
 exist only in the head of whoever ran it. So: **if a sweep is open, say so in
-`State`, with those three numbers.** Receiving a handoff that names an open
+`State`, with those two numbers.** Run
+`sweep.py stop` first, so the wait between harnesses is not counted as work. Receiving a handoff that names an open
 sweep means closing it with those numbers, not deleting the file — deleting
 it throws away the only copy of a count nothing can rebuild.

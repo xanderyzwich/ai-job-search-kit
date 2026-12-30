@@ -759,9 +759,9 @@ def run_upkeep(step):
 def warn_sweep_left_open():
     """A sweep left open overnight silently mis-attributes the next day's rows.
 
-    `sweep.py end` is what captures `screened`, `already_known` and `minutes`
-    — the three numbers that do not survive closing the browser tab. A sweep
-    that is never ended loses all three permanently, so a forgotten one is a
+    `sweep.py end` is what captures `screened` and `already_known`, the two
+    numbers that do not survive closing the browser tab, and records `minutes`.
+    A sweep that is never ended loses all three permanently, so a forgotten one is a
     data loss, not an untidiness."""
     open_file = ROOT / "data" / "sweep_open.json"
     if not open_file.exists():
@@ -773,10 +773,9 @@ def warn_sweep_left_open():
         stale = started and started != date.today().isoformat()
         print(f"SWEEP STILL OPEN: {cur.get('sweep_id')} (started {started})"
               + ("  <- from a PREVIOUS DAY" if stale else ""))
-        print("  Close it: python3 scripts/sweep.py end --screened N --known N"
-              " --minutes N")
+        print("  Close it: python3 scripts/sweep.py end --screened N --known N")
         if stale:
-            print("  Its screened/known/minutes counts are already unrecoverable;"
+            print("  Its screened and known counts may be unrecoverable;"
                   " close it with what you know and say so in --note.")
     except Exception:
         return

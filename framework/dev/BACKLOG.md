@@ -33,14 +33,6 @@ spread. Detail: `framework/dev/evals/README.md`.
 figures, so the scan has to reach them. Confirm first whether `leak_scan.py`
 already walks these paths.
 
-**F-005 Sweep contract fixes.** Four changes from the plan are not marked done:
-- `minutes` and `signal` in the sweep return are measured or null, never estimated.
-- The main agent allocates the sweep ID before dispatch.
-- About one item in ten goes to two scorers, and the two are compared on rank
-  placement, not raw score.
-- Scorer partitions are interleaved, never grouped by employer.
-Check the sweep code before starting; the status of each is unknown.
-
 **F-006 Per-agent token ceilings.** `budget_tokens` in the agent records has no
 values. Set them after the first resident payload has been measured.
 
@@ -66,6 +58,11 @@ instance only. Before promoting: the import's quote check is exact apart from ca
 while the method promises a looser match; the queue and worksheet have
 no CONTRACT row; an instance can set its own rule for plain years, and the public
 scoring method does not say so.
+
+**F-016 Try the overlap check on a real sweep.** `framework/scripts/score_batches.py`
+has run on made-up postings only. After two or three sweeps, set `LARGE_MOVE` (a
+first guess of one fifth of the list) from what scorers actually differ by, and decide
+where a large move is recorded: today it is only in the run folder, which is swept.
 
 **F-014 Terms links for the other board files.** Eight files under
 `framework/skills/boards/` say none is on record. Find each site's current terms

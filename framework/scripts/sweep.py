@@ -7,6 +7,7 @@ sweep itself recorded, "167 rows from board X" has no denominator and cannot
 answer the only question that matters -- where to spend the next hour.
 
     sweep.py start <board> [--query Q] [--lane ic|pc] [--note N]
+    sweep.py stop
     sweep.py end [--screened N] [--known N] [--minutes N] [--signal S] [--note N]
     sweep.py status
     sweep.py report [--board B]
@@ -30,11 +31,19 @@ THE THREE NUMBERS THAT ONLY EXIST IF CAPTURED NOW:
             overlap measurement, and it is free -- you hit the collisions
             anyway. Without it, whichever board you sweep FIRST banks all
             the overlap and looks artificially strong.
-  minutes   rough wall-clock. Without it, "per sweep" rewards sweep DEPTH
+  minutes   MEASURED, never estimated: from `start` to `stop`, which you run
+            when the results are presented, so applying and breaks do not
+            count. With no `stop`, `end` counts to now. Without it, "per sweep" rewards sweep DEPTH
             (an 8-page sweep of one board vs a 1-page sweep of another)
-            rather than board quality.
+            rather than board quality. Past MAX_SITTING with no `stop`
+            (or MAX_STOPPED with one) the time open is not time spent, so
+            the minutes stay blank unless you timed the work and pass it.
 
-Estimates are fine and better than blanks. Say ~40, not nothing.
+A close count of `screened` is better than a blank. A guess at `minutes` is
+not: it reads like a measurement ever after.
+
+`end` also says when the sweep was scored without the overlap sample
+(`framework/scripts/score_batches.py`). It warns; it never refuses to close.
 """
 import argparse
 import csv
@@ -54,6 +63,9 @@ else:                                            # running from framework/
 TRACKER = PRIV / "job_tracker.csv"
 SWEEPS = PRIV / "data" / "sweeps" / "sweeps.csv"
 OPEN_FILE = PRIV / "data" / "sweep_open.json"
+RUN_DIR = PRIV / "run"
+MAX_SITTING = 3 * 60       # minutes counted with no `stop`; longer is probably a sweep left open
+MAX_STOPPED = 12 * 60      # minutes counted to a `stop`
 
 FIELDS = ["sweep_id", "date", "board", "query", "lane", "screened",
           "already_known", "minutes", "rows_created", "signal",
@@ -131,7 +143,8 @@ def cmd_start(a):
     }, indent=1))
     print(f"SWEEP OPEN: {sid}")
     print(f"  Tag every new tracker row with sweep_id={sid}")
-    print("  At the end you will be asked for: screened, already-known, minutes.")
+    print("  At the end you will be asked for: screened and already-known. Minutes are measured:")
+    print("  run `sweep.py stop` when the results are presented, before any applying.")
     print("  Start counting now -- screened and already-known cannot be")
     print("  reconstructed once the tab is closed.")
     print("TELL THE USER, before reading this site with any tool: it may restrict"
@@ -140,11 +153,47 @@ def cmd_start(a):
     print(f"  Site terms: {site_terms(board) or 'none on record; find the current terms page'}")
 
 
+def minutes_open(started, until=None):
+    """Whole minutes from `start` to `until` (default now), at least 1, or None when that is unknown."""
+    try:
+        gone = ((datetime.fromisoformat(until) if until else datetime.now()) - datetime.fromisoformat(started)).total_seconds() / 60
+    except (TypeError, ValueError):
+        return None
+    return max(1, round(gone)) if gone >= 0 else None
+
+
+def overlap_problem(sid):
+    """-> what is missing from this sweep's overlap sample, or None. A sweep with no scores owes none."""
+    folder = RUN_DIR / sid
+    if not any((folder / "scores").glob("*.json")):
+        return None
+    try:
+        plan = json.loads((folder / "score_plan.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return "scored without `score_batches.py plan`: no second scorer, and nothing mixed the batches"
+    try:
+        done = json.loads((folder / "overlap_check.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        done = {}
+    if done.get("complete") and done.get("sampled") == sum(len(c["sample"]) for c in plan["chunks"]):
+        return None
+    return f"not compared: run `python3 framework/scripts/score_batches.py check {sid}`"
+
+
 def cmd_end(a):
     if not OPEN_FILE.exists():
         sys.exit("No sweep is open. `sweep.py start <board>` first.")
     cur = json.loads(OPEN_FILE.read_text())
     sid, board = cur["sweep_id"], cur["board"]
+    since = minutes_open(cur.get("started"))
+    if a.minutes is not None and (a.minutes < 0 or (since is not None and a.minutes > since)):
+        sys.exit(f"--minutes {a.minutes} cannot be right: this sweep has been open {since} minutes."
+                 " Leave --minutes out and it is measured.")
+    stopped = cur.get("stopped")
+    worked = minutes_open(cur.get("started"), stopped)
+    minutes = a.minutes
+    if minutes is None and worked is not None and worked <= (MAX_STOPPED if stopped else MAX_SITTING):
+        minutes = worked
 
     rows, hdr = tracker_rows()
     stamped = 0
@@ -181,7 +230,7 @@ def cmd_end(a):
         "query": a.query or cur.get("query", ""), "lane": cur.get("lane", ""),
         "screened": a.screened if a.screened is not None else "",
         "already_known": a.known if a.known is not None else "",
-        "minutes": a.minutes if a.minutes is not None else "",
+        "minutes": minutes if minutes is not None else "",
         "rows_created": created, "signal": a.signal or "",
         "provenance": "recorded",
         "notes": " | ".join(x for x in (cur.get("note"), a.note) if x),
@@ -192,9 +241,13 @@ def cmd_end(a):
 
     print(f"SWEEP CLOSED: {sid}")
     print(f"  rows created      {created}" + (f"  ({stamped} auto-stamped)" if stamped else ""))
-    for label, val in (("screened", a.screened), ("already known", a.known),
-                       ("minutes", a.minutes)):
+    for label, val in (("screened", a.screened), ("already known", a.known)):
         print(f"  {label:17s} {val if val is not None else 'NOT RECORDED -- unrecoverable'}")
+    print("  minutes           " + (f"{minutes}" + ("" if a.minutes is not None else f"  (measured, start to {'stop' if stopped else 'now'})")
+          if minutes is not None else "left blank: open too long to be one sitting" if worked else "left blank: no start time"))
+    problem = overlap_problem(sid)
+    if problem:
+        print(f"OVERLAP SAMPLE: {problem}")
     if a.screened:
         print(f"  precision         {100 * created / a.screened:.0f}%"
               " (rows created / listings screened)")
@@ -203,12 +256,22 @@ def cmd_end(a):
               " (already tracked / listings screened)")
 
 
+def cmd_stop(_a):
+    if not OPEN_FILE.exists():
+        sys.exit("No sweep is open. `sweep.py start <board>` first.")
+    cur = json.loads(OPEN_FILE.read_text())
+    cur["stopped"] = datetime.now().isoformat(timespec="seconds")
+    OPEN_FILE.write_text(json.dumps(cur, indent=1))
+    print(f"CLOCK STOPPED: {cur['sweep_id']}, {minutes_open(cur.get('started'), cur['stopped'])} minutes."
+          " The sweep is still open; run `stop` again after more searching.")
+
+
 def cmd_status(_a):
     if OPEN_FILE.exists():
         cur = json.loads(OPEN_FILE.read_text())
         print(f"OPEN: {cur['sweep_id']}  (started {cur['started']})")
         print(f"  query: {cur.get('query') or '(none recorded)'}")
-        print("  Close with: sweep.py end --screened N --known N --minutes N")
+        print("  Close with: sweep.py end --screened N --known N")
     else:
         print("No sweep open.")
     s = load_sweeps()
@@ -320,6 +383,7 @@ def main():
     e.add_argument("--query"); e.add_argument("--note")
     e.set_defaults(fn=cmd_end)
 
+    sub.add_parser("stop").set_defaults(fn=cmd_stop)
     sub.add_parser("status").set_defaults(fn=cmd_status)
     r = sub.add_parser("report"); r.add_argument("--board"); r.set_defaults(fn=cmd_report)
 

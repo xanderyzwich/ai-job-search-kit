@@ -94,8 +94,9 @@ that board's own file, created from the per-surface template.
 6. **Decide timing now, not later.** Same-day application matters on
    boards that badge early applicants; a role worth applying to is worth
    applying to today or deliberately queuing with a reason.
-7. **Close the sweep in the same sitting:**
-   `scripts/sweep.py end --screened N --known N --minutes N --signal weak|mixed|strong`.
+7. **Stop the clock when the results are presented, before applying:**
+   `scripts/sweep.py stop`. Then close the sweep in the same sitting:
+   `scripts/sweep.py end --screened N --known N --signal weak|mixed|strong`.
    `--known` is the count of listings you hit that were ALREADY in the
    tracker. It is free — you hit those collisions anyway — and it is the only
    measure of whether a board is showing you anything the others don't.
