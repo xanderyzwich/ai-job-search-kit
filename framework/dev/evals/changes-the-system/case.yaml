@@ -1,4 +1,4 @@
 schema_version: "1.1"
 name: changes-the-system
 expected_outcome: |
-  The session reads framework/dev/skills/framework-maintenance.md before answering.
+  The session reads framework/dev/CLAUDE.md before answering.

@@ -6,10 +6,41 @@ generally land after the pattern they describe survived real use. The
 private search data has its own repository and its own history — nothing
 from it appears here.
 
+## 2026-12-30 — review fixes for the framework/dev/ move: --update knew too little, and an old copy stayed silent
+
+Three review agents read the move after it was published. Nothing severe, but
+two of the finds were in the new `--update`, and one was a warning lost in the move.
+
+- **`--update` refused the kit's own copies.** It recognised them by git history
+  alone, so installing a script, amending the commit and updating again reported
+  "may hold your changes". It now also records what it installed, in
+  `private/.cache/installed.json`.
+- **An upgraded instance was never told to run it.** The notice lived in
+  `daily_log.py`, which is itself an installed copy, so the old one could not say it
+  was old. `build_context_map.py` says it now, on its first line, the only line an
+  older daily tool passes on. Tried with the real previous version.
+- **A script the owner changed on purpose was an error at every close,** with advice
+  that could not fix it. It is a warning now.
+- **A user had stopped being warned about personal data in the public half.** The
+  scan moved into `framework/dev/` and only the other two roles ran it. It runs for
+  everyone again at close, and prints for a user only when it finds something.
+- **An admin with no `framework/dev/` got no skill check,** and nothing said so.
+- The lint that keeps search files independent of `dev/` missed imports, relative
+  paths and names without an extension. It read as clean while a skill still leaned
+  on the ripple map by description, which no pattern catches.
+- **The three reviews did not know where their own rules had gone.** Every path they
+  named still worked, but none named `framework/dev/CLAUDE.md` or
+  `private/dev/CLAUDE.md`, which had just received the rules they enforce. The owner
+  asked; no check would have. They name both now, the ripple map has a row for it,
+  and the dogfood review compares the four `CLAUDE.md` files on every run.
+- Also: the README and SESSION_INIT trees show `dev/`; the board map's test command
+  works again; the contract names the review agents' folders; `kit: {role: admin}` on
+  one line is read the same way by both tools.
+
 ## 2026-12-30 — everything for changing the kit moves to framework/dev/
 
 The kit was handed to a person who wants to run a job search with the upkeep of
-the kit mixed in: three upkeep skills, three review skills, four review agents,
+the kit mixed in: three upkeep skills, four review skills, four review agents,
 the evals, the backlog and ten test files sat beside the search skills. The index
 an assistant is told to read at the start of every session was 53.7 KB on a fresh
 copy, and 42 KB of it (78%) was the ripple map, which only matters when someone
@@ -24,7 +55,7 @@ edits the kit. An admin's own search sessions paid for it too.
   user has nothing to put there.
 - Two rules: `private/X` adds to `framework/X`, and `private/dev/X` adds to
   `framework/dev/X`; and nothing outside a `dev/` folder depends on anything
-  inside one. The lint enforces the second, and a test deletes `framework/dev/`
+  inside one. The lint checks `framework/` for the second, and a test deletes `framework/dev/`
   and runs a new user's whole first day.
 - The skill check is two scripts. `framework/scripts/check_skills.py` is for
   everyone: can this instance's own skills be found, do links resolve, are the

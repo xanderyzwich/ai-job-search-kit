@@ -1,7 +1,7 @@
 # CLAUDE.md — changing the kit itself
 
-**READ BY: an assistant about to change `framework/`, a root document or a shared
-skill.** Nothing here is needed to run a job search, and nothing outside this
+**READ BY: an assistant about to change `framework/`, a root document, any skill,
+or how a data file is used.** Nothing here is needed to run a job search, and nothing outside this
 folder depends on it: the kit works with `framework/dev/` deleted.
 
 If `private/dev/CLAUDE.md` exists, read it too: it holds this owner's own habits.
@@ -38,7 +38,7 @@ If `private/dev/CLAUDE.md` exists, read it too: it holds this owner's own habits
 - **`private/X` adds to `framework/X`, and `private/dev/X` adds to
   `framework/dev/X`.**
 - **Nothing outside a `dev/` folder depends on anything inside one.** The lint
-  enforces it; the few files allowed to point here are its `POINTERS`.
+  checks `framework/` for it; the few files allowed to point here are its `POINTERS`.
 - **Admin: after any change to the framework, a skill, or how a data file is used,
   run the three review agents** (standards, ripple, dogfood) in parallel, per
   `framework/dev/skills/framework-audits.md`, and fix what they confirm in the same

@@ -13,7 +13,8 @@ For everyone running a search. `daily_log.py close` runs it over private/:
           schema does not define, or holding files over its own `budget_tokens`
   ERROR   a skill, agent record or root doc pointing at a concrete run/ entry,
           which gets swept
-  ERROR   an installed script that differs from the kit's copy
+  ERROR   an installed script that is an old copy of the kit's
+  WARN    an installed script holding the owner's own changes
   WARN    a Load-when over 3 lines, a file over SIZE_WARN lines or its own
           declared budget, a capability table over CAP_STALE_DAYS old
 
@@ -130,7 +131,9 @@ REF = re.compile(r"`([A-Za-z0-9_\-./]+\.(?:md|py|csv|yml|json))`")
 # and deleted by `sweep.py end`, so at rest it is correctly absent.
 # `builtin_cursor.json` is the same kind of per-sweep state. A bare
 # `today.md` is the same file as temp/today.md named without its directory.
-TRANSIENT = ("temp/today.md", ".cache/context_map.md", "today.md",
+# Everything in .cache/ is generated, so CACHED covers it without a list to forget.
+CACHED = re.compile(r"(?:^|/)\.cache/")
+TRANSIENT = ("temp/today.md", "today.md",
              "sweep_open.json", "builtin_cursor.json")
 
 
@@ -162,27 +165,14 @@ def check_installed_copies():
     only shows if someone thinks to diff them. A rule that is missed twice in a
     day by the person who wrote it is a rule that needs a check.
     """
-    fw = ROOT / "framework" / "scripts"
-    priv = ROOT / "private" / "scripts"
-    if not fw.is_dir() or not priv.is_dir():
-        return []
-    bad = []
-    # The resume builder is installed under resume/, not scripts/, so the glob
-    # below never saw it: its instance copy drifted by 247 lines unnoticed.
-    rb_src, rb_dst = fw / "build_resume.py", ROOT / "private" / "resume" / "build_resume.py"
-    if rb_src.exists() and rb_dst.exists() and rb_src.read_bytes() != rb_dst.read_bytes():
-        bad.append("private/resume/build_resume.py has DRIFTED from the canonical"
-                   " framework/scripts/build_resume.py — the installed copy is the"
-                   " one that runs; run `python3 framework/scripts/bootstrap.py --update`")
-    for src in sorted(fw.glob("*.py")):
-        dst = priv / src.name
-        if not dst.exists():
-            continue        # not installed for this instance, which is fine
-        if src.read_bytes() != dst.read_bytes():
-            bad.append(f"private/scripts/{src.name} has DRIFTED from the canonical"
-                       f" framework/scripts/{src.name} — the installed copy is the"
-                       f" one that runs; run `python3 framework/scripts/bootstrap.py --update`")
-    return bad
+    if not (ROOT / "private" / "scripts").is_dir():
+        return [], []
+    import bootstrap
+    old, edited = bootstrap.script_state()
+    name = lambda pair: pair[1].relative_to(ROOT).as_posix()  # noqa: E731
+    return ([f"{name(p)} has DRIFTED from the kit's copy, and it is the one that runs; "
+             "run `python3 framework/scripts/bootstrap.py --update`" for p in old if p[1].exists()],
+            [f"{name(p)} holds your own changes and no longer matches the kit's copy" for p in edited])
 
 
 def _index(root):
@@ -266,7 +256,7 @@ def check_refs(path, root, index):
             continue
         if re.match(RUN_PREFIX, ref):
             continue
-        if ref in RUN_OUTPUTS or any(ref.endswith(t) for t in TRANSIENT):
+        if ref in RUN_OUTPUTS or CACHED.search(ref) or any(ref.endswith(t) for t in TRANSIENT):
             continue
         if (path.parent / ref).exists() or (root / ref).exists():
             continue
@@ -471,9 +461,10 @@ def scan(skill_dirs, data_dirs, docs):
 
 def main():
     run_errors, run_warns = check_run_refs(ROOT)
-    found = check_installed_copies() + check_agents(ROOT) + run_errors
+    copy_errors, copy_warns = check_installed_copies()
+    found = copy_errors + check_agents(ROOT) + run_errors
     n, out, fails = scan(SKILL_DIRS, DATA_DIRS, ROOT_DOCS)
-    out = [f"  ERROR  {e}" for e in found] + [f"  warn   {w}" for w in run_warns] + out
+    out = [f"  ERROR  {e}" for e in found] + [f"  warn   {w}" for w in run_warns + copy_warns] + out
     fails += len(found)
     if out:
         print("\n".join(out))

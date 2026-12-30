@@ -135,12 +135,40 @@ class NewUser(unittest.TestCase):
         git("commit", "-qam", "new")
         edited.write_text(edited.read_text() + "# mine\n")
         _, out = self.run_py("private/scripts/daily_log.py", "open")
-        self.assertIn("2 installed script(s) differ", out)
+        self.assertIn("1 installed script(s) are older", out)
+        self.assertNotIn("backlog.py", out)     # edited on purpose: not nagged about daily
         code, out = self.run_py("framework/scripts/bootstrap.py", "--update")
         self.assertEqual(code, 1, out)
         self.assertEqual((self.root / "private/scripts/sweep.py").read_bytes(), kit.read_bytes())
         self.assertIn("LEFT ALONE: private/scripts/backlog.py", out)
         self.assertTrue(edited.read_text().endswith("# mine\n"))
+
+    def test_update_knows_its_own_copy_when_the_commit_is_gone(self):
+        self.run_py("framework/scripts/bootstrap.py")
+        kit = self.root / "framework/scripts/sweep.py"
+        for edit in ("# one\n", "# two\n"):        # neither is ever committed
+            kit.write_text(kit.read_text() + edit)
+            code, out = self.run_py("framework/scripts/bootstrap.py", "--update")
+            self.assertEqual(code, 0, out)
+            self.assertEqual((self.root / "private/scripts/sweep.py").read_bytes(), kit.read_bytes())
+
+    def test_a_user_is_warned_of_personal_data_in_the_public_half(self):
+        self.run_py("framework/scripts/bootstrap.py")
+        self.run_py("private/scripts/daily_log.py", "open")
+        skill = self.root / "framework/skills/term-review.md"
+        skill.write_text(skill.read_text() + "\nCall " + "555-" + "867-" + "5309 about it.\n")
+        _, out = self.run_py("private/scripts/daily_log.py", "close")
+        self.assertIn("term-review.md", out)
+
+    def test_nothing_is_skipped_for_an_admin_without_the_upkeep_folder(self):
+        self.run_py("framework/scripts/bootstrap.py")
+        shutil.rmtree(self.root / "framework/dev")
+        profile = self.root / "private/profile.yml"
+        profile.write_text(profile.read_text().replace("role: user ", "role: admin "))
+        self.run_py("private/scripts/daily_log.py", "open")
+        (self.root / "private/skills/mine.md").write_text("# Mine\n\nNo header.\n")
+        _, out = self.run_py("private/scripts/daily_log.py", "close")
+        self.assertIn("private/skills/mine.md", out)
 
     def test_a_missing_package_stops_setup_before_anything_is_made(self):
         code, out = self.run_py("framework/scripts/bootstrap.py", **self.without("yaml"))

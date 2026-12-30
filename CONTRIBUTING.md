@@ -12,7 +12,7 @@ on this page applies to you unless you want to change the kit for everyone.
 | **admin** | whoever can merge here | the changelog entry, the three reviews, the merge, and the repository's settings |
 
 Set yours in `private/profile.yml` under `kit.role`; without it you are a user.
-It only decides which checks your daily tool prints. It grants nothing: who can
+It only decides whether your assistant and daily tool show you the upkeep tools. It grants nothing: who can
 merge is set on GitHub. An admin's duties are in
 `framework/dev/skills/framework-maintenance.md`, "Roles".
 

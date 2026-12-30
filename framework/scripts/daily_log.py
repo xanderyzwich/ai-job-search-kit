@@ -740,28 +740,20 @@ def run_skill_check():
         return
 
 
-def warn_outdated_scripts():
-    """After a git pull the installed copies are old, and the old ones are what runs."""
-    kit = ROOT.parent / "framework" / "scripts"
-    pairs = [(p, kit / p.name) for p in [*(ROOT / "scripts").glob("*.py"), ROOT / "resume" / "build_resume.py"]]
-    old = sorted(p.name for p, k in pairs if p.is_file() and k.is_file() and p.read_bytes() != k.read_bytes())
-    if old:
-        print(f"\n!! {len(old)} installed script(s) differ from the kit's: {', '.join(old)}.\n"
-              "   Refresh them:  python3 framework/scripts/bootstrap.py --update")
-
-
 def run_upkeep(step):
-    """The one call into framework/dev/, for a contributor or an admin only.
+    """The one call into framework/dev/. -> True when it ran the skill check.
 
-    A user never sees it, and a kit without that folder works the same."""
+    The hook decides what each role gets. A user gets one thing, a warning at close
+    if personal data is in the public half. A kit without the folder works the same."""
     role = kit_role()
     hook = ROOT.parent / "framework" / "dev" / "scripts" / "daily.py"
-    if role == "user" or not hook.exists():
-        return
+    if not hook.exists() or (role == "user" and step == "open"):
+        return False
     r = subprocess.run([sys.executable, str(hook), step, role], capture_output=True, text=True)
     out = (r.stdout + r.stderr).rstrip()
     if out:
         print(out)
+    return role != "user"
 
 
 def warn_sweep_left_open():
@@ -794,7 +786,6 @@ def cmd_open():
     TODAY_FILE.parent.mkdir(exist_ok=True)
     refresh_context_map()
     run_upkeep("open")
-    warn_outdated_scripts()
     refresh_contact_index()  # always refresh, even on re-open
     warn_decoy()
     warn_stranded_log_entries()
@@ -1010,9 +1001,8 @@ def cmd_close(mid_day=False):
     # forgotten, so both sweep checks run here as well as at open.
     warn_sweep_left_open()
     warn_unswept_rows()
-    if kit_role() == "user":
+    if not run_upkeep("close"):    # for the other roles its lint includes this check
         run_skill_check()
-    run_upkeep("close")    # its lint includes the check above
     run_ats_boards_check()
     if open_sweep_id() is None or stale_runs():
         cmd_sweep()  # lists only; deleting is its own command

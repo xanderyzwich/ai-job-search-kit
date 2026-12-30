@@ -13,7 +13,7 @@ The dispatcher gives you a git range or a file list. Every change in scope is a 
 ## Where the ripples live
 
 - **`framework/dev/skills/framework-ripple-map.md`** is the table of "when X changes, also touch Y". Read it in full. `private/.cache/dev_map.md` carries a generated verbatim copy; it is a view, never the source.
-- **The mirrors the table names:** the README trees, `framework/README.md`, `SESSION_INIT.md`, `QUICKSTART.md`, the CONTRACT layout and schemas, `framework/scripts/bootstrap.py` (its `DIRS`, `COPIES` and `SEEDS` lists, the one place layout is deliberately duplicated in code), the instance's README tree and session-init map, and the always-loaded instruction files that DESCRIBE a changed thing.
+- **The mirrors the table names:** the README trees, `framework/README.md`, `SESSION_INIT.md`, `QUICKSTART.md`, the CONTRACT layout and schemas, `framework/scripts/bootstrap.py` (its `DIRS`, `COPIES` and `SEEDS` lists, the one place layout is deliberately duplicated in code), the instance's README tree and session-init map, and the instruction files that DESCRIBE a changed thing: the root `CLAUDE.md`, `private/CLAUDE.md`, `framework/dev/CLAUDE.md` and `private/dev/CLAUDE.md`.
 
 ## Method
 
@@ -25,7 +25,7 @@ For EVERY change in scope:
    - **Installed copies:** `cmp` each script the installer copies against its canonical source (and the resume builder against its instance copy).
    - **Generated files:** a change to a generator's source needs the generated output re-rendered and not hand-edited (read the generated file's header).
    - **A new directory:** the CONTRACT layout, `bootstrap.py` `DIRS`, every README tree and `SESSION_INIT.md`.
-   - **A new skill:** its header contract, and whether its directory is conventioned (then it belongs in `COLLAPSED_DIRS` in `build_context_map.py`) or routed (then it appears in the context map).
+   - **A new skill:** its header contract, and whether its directory is conventioned (then it belongs in `COLLAPSED_DIRS`, in `build_context_map.py` or `build_dev_map.py`) or routed. A search skill appears in `context_map.md`; one under a `dev/` folder appears in `dev_map.md` and must NOT appear in the first. The same split holds for scripts.
    - **A changed schema, field or file shape:** the CONTRACT row, the template, and every script or skill that reads or writes it.
    - **Every public commit** has a CHANGELOG entry: run `python3 framework/dev/scripts/check_changelog.py`.
 4. For a change to HOW A DATA FILE IS USED, find every reader and writer of that file (grep the scripts and skills for its name) and confirm each still matches.

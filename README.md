@@ -84,6 +84,8 @@ ai-job-search-kit/
 │   │                          employer runs and whether a script can search it
 │   │                          without a browser (per-system CSVs, a log, and
 │   │                          the scripts that probe and sweep them)
+│   ├── dev/                    for changing the kit itself: upkeep skills, checks,
+│   │                          tests, evals, backlog. A search never needs it
 │   └── templates/              starter versions of the files that have a
 │                              canonical shape (profile, experience summary,
 │                              tracker schema, resume content, session init,

@@ -85,6 +85,7 @@ ai-job-search-kit/
 │   │                         generated context map indexes them all
 │   ├── ats_boards/           public reference data: employer → job-board system →
 │   │                         searchable-without-a-browser, with a last-checked date
+│   ├── dev/                  for changing the kit itself; a search never needs it
 │   └── templates/            blank versions of profile.yml, session_init.md, etc.
 │
 ├── private/               — the user's actual data (GITIGNORED — its own git repo)

@@ -394,10 +394,9 @@ from them, and nothing that is needed is left unwritten. In this order:
    Until then the harvester's `--list` marks the row `identity not confirmed`. A host that
    refuses (401/403) or answers 429 twice is not asked again in that run: the rows left are
    listed as not asked, and are probed on a later day.
-9. **Then the checks every framework change owes:** the test files (`python3 -m unittest
-   test_ats_boards test_ats_harvest test_ats_fetch_postings test_fetch_jds` from `framework/scripts/`),
+9. **Then the checks every framework change owes:** `python3 framework/dev/scripts/run_checks.py`, which runs the tests, `lint_skills.py` and
    `leak_scan.py` (a vendor's name that is also an employer in the map needs the line marker
-   the existing modules carry), `lint_skills.py`, a `CHANGELOG.md` entry, and the review
+   the existing modules carry), a `CHANGELOG.md` entry, and the review
    agents. The context map picks the module up by itself at the next session start.
 
 **Recipe: every board of one system from one list that a script can search.** Open the system's

@@ -89,4 +89,4 @@ lanes:
 linkedin_open_to_work_titles: []    # the exact titles you've set (or plan to set) on LinkedIn
 
 kit:
-  role: user                        # user, contributor or admin: which checks on the PUBLIC half you see. Leave "user" to run a search (CONTRIBUTING.md has the other two)
+  role: user                        # user, contributor or admin: whether you see the tools for changing the kit itself. Leave "user" to run a search (CONTRIBUTING.md has the other two)

@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """What upkeep adds to the day: the dev map at open, the shared half's checks at close.
 
-daily_log.py calls this for a contributor or an admin and for nobody else
-(`kit.role` in private/profile.yml). It is the only thing outside dev/ that runs
-anything inside it. Advisory: it prints and never stops the day.
+daily_log.py calls this, and it is the only thing outside dev/ that runs anything
+inside it. `kit.role` in private/profile.yml decides what is printed: a user gets
+only the personal-data scan at close, and only when it finds something. Advisory:
+it never stops the day.
 
-Usage: daily.py {open|close} {contributor|admin}
+Usage: daily.py {open|close} {user|contributor|admin}
 """
 import subprocess
 import sys
@@ -25,6 +26,11 @@ def main():
     step, role = sys.argv[1:]
     if step == "open":
         print(run("build_dev_map.py")[1])
+        return
+    if role == "user":
+        code, out = run("leak_scan.py")
+        if code:
+            print("\n" + out + "\nThe public half must hold nothing about you. Move it under private/.")
         return
     code, out = run("lint_skills.py")
     if code or "warn" in out:

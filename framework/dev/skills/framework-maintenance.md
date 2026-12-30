@@ -153,7 +153,7 @@ fixed length; by budget. The point is that one command scans every skill's
 routing without truncation, so choosing what to load costs one tool call:
 
 ```bash
-grep -rA2 --include='*.md' '^\*\*Load when' framework/skills private/skills
+grep -rA2 --include='*.md' '^\*\*Load when' framework/skills framework/dev/skills private/skills
 ```
 
 (or `head -n 8` per file, guaranteed sufficient by the same budget). A
@@ -161,7 +161,7 @@ Load-when that outgrows 3 lines is usually a skill trying to cover two
 concerns — split it before padding it.
 
 **`framework/dev/scripts/lint_skills.py` checks this mechanically, and the daily-log tool
-runs it at `close`** so the check happens at a ritual rather than on request.
+runs it at `close` for a contributor or an admin** (a user gets `check_skills.py`, the part about their own files) so the check happens at a ritual rather than on request.
 It ERRORS on what breaks the scan — a missing routing header, or one below the
 line budget — **and on a backticked file reference that resolves to nothing**,
 which is how a move or rename announces itself. It WARNS on the rest, including
@@ -207,16 +207,13 @@ Two indexes, both generated and gitignored, views and never sources:
   review agents under `framework/dev/`, plus the ripple map. `daily_log.py open`
   builds it through `framework/dev/scripts/daily.py`.
 
-They were one file until 2026-12-30. The ripple map was 78% of it, and every search
-session read past it. It exists so an edit that arrives mid-session meets its
-obligations; `framework/dev/CLAUDE.md` now routes there when kit work starts.
 Before editing any `framework/` or root-doc file, read the ripple section and touch
 every mirror it names in the same batch. `build_dev_map.py` EXTRACTS the section
 from `framework-ripple-map.md` by its heading, and says so if the heading is renamed.
 
 ## The ripple map lives in its own file now
 
-**`framework-ripple-map.md` holds the "when X changes, also touch Y" table**, moved out of this skill on 2026-11-17 because it is consulted AFTER a change and was 184 lines of a 468-line file. Walk it at the end of a batch, before the changelog entry and the close. A verbatim copy is generated into `private/.cache/dev_map.md` every session, so you rarely need to open it; open the file only to edit the table. Edit it THERE, not here.
+**`framework-ripple-map.md` holds the "when X changes, also touch Y" table**, moved out of this skill on 2026-11-17 because it is consulted AFTER a change and was 184 lines of a 468-line file. Walk it at the end of a batch, before the changelog entry and the close. A verbatim copy is generated into `private/.cache/dev_map.md` at every `open`, so you rarely need to open it; open the file only to edit the table. Edit it THERE, not here.
 
 ## The changelog entry — what it owes, and how to rebuild one
 

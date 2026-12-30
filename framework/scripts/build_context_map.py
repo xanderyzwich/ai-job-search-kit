@@ -50,8 +50,9 @@ def upkeep_pointer(private=PRIVATE):
     profile = private / "profile.yml"
     text = profile.read_text(encoding="utf-8", errors="replace") if profile.is_file() else ""
     m = re.search(r"^kit:[^\n]*\n(?:[ \t]+[^\n]*\n|[ \t]*#[^\n]*\n|[ \t]*\n)*?[ \t]+role:[ \t]*['\"]?(\w+)", text, re.M)
+    m = m or re.search(r"^kit:[ \t]*\{[^}\n]*\brole:[ \t]*['\"]?(\w+)", text, re.M)
     if m and m.group(1).lower() in ("contributor", "admin") and (FRAMEWORK / "dev").is_dir():
-        return ("Changing the kit itself (framework/, the root documents, a shared skill) is a different job: "
+        return ("Changing the kit itself (framework/, a root document, any skill, how a data file is used) is a different job: "
                 "read framework/dev/CLAUDE.md first."), True
     return "Changing the kit for everyone, rather than running a search, starts at CONTRIBUTING.md.", False
 
@@ -254,8 +255,18 @@ def main():
     out += [f"- **{rel}** — {doc}" for rel, doc in scripts]
     out += [""]
     OUT.write_text("\n".join(out), encoding="utf-8")
-    print(f"Wrote {OUT.relative_to(ROOT)}: {len(skills)} skills,"
-          f" {len(scripts)} scripts.")
+    # Said here and not in daily_log.py, which is itself an installed copy. On the
+    # FIRST line, because that is the only line an older copy passes on.
+    stale = ""
+    try:
+        import bootstrap
+        old = sorted(i.name for _, i in bootstrap.script_state()[0])
+        if old:
+            stale = (f"  !! {len(old)} installed script(s) are older than the kit's ({', '.join(old)}). "
+                     "Refresh them now: python3 framework/scripts/bootstrap.py --update")
+    except Exception:
+        pass
+    print(f"Wrote {OUT.relative_to(ROOT)}: {len(skills)} skills, {len(scripts)} scripts.{stale}")
     missing = [r for r, lw in skills if lw.startswith("(!!")]
     if missing:
         print("  WARNING: skills missing a Load-when header: " + ", ".join(missing))

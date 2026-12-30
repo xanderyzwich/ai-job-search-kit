@@ -29,7 +29,8 @@ sys.path.insert(0, str(ROOT / "framework" / "scripts"))
 from check_skills import (AGENT_DIRS, DATA_DIRS, _index, check, check_agents, check_installed_copies,  # noqa: E402,F401
                           check_refs, check_run_refs, load_agents, resident_tokens, run_refs, scan)
 
-SKILL_DIRS = [ROOT / "framework" / "skills", ROOT / "framework" / "dev" / "skills", ROOT / "private" / "skills"]
+SKILL_DIRS = [ROOT / "framework" / "skills", ROOT / "framework" / "dev" / "skills", ROOT / "private" / "skills",
+              ROOT / "private" / "dev" / "skills"]
 ALL_AGENTS = AGENT_DIRS + ("framework/dev/agents", "private/dev/agents")
 # CHANGELOG.md is deliberately NOT here: it is a dated record of what was true then.
 ROOT_DOCS = ["README.md", "ARCHITECTURE.md", "QUICKSTART.md", "SESSION_INIT.md", "CONTRIBUTING.md",
@@ -51,7 +52,13 @@ def check_separation(root):
     dev = root / "framework" / "dev"
     names = {p.name for p in dev.rglob("*") if p.suffix in (".md", ".py")
              and p.parent.name in ("skills", "reviews", "scripts", "tests")}
-    word = re.compile(r"framework/dev\b|private/dev\b" + "".join(rf"|(?<![\w-]){re.escape(n)}" for n in sorted(names)))
+    stems = {n.removesuffix(".md") for n in names if n.startswith("framework-")}
+    modules = {n[:-3] for n in names if n.endswith(".py")}
+    word = re.compile("|".join(
+        [r"framework/dev\b", r"private/dev\b", r"(?<![\w-])dev/(?:BACKLOG|CLAUDE|agents|evals|scripts|skills|tests)\b"]
+        + [rf"(?<![\w-]){re.escape(n)}" for n in sorted(names)]
+        + [rf"(?<![\w-]){re.escape(n)}\b" for n in sorted(stems)]
+        + [rf"\b(?:import|from)\s+{re.escape(n)}\b" for n in sorted(modules)]))
     errors = []
     for path in sorted((root / "framework").rglob("*")):
         rel = path.relative_to(root).as_posix()
@@ -131,10 +138,11 @@ def main():
     if "--report" in sys.argv:
         return history_report()
     run_errors, run_warns = check_run_refs(ROOT, RUN_DOCS, RUN_FOLDERS)
-    found = (check_installed_copies() + check_agents(ROOT, ALL_AGENTS) + run_errors + check_tool_names(ROOT)
+    copy_errors, copy_warns = check_installed_copies()
+    found = (copy_errors + check_agents(ROOT, ALL_AGENTS) + run_errors + check_tool_names(ROOT)
              + check_site_terms(ROOT) + check_separation(ROOT))
     n, out, fails = scan(SKILL_DIRS, DATA_DIRS + [ROOT / "private" / "dev"], ROOT_DOCS)
-    out = [f"  ERROR  {e}" for e in found] + [f"  warn   {w}" for w in run_warns] + out
+    out = [f"  ERROR  {e}" for e in found] + [f"  warn   {w}" for w in run_warns + copy_warns] + out
     fails += len(found)
     if out:
         print("\n".join(out))

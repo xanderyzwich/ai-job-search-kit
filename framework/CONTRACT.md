@@ -317,9 +317,9 @@ lanes:                              # OPEN-ENDED. Name the lanes this search
 linkedin_open_to_work_titles: [string]
 
 kit:
-  role: string                      # user (the default when absent), contributor or admin. Decides which
-                                    # checks on the public half the daily-log tool prints at close: a user
-                                    # sees none of the framework's upkeep. Defined in CONTRIBUTING.md
+  role: string                      # user (the default when absent), contributor or admin. Decides whether
+                                    # the upkeep in framework/dev/ is shown: its index at open, its checks at
+                                    # close, its pointer in the routing. Defined in CONTRIBUTING.md
 ```
 
 Any framework skill or script that needs a personal value reads it from here at
@@ -330,6 +330,8 @@ number, add a key to this schema instead.
 
 One file per kind of sub-agent: `framework/agents/<name>.yml` is the generic
 record and `private/agents/<name>.yml`, when present, is this search's overlay.
+The review agents' records are in `framework/dev/agents/`, with any overlay in
+`private/dev/agents/`; the schema is the same.
 The coordinating session is not an agent and has no record.
 
 A record is flat `key: value` lines. A list is inline, on one line: `[a, b]`.

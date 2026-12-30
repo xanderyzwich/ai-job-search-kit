@@ -11,8 +11,9 @@ Run from anywhere inside the framework repo:
   python3 framework/scripts/bootstrap.py --update   after a git pull: refresh the
                                                     installed scripts, nothing else
 
---update replaces a script in private/ only when it is a version this kit once
-shipped, which git's history proves. One you changed is left alone and named.
+--update replaces a script in private/ only when it is a version this kit put
+there or once shipped: private/.cache/installed.json and git's history are the
+evidence. One you changed is left alone and named.
 
 THE CHECK COMES FIRST. A missing Python version, git or PyYAML stops the run
 before anything is created, with the command that fixes it. It never installs
@@ -24,7 +25,9 @@ What it does NOT do: fill in profile.yml, generate experience_summary.md
 framework/skills/verified-experience-interview.md), or decide your lanes.
 It prints those next steps when it finishes.
 """
+import hashlib
 import importlib
+import json
 import shutil
 import subprocess
 import sys
@@ -235,8 +238,44 @@ def outdated_scripts():
     return [(s, d) for s, d in pairs if not d.exists() or s.read_bytes() != d.read_bytes()]
 
 
+def digest(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def installed_record():
+    try:
+        return json.loads((PRIVATE / ".cache" / "installed.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def record_installed():
+    """Note each copy that is the kit's current version, so it is still known as the
+    kit's own when the commit it came from is amended or was never made."""
+    record = installed_record()
+    for src, dst in COPIES:
+        source, installed = FRAMEWORK / src, PRIVATE / dst
+        if src.startswith("scripts/") and installed.is_file() and digest(source) == digest(installed):
+            record[dst] = digest(installed)
+    out = PRIVATE / ".cache" / "installed.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(record, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+
+
+def script_state():
+    """-> (old, edited): installed scripts --update would refresh, and ones holding the owner's changes."""
+    old, edited = [], []
+    for source, installed in outdated_scripts():
+        ours = not installed.exists() or shipped_before(source, installed)
+        (old if ours else edited).append((source, installed))
+    return old, edited
+
+
 def shipped_before(source, installed):
-    """Was this exact file ever the kit's own version? No git or no history means no."""
+    """Did this exact file come from the kit? With no record and no git history, no."""
+    if installed_record().get(installed.relative_to(PRIVATE).as_posix()) == digest(installed):
+        return True
+
     def git(*args):
         r = subprocess.run(["git", *args], cwd=REPO, capture_output=True, text=True)
         return r.stdout if r.returncode == 0 else ""
@@ -249,19 +288,19 @@ def shipped_before(source, installed):
 def update():
     if not PRIVATE.is_dir():
         sys.exit("private/ does not exist yet; run bootstrap.py to create it")
-    kept = 0
-    for source, installed in outdated_scripts():
+    old, edited = script_state()
+    for source, installed in edited:
         name = installed.relative_to(REPO).as_posix()
-        if installed.exists() and not shipped_before(source, installed):
-            kept += 1
-            print(f"  LEFT ALONE: {name} is not a version this kit shipped, so it may hold your changes.\n"
-                  f"      Compare:  git diff --no-index {name} {source.relative_to(REPO).as_posix()}\n"
-                  "      To take the kit's version, move yours out of the way and run this again.")
-            continue
+        print(f"  LEFT ALONE: {name} is not a version this kit shipped, so it may hold your changes.\n"
+              f"      Compare:  git diff --no-index {name} {source.relative_to(REPO).as_posix()}\n"
+              "      To take the kit's version, move yours out of the way and run this again.")
+    for source, installed in old:
         verb = "updated" if installed.exists() else "installed"
         installed.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source, installed)
-        print(f"  {verb}: {name}")
+        print(f"  {verb}: {installed.relative_to(REPO).as_posix()}")
+    record_installed()
+    kept = len(edited)
     print("  installed scripts: " + (f"{kept} left alone, the rest current" if kept else "all current"))
     return 1 if kept else 0
 
@@ -307,6 +346,7 @@ def main():
             print(f"  created:       private/{dst}")
             made += 1
 
+    record_installed()
     for rel, text in SEEDS.items():
         dest = PRIVATE / rel
         if dest.exists():
