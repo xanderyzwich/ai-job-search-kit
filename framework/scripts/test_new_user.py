@@ -42,7 +42,8 @@ class NewUser(unittest.TestCase):
 
     def without(self, *packages):
         """An environment in which these packages cannot be imported."""
-        d = Path(self.tmp.name) / "blocked"
+        # One folder per set: Python reuses a cached module whose size and second match.
+        d = Path(self.tmp.name) / ("blocked-" + "-".join(packages))
         d.mkdir(exist_ok=True)
         (d / "sitecustomize.py").write_text(
             "import sys\nclass B:\n    def find_spec(self, name, path=None, target=None):\n"
