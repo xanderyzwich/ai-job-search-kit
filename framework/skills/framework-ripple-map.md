@@ -170,6 +170,8 @@
   deleting the mirror to adding an obligation** — a count or a list in an
   always-loaded file is drift waiting to happen, so describe what the
   generated view contains, never how many things are in it.
+- **A Python package a script imports, or the oldest Python it runs on** → `requirements.txt` · `check_environment` and `MIN_PYTHON` in `framework/scripts/bootstrap.py` · "What you need first" in QUICKSTART · a message instead of a traceback in the script that needs it (`test_new_user.py`).
+- **What a new user meets on the first day** (bootstrap, the seeds, a template, `open` or `close`) → `test_new_user.py`, which runs that day in a fresh copy of the public half. A developed instance hides these faults.
 - **A template** → bootstrap.py's COPIES list · QUICKSTART · its line in
   framework/README.md's templates entry — the README is how an
   always-loaded private map discovers new templates without being edited,
@@ -217,7 +219,7 @@
   framework copy, re-copy the private one, and fidelity-gate the render
   byte-for-byte before trusting it) · the template `resume_content.yml` ·
   CONTRACT's `resume_content.yml` row · the resume-strategy skill (framework
-  `resume-lane-strategy.md` and the private `resume_strategy.md`) · the
+  `resume-lane-strategy.md` and the instance's own, where it has one) · the
   match/gap step in `search-apply-ritual.md`, which reads the ledger. The
   ledger is a match/gap source of truth as well as a render input, so a shape
   change ripples into both the renderer and the vetting rule.

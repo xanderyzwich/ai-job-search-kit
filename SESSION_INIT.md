@@ -34,10 +34,12 @@ Before anything else, check whether `private/skills/session_init.md` exists.
   the generic checklist below. Follow it instead.
 - **If it doesn't exist**, there's no private instance set up yet — this is a
   fresh clone, and setting one up is your first task, before anything else.
-  Read `QUICKSTART.md` (or run `framework/scripts/bootstrap.py`), which
+  Run `python3 framework/scripts/bootstrap.py` (`QUICKSTART.md` explains it).
+  It checks the machine first; if it stops, give the user the command it
+  prints and wait, rather than installing anything unasked. It then
   generates `private/skills/session_init.md` from
-  `framework/templates/session_init.md`. Then personalize that generated file
-  — your directory map, where your state lives, your tool notes. From the next
+  `framework/templates/session_init.md` and writes the remaining setup steps
+  into `private/data/open_threads.md`. Go through those with the user. From the next
   session on it supersedes this generic checklist permanently; you won't run
   the steps below again. Until it exists, the generic checklist below is the
   fallback and assumes `private/` has at least been scaffolded.
@@ -55,6 +57,7 @@ ai-job-search-kit/
 ├── CHANGELOG.md           — the framework's public history
 ├── SESSION_INIT.md        — this file (generic, public)
 ├── QUICKSTART.md          — step-by-step setup for a fresh clone
+├── requirements.txt       — the two Python packages the scripts need
 ├── LICENSE                — MIT
 ├── .gitignore             — excludes private/ (which holds private/temp/, run/ and
 │                           .cache/) and output/; a repo-ROOT temp/ is deliberately

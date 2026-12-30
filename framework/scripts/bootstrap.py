@@ -6,21 +6,30 @@ place, seeds the empty state files, and initializes private/ as its own git
 repository. Safe to re-run: existing files are never overwritten.
 
 Run from anywhere inside the framework repo:
-  python3 framework/scripts/bootstrap.py
+  python3 framework/scripts/bootstrap.py            check this machine, then set up
+  python3 framework/scripts/bootstrap.py --check    check only; writes nothing
+
+THE CHECK COMES FIRST. A missing Python version, git or PyYAML stops the run
+before anything is created, with the command that fixes it. It never installs
+anything itself. Once private/ exists, --check also lists the files still
+holding their template, which is the setup left to do.
 
 What it does NOT do: fill in profile.yml, generate experience_summary.md
 (that's an adversarial interview, not a form — see
 framework/skills/verified-experience-interview.md), or decide your lanes.
 It prints those next steps when it finishes.
 """
+import importlib
 import shutil
 import subprocess
 import sys
+from datetime import date
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent.parent
 FRAMEWORK = REPO / "framework"
 PRIVATE = REPO / "private"
+MIN_PYTHON = (3, 10)
 
 DIRS = [
     # private skills/boards and skills/ats start EMPTY on purpose: the
@@ -76,6 +85,7 @@ COPIES = [  # (source relative to framework/, destination relative to private/)
     ("templates/experience_summary.md", "experience_summary.md"),
     ("templates/tracker_schema.csv", "job_tracker.csv"),
     ("templates/session_init.md", "skills/session_init.md"),
+    ("templates/private_CLAUDE.md", "CLAUDE.md"),
     # skill_surface.md is NOT copied: it is a shape to create FROM, on demand,
     # not a file every instance must start with.
     ("templates/resume_content.yml", "resume/resume_content.yml"),
@@ -112,7 +122,20 @@ SEEDS = {
         " start. Overwritten (not appended to) at every session close:"
         " what's open, what's due, who's owed a follow-up — and nothing"
         " else. History lives in session_log.md; this file is only ever"
-        " the current state.\n",
+        " the current state.\n\n"
+        "## Setting up\n\n"
+        "`python3 framework/scripts/bootstrap.py --check` says which of these are"
+        " left. Delete each line when it is done, and this section at the end.\n\n"
+        "- [ ] `profile.yml`: the assistant asks for each blank field; the owner"
+        " answers.\n"
+        "- [ ] `experience_summary.md`: the claim-by-claim interview"
+        " (`framework/skills/verified-experience-interview.md`). Takes more than"
+        " one sitting.\n"
+        "- [ ] `resume/resume_content.yml`: built only from the finished"
+        " experience summary, then `python3 private/resume/build_resume.py`.\n"
+        "- [ ] `skills/session_init.md`: the tool notes for this machine.\n"
+        "- [ ] Choose the first job board"
+        " (`framework/skills/board-evaluation.md`).\n",
     "data/pending_outreach.md":
         "# Pending Outreach Queue\n\n> State only: connection requests"
         " sent, messages queued for acceptance, threads awaiting a reply."
@@ -122,13 +145,105 @@ SEEDS = {
         "# daily_log.py open/status warn when cadence_days has elapsed;\n"
         "# stamp with: daily_log.py ritual <name>."
         " cadence_days null = on demand.\n"
-        "weekly_review:\n  cadence_days: 7\n  last_run: null\n"
+        "weekly_review:\n  cadence_days: 7\n  anchor: friday\n"
+        f"  last_run: '{date.today().isoformat()}'\n"
         "  note: funnel report + staleness sweeps — see the"
         " search-apply-ritual skill\n",
 }
 
 
+def install_command():
+    """The command that installs the packages on this machine."""
+    in_venv = sys.prefix != sys.base_prefix
+    if Path("/etc/debian_version").exists() and not in_venv:
+        return "sudo apt install python3-yaml python3-docx"     # pip is refused there (PEP 668)
+    return f"{sys.executable} -m pip install -r {REPO / 'requirements.txt'}"
+
+
+def importable(module):
+    try:
+        importlib.import_module(module)
+        return True
+    except ImportError:
+        return False
+
+
+def check_environment():
+    """-> (blocking, advisory): what is wrong with this machine, each with its fix."""
+    blocking, advisory = [], []
+    if sys.version_info < MIN_PYTHON:
+        blocking.append(f"Python {MIN_PYTHON[0]}.{MIN_PYTHON[1]} or newer is needed; this is "
+                        f"{sys.version_info[0]}.{sys.version_info[1]}. Install a newer one from python.org"
+                        " or your package manager.")
+    if not shutil.which("git"):
+        blocking.append("git is not installed. Every day's work is saved as a git commit. "
+                        "Install it: https://git-scm.com/downloads")
+    elif subprocess.run(["git", "var", "GIT_COMMITTER_IDENT"], cwd=REPO, capture_output=True).returncode:
+        advisory.append("git does not know who you are, so the daily commit will fail. Set both:\n"
+                        '      git config --global user.name "Your Name"\n'
+                        '      git config --global user.email "you@example.com"')
+    if not importable("yaml"):
+        blocking.append(f"PyYAML is not installed. Every session needs it. Run:\n      {install_command()}")
+    if not importable("docx"):
+        advisory.append("python-docx is not installed. The resume builder needs it. Run:\n"
+                        f"      {install_command()}")
+    return blocking, advisory
+
+
+def setup_left():
+    """-> the files whose content is still the template's, or whose needed fields are blank."""
+    left = []
+    for src, dst in COPIES:
+        if src.startswith("scripts/") or dst in ("job_tracker.csv", "CLAUDE.md", "profile.yml"):
+            continue
+        mine = PRIVATE / dst
+        if not mine.exists():
+            left.append(f"private/{dst} is missing; run bootstrap.py again")
+        elif mine.read_bytes() == (FRAMEWORK / src).read_bytes():
+            left.append(f"private/{dst} is still the blank template")
+    profile = PRIVATE / "profile.yml"
+    if not profile.exists():
+        return ["private/profile.yml is missing; run bootstrap.py again"] + left
+    import yaml
+    try:
+        data = yaml.safe_load(profile.read_text(encoding="utf-8")) or {}
+    except yaml.YAMLError as e:
+        return [f"private/profile.yml does not parse: {str(e).splitlines()[0]}"] + left
+    for key in ("identity.name", "identity.email", "identity.location", "constraints.remote",
+                "constraints.base_salary_floor_usd", "role_criteria.seniority", "role_criteria.domain"):
+        section, name = key.split(".")
+        if not (data.get(section) or {}).get(name):
+            left.append(f"private/profile.yml: {key} is blank")
+    return left
+
+
+def report_environment():
+    """Print the machine check. -> True when setup can go on."""
+    blocking, advisory = check_environment()
+    for item in blocking:
+        print(f"  NEEDED:   {item}")
+    for item in advisory:
+        print(f"  advised:  {item}")
+    if not blocking and not advisory:
+        print("  machine check: Python, git and both packages are ready")
+    return not blocking
+
+
+def check():
+    ok = report_environment()
+    if not PRIVATE.is_dir():
+        print("  private/ does not exist yet; run bootstrap.py to create it")
+    elif ok:
+        left = setup_left()
+        for item in left:
+            print(f"  to do:    {item}")
+        print(f"  setup: {len(left)} item(s) left" if left else "  setup: complete")
+    return 0 if ok else 1
+
+
 def main():
+    if not report_environment():
+        sys.exit("\nNothing was created. Fix what is NEEDED above, then run this again.")
     made = skipped = 0
     for d in DIRS:
         (PRIVATE / d).mkdir(parents=True, exist_ok=True)
@@ -163,17 +278,17 @@ def main():
 
     print(f"\nBootstrap complete: {made} created, {skipped} left alone.")
     print("""
-Next steps (QUICKSTART.md has the detail):
-  3. Fill in private/profile.yml — every field is a fact about you.
-  4. Generate private/experience_summary.md via the adversarial interview —
-     load framework/skills/verified-experience-interview.md for the method.
-  5. Fill in skills as you need them, not as a batch.
-  6. Personalize private/skills/session_init.md — it starts as the generic
-     template; fill in your directory map, where your state lives, tool notes.
-  7. Point an assistant at the repo root; SESSION_INIT.md does the rest.""")
+Next: open your assistant in this folder and say "help me finish setting up".
+The steps are already listed in private/data/open_threads.md, which it reads
+first. QUICKSTART.md has the same steps in detail. To see what is left:
+  python3 framework/scripts/bootstrap.py --check""")
 
 
 if __name__ == "__main__":
     if not FRAMEWORK.is_dir():
         sys.exit("Run this from inside the framework repository.")
+    if sys.argv[1:] == ["--check"]:
+        sys.exit(check())
+    if sys.argv[1:]:
+        sys.exit("usage: bootstrap.py [--check]")
     main()

@@ -35,7 +35,7 @@ No personal data lives anywhere in `framework/`.
   its own smaller boards privately in the same shape; nothing reads that automatically (the harvester does when given `--data`).
 - **`templates/`** — the canonical shape of every file type that has one
   (company brief, profile, experience summary, tracker schema, resume
-  content, session init, feedback, and the per-surface skill shape used for
+  content, session init, the private `CLAUDE.md`, feedback, and the per-surface skill shape used for
   one-file-per-board and one-file-per-ATS-vendor). State files (session log, open threads)
   start empty; generated views come from `scripts/`. **Rule: before creating any new file, check
   here — if a template exists, the file is created from it and keeps its

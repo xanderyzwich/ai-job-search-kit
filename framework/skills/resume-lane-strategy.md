@@ -103,6 +103,6 @@ win by default.
 ## What this pattern does not decide
 
 This file describes the routing logic and the ordering principle. It does not
-contain anyone's actual lane assignments, bullet content, or resume text — see
-`private/skills/resume_strategy.md` for the filled, human-readable instance of this
+contain anyone's actual lane assignments, bullet content, or resume text — the
+instance's own resume-strategy skill, where it has one, is the filled, human-readable instance of this
 pattern applied to one person's real facts.

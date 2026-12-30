@@ -13,8 +13,8 @@ A project that asks others to follow rules has to follow them itself. Dogfood as
 ## Where the principles live (read each that exists)
 
 - `framework/skills/framework-maintenance.md`: the skill-versus-data test (a skill holds what the task needs, not what happened; history and state go to data files), method travels but research about one employer does not, the header contract.
-- The always-loaded instructions (root `CLAUDE.md`, instance `private/CLAUDE.md`) and the instance's orchestration skill (`private/skills/coordination.md`) for the working rules: how agents are prompted (name the files, never ask an agent to rediscover an index), how long work is run, what is never done without the owner.
-- **The owner's standing decisions,** which live in the instance: the settled-decisions block of `private/data/open_threads.md`, `private/profile.yml`, `private/skills/search-constraints.md`, and the lane and scoring skills. These are the rules most likely to be stated in more than one place and to drift apart.
+- The always-loaded instructions (root `CLAUDE.md`, instance `private/CLAUDE.md`) and the instance's orchestration skill, if it has one, for the working rules: how agents are prompted (name the files, never ask an agent to rediscover an index), how long work is run, what is never done without the owner.
+- **The owner's standing decisions,** which live in the instance: the settled-decisions block of `private/data/open_threads.md`, `private/profile.yml`, and the instance's constraint, lane and scoring skills where it has them. These are the rules most likely to be stated in more than one place and to drift apart.
 - `framework/templates/` for how each kind of file must be shaped.
 
 ## What to check

@@ -101,6 +101,42 @@ RITUAL_HEADER = (
     "# it runs and is committed separately at that day's `close`.\n")
 
 
+ROLES = ("user", "contributor", "admin")
+
+
+def require_yaml():
+    """Stop with an instruction, before anything is written, when PyYAML is missing."""
+    try:
+        import yaml  # noqa: F401
+    except ImportError:
+        sys.exit("PyYAML is not installed, and this tool needs it. Nothing was changed.\n"
+                 "See what is missing and the command that installs it:\n"
+                 f"  python3 {ROOT.parent / 'framework' / 'scripts' / 'bootstrap.py'} --check")
+
+
+def require_git_identity():
+    """Stop before the notes are folded when git cannot make the commit."""
+    if git("var", "GIT_COMMITTER_IDENT", check=False).returncode != 0:
+        sys.exit("git does not know who you are, so the daily commit cannot be made."
+                 " Nothing was changed. Set both, then run this again:\n"
+                 '  git config --global user.name "Your Name"\n'
+                 '  git config --global user.email "you@example.com"')
+
+
+def kit_role():
+    """`kit.role` in profile.yml: user (the default), contributor or admin.
+
+    It decides which checks on the PUBLIC half are printed. Someone running a
+    job search owes the framework's history nothing, so they never see them."""
+    try:
+        import yaml
+        data = yaml.safe_load((ROOT / "profile.yml").read_text(encoding="utf-8"))
+        role = str(((data or {}).get("kit") or {}).get("role") or "user").lower()
+    except Exception:
+        return "user"
+    return role if role in ROLES else "user"
+
+
 def load_rituals():
     if not RITUALS.exists():
         return {}
@@ -685,7 +721,7 @@ def warn_unswept_rows():
 
 
 def run_changelog_check():
-    """Advisory: did a public change ship without its CHANGELOG entry?
+    """Admin only. Advisory: did a public change ship without its CHANGELOG entry?
 
     The rule is that any change to the public framework owes an entry in the
     same commit, because the changelog is the record of WHY the framework looks
@@ -694,7 +730,7 @@ def run_changelog_check():
     random: entries got written for changes that felt large and skipped for
     fixes, which are the ones carrying the most transferable content."""
     chk = ROOT.parent / "framework" / "scripts" / "check_changelog.py"
-    if not chk.exists():
+    if kit_role() != "admin" or not chk.exists():
         return
     try:
         r = subprocess.run([sys.executable, str(chk), "10"], capture_output=True,
@@ -721,7 +757,9 @@ def run_skill_lint():
         r = subprocess.run([sys.executable, str(lint)], capture_output=True,
                            text=True, check=False)
         out = (r.stdout or "").strip()
-        if r.returncode != 0 or "warn" in out:
+        if kit_role() == "user":    # warnings are upkeep of the framework; errors are not
+            out = "\n".join(l for l in out.splitlines() if l.startswith("  ERROR"))
+        if out and (r.returncode != 0 or "warn" in out):
             print("\n" + out)
     except Exception:
         return
@@ -887,6 +925,8 @@ def run_leak_scan():
     try:
         r = subprocess.run([sys.executable, str(scan)], check=False,
                            capture_output=True, text=True)
+        if r.returncode == 0 and kit_role() == "user":
+            return    # clean, and a user is not about to publish anything
         for line in (r.stdout or "").strip().splitlines():
             if line.startswith("  !!") or "POSSIBLE LEAK" in line or "control" in line.lower():
                 print(line)
@@ -985,6 +1025,7 @@ def cmd_sweep(delete=False):
 
 
 def cmd_close(mid_day=False):
+    require_git_identity()
     warn_decoy()  # before folding — this is the last moment to rescue it
     warn_stranded_log_entries()  # same moment, same class of silent loss
     # Closing a sweep happens after applying, when moving to another board, or
@@ -1064,6 +1105,7 @@ def cmd_status():
 
 def main():
     args = sys.argv[1:]
+    require_yaml()
     if args and args[0] == "ritual":
         if len(args) != 2:
             sys.exit("usage: daily_log.py ritual <name>")

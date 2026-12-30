@@ -4,11 +4,37 @@ A step-by-step walkthrough for setting this up as your own workspace. If
 you just want to understand the system, `README.md` and `ARCHITECTURE.md`
 cover that. This document is for actually using it.
 
+## What you need first
+
+- **Python 3.10 or newer** and **git**, on Linux, macOS or Windows through WSL.
+  It has not been tested on Windows without WSL.
+- **Two Python packages**: PyYAML (every session) and python-docx (the resume
+  builder). They are listed in `requirements.txt`.
+- **An AI assistant that can read and write files and run commands in this
+  folder.** It is built and used with Claude Code. Others can read the same
+  files but do not get the hooks that keep the skill list in view. The assistant
+  has its own cost, which depends on your plan.
+- Being comfortable in a terminal. The kit was built for software roles in the
+  US, and its job boards and application questions reflect that.
+
+You don't have to check these by hand. The setup command does it first, stops
+before creating anything if something needed is missing, and prints the command
+that fixes it. To run only the check:
+
+```bash
+python3 framework/scripts/bootstrap.py --check
+```
+
 **The fast path:** steps 1 and 2 below are one command —
 
 ```bash
 python3 framework/scripts/bootstrap.py
 ```
+
+Then open your assistant in this folder and say "help me finish setting up". The
+remaining steps are already written in `private/data/open_threads.md`, which it
+reads first, so it can take you through steps 3 to 7. Once `private/` exists,
+`--check` also lists what is still blank.
 
 It creates the whole `private/` layout, copies every template and tool into
 place, seeds the empty state files, initializes `private/` as its own git
@@ -57,12 +83,10 @@ improve one, improve it there and re-copy.** Two scripts are deliberately not
 installed and run from `framework/` directly; the installed set is whatever
 `COPIES` names.
 
-There's no template for your session log or open-threads file — they start
-empty and grow with use. Create `private/data/session_log.md` with a one-line
-header, and `private/data/open_threads.md` empty, whenever you actually start
-working (or let the assistant create them during your first real session).
-`session_init.md` points to both, so they need to exist by the time anyone
-reads that pointer.
+The session log and the open-threads file have no template: the bootstrap's
+`SEEDS` list writes them. `private/data/session_log.md` starts with a header and
+grows with use. `private/data/open_threads.md` starts with the list of setup
+steps left, which goes away as you finish them.
 
 Two templates aren't copied here on purpose: `company_brief.md` and
 `feedback.md` are on-demand shapes, not setup files. Create one from its

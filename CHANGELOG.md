@@ -6,6 +6,18 @@ generally land after the pattern they describe survived real use. The
 private search data has its own repository and its own history — nothing
 from it appears here.
 
+## 2026-12-30 — A new user can set this up without the author's machine
+
+**The problem.** The kit was tried from a clean clone for the first time, as someone else would meet it. Setup finished without complaint, and then the first command of the first session crashed: two Python packages are needed, and no document or script said so. The skill check reported 41 errors on an untouched copy, and the end-of-day command showed the new user that the framework's changelog was missing entries, which is not their concern. None of this was visible from the author's own copy, where the packages and private files had been in place for months.
+
+- `bootstrap.py` checks the machine first: the Python version, git, a git identity and both packages. If something needed is missing it stops before creating anything and prints the command that fixes it. It installs nothing itself. `--check` runs only the check, and afterwards lists what is still blank. The packages are in `requirements.txt`, and `QUICKSTART.md` opens with what you need.
+- The daily tool and the resume builder name a missing package instead of crashing. Closing the day without a git identity stops before touching the notes; it used to crash at the commit.
+- The templates carry the setup. The private session file works as copied, the private folder gets its own `CLAUDE.md`, and the open-threads file starts with the setup steps, so the assistant's first session has its work listed.
+- The skill check accepts a public file naming an optional private file, if `CONTRACT.md` or the installer declares it. A path declared nowhere is still an error. A fresh copy now has 0 errors.
+- `profile.yml` has `kit.role`: `user`, `contributor` or `admin`. Only an admin sees the changelog check. A user sees errors, not upkeep warnings.
+- The seeded weekly review had no weekday, so it never ran for a new user, and every session said it had never run. It is now set to Friday.
+- `test_new_user.py` runs the whole first day in a fresh copy of the public files, with and without the packages.
+
 ## 2026-12-29 — Framework work left open has one index
 
 <!-- covers: c032e9c 1f69fcc · backfilled 2026-12-30 -->

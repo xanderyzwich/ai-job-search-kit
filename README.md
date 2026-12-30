@@ -48,6 +48,7 @@ ai-job-search-kit/
 │                           experience_summary.md
 ├── SESSION_INIT.md        — entry point; checks for and loads the private
 │                           session-init skill if one exists
+├── requirements.txt       — the two Python packages the scripts need
 ├── LICENSE                — MIT
 ├── .gitignore              — excludes private/ (which holds private/temp/, run/ and
 │                            .cache/) and output/; a repo-ROOT temp/ is deliberately
@@ -188,7 +189,7 @@ how it evolved, `framework/CONTRACT.md` for the interface discipline, and
 
 ## Using this for your own search
 
-The full walkthrough is in `QUICKSTART.md`, and `framework/scripts/bootstrap.py` does the file setup in one command. The short version: read
+The full walkthrough is in `QUICKSTART.md`, starting with what you need installed. `framework/scripts/bootstrap.py` checks your machine and does the file setup in one command, and leaves a list of the remaining steps for your assistant to take you through. What it does, in short: read
 `framework/CONTRACT.md` for the file shapes, copy the templates from
 `framework/templates/` (and the tooling from `framework/scripts/`) into your
 own gitignored `private/`, fill them in, and point an assistant at the repo

@@ -48,8 +48,13 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-import yaml
-from docx import Document
+try:
+    import yaml
+    from docx import Document
+except ImportError as missing:
+    sys.exit(f"{missing.name} is not installed, and the resume builder needs PyYAML and python-docx.\n"
+             "From the kit's root folder, this shows the command that installs what is missing:\n"
+             "  python3 framework/scripts/bootstrap.py --check")
 from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_TAB_ALIGNMENT
 from docx.opc.constants import RELATIONSHIP_TYPE as RT
 from docx.oxml import OxmlElement

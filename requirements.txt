@@ -1,0 +1,4 @@
+# What the kit's scripts need beyond Python itself.
+# `python3 framework/scripts/bootstrap.py --check` says which are missing.
+PyYAML          # every session: rituals, profile
+python-docx     # the resume builder only

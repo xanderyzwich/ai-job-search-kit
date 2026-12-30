@@ -56,6 +56,7 @@ sub-agent flow every extra line is paid again by every agent that reads it.
 Exit 1 on any ERROR, 0 otherwise. Run it from the repo root; `daily_log.py
 close` runs it so the check happens at a ritual rather than on request.
 """
+import functools
 import re
 import sys
 from pathlib import Path
@@ -226,6 +227,39 @@ def _index(root):
     return paths, names
 
 
+CONTRACT_PATH = re.compile(r"`(?:private/)?((?:(?:data|skills|resume|scripts|feedback)/)?"
+                           r"[A-Za-z0-9_\-./]+\.(?:md|py|csv|yml|json))`")
+
+
+@functools.lru_cache(maxsize=None)
+def instance_files(root):
+    """-> paths, relative to private/, that an instance MAY hold: what CONTRACT.md
+    names and what bootstrap.py installs. A public file may name one of these
+    whether or not this instance has it; a path declared nowhere is still an error."""
+    declared = set()
+    contract = root / "framework" / "CONTRACT.md"
+    if contract.is_file():
+        for ref in CONTRACT_PATH.findall(contract.read_text(encoding="utf-8")):
+            if "/" in ref and not ref.startswith("framework/"):
+                declared.add(ref)
+        declared |= {r for r in re.findall(r"`private/([A-Za-z0-9_\-]+\.(?:md|csv|yml))`",
+                                           contract.read_text(encoding="utf-8"))}
+    import bootstrap
+    declared |= {dst for _, dst in bootstrap.COPIES} | set(bootstrap.SEEDS)
+    return declared
+
+
+def allowed_from_public(ref, root, declared):
+    """True for a reference to an instance file that is optional or not made yet."""
+    ref = ref[len("private/"):] if ref.startswith("private/") else ref
+    overlay = re.fullmatch(r"skills/(?:boards|ats)/([\w-]+\.md)", ref)
+    if overlay:     # an overlay is optional; the public skill it overlays is not
+        return any((root / "framework/skills" / d / overlay.group(1)).is_file() for d in ("boards", "ats"))
+    if "/" in ref:
+        return ref in declared
+    return ref in {d.rsplit("/", 1)[-1] for d in declared}
+
+
 def check_refs(path, root, index):
     """-> [error] for every backticked file reference that resolves to nothing.
 
@@ -244,6 +278,10 @@ def check_refs(path, root, index):
     absent, abs_errors = absent_refs(text, root)
     bad += abs_errors
     annotated = annotated | absent
+    rel = path.relative_to(root)
+    # private/data/README.md is generated from CONTRACT.md's own words
+    public = rel.parts[0] != "private" or rel.as_posix() == "private/data/README.md"
+    declared = instance_files(root) if public else set()
     # `[`old/path.md`](new/path.md)` -- the backticked text is DISPLAY, showing
     # where a file used to live; only the target is a reference. Matching the
     # text would flag every deliberately-preserved historical pointer.
@@ -269,6 +307,8 @@ def check_refs(path, root, index):
             continue
         if "/" not in ref and ref in names:
             continue        # bare basename, and such a file exists: prose
+        if public and allowed_from_public(ref, root, declared):
+            continue
         line = text[:m.start()].count("\n") + 1
         bad.append(f"line {line}: `{ref}` resolves to nothing"
                    " — a move or rename probably left it behind")
