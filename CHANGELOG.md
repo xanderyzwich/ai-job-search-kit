@@ -6,6 +6,16 @@ generally land after the pattern they describe survived real use. The
 private search data has its own repository and its own history — nothing
 from it appears here.
 
+## 2026-12-29 — Framework work left open has one index
+
+<!-- covers: c032e9c 1f69fcc · backfilled 2026-12-30 -->
+
+**The problem.** Finding out what was left of a multi-step framework plan meant re-reading the 327-line plan and checking each step against the repository. Nothing in the public half said what was open, so every return after a gap would pay that again.
+
+- `framework/BACKLOG.md` lists the work by ID, each item with a status, why it matters and where the detail lives: 8 open and 3 deferred at the start. A deferred item says what would reopen it. A closed item leaves the file and gets an entry here.
+- `CLAUDE.md` points to it, and says to check it before starting framework work.
+- Both commits went out without this entry and without the three reviews the maintenance rule asks for. The entry was missing for a day, and a trial setup from a clean clone is what showed it.
+
 ## 2026-12-29 — The eval runner sends each turn after the last one is answered
 
 **The problem.** At distance 50 the runner wrote all fifty messages to the CLI at once and graded the output afterwards. The CLI answered fewer turns than it was sent, so each of the three sessions that ran was counted as an error, and the run stopped after three in a row ($0.27 spent of a $12 cap). The test stand-in masked this because it read all its input before answering.
