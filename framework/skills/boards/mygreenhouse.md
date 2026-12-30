@@ -3,6 +3,8 @@
 **Load when:** sweeping MyGreenhouse's cross-company job search. The Greenhouse
 boards-API and embed-frontend mechanics belong to the Greenhouse ATS skill, if the instance has one.
 
+**Site terms:** none on record, which does not mean none apply. Find the current terms page of the site being read.
+
 **Overlay:** if the instance has `skills/boards/mygreenhouse.md`, read it too — it holds that search's filters, verdicts (for example "do not sweep") and results.
 
 Addressed BY NAME, not by routing. Apply/form-filling notes are out of scope here.

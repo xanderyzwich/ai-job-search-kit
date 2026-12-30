@@ -2,6 +2,8 @@
 
 **Load when:** evaluating or working a passive board or reverse-recruiting marketplace (background lead generators).
 
+**Site terms:** none on record, which does not mean none apply. Find the current terms page of the site being read.
+
 **Overlay:** if the instance has `skills/boards/passive-boards.md`, read it too — it holds that search's filters, verdicts (for example "do not sweep") and results.
 
 Addressed BY NAME (`framework/skills/boards/passive-boards.md`), not by routing. Mechanics of these surfaces only.

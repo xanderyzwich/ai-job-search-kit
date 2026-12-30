@@ -2,6 +2,8 @@
 
 **Load when:** sweeping LinkedIn — classic search filters, the guest JD API, a geo-scoped metro pass, or reading profiles and people search.
 
+**Site terms:** check the current ones before reading this site with any tool: https://www.linkedin.com/legal/user-agreement (the "Don'ts") and https://www.linkedin.com/help/linkedin/answer/a1341387
+
 **Overlay:** if the instance has `skills/boards/linkedin.md`, read it too — it holds that search's filters, verdicts (for example "do not sweep") and results.
 
 **Addressed BY NAME** (`skills/boards/linkedin.md`), not by routing. Shared sweep rules live in the board-strategy skill, if the instance has one; this file carries only what is specific to this surface. Which filters, keywords and locations a given search uses come from the instance's profile and private overlay, not from here.

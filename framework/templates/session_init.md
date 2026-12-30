@@ -29,8 +29,14 @@ and `data/session_log.md`.
    or a preference the owner has not given.
 5. Read `experience_summary.md` if the task writes anything about the owner,
    and `job_tracker.csv` if it touches applications.
-6. Load only the `framework/skills/` files the task needs.
-7. Say what is open and due, then wait for the owner to choose.
+6. Read `framework/README.md`, the index of the shared half: templates, skills
+   and scripts. Then load only the `framework/skills/` files the task needs.
+7. **Before you first read a job site with any tool in a session**, a single
+   posting or profile included, tell the owner it may restrict automated tools
+   and that the account at risk is theirs, and give them its current terms: the
+   `**Site terms:**` line in `framework/skills/boards/<site>.md`, or the page
+   you find. Then let them choose.
+8. Say what is open and due, then wait for the owner to choose.
 
 ## Directory map
 

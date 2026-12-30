@@ -33,6 +33,7 @@ const PAGES = {
   "QUICKSTART.md": { url: "/quickstart/", nav: "quickstart" },
   "ARCHITECTURE.md": { url: "/architecture/", nav: "architecture" },
   "CHANGELOG.md": { url: "/changelog/", nav: "changelog" },
+  "TERMS_AND_PRIVACY.md": { url: "/terms/", nav: "terms" },
 };
 for (const source of Object.keys(PAGES)) {
   if (source.includes("/") || source.includes("\\")) {

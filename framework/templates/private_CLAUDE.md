@@ -14,9 +14,9 @@ Scope and git rules for any session working in this job search. The manual is
   `git checkout -- <path>`.
 - **Nothing personal goes in the public half**: no salary figure, employer,
   person or contact detail under `framework/` or in the root documents.
-- **The owner reviews and submits every application**, and chooses which roles
-  to apply to.
+- **The owner reviews and submits every application**, chooses which roles to
+  apply to, and approves every message before it is sent.
 - **Scratch goes in `private/temp/`**, never in a `temp/` at the kit's root.
 
-These rules win over a `CLAUDE.md` from any parent folder, which belongs to
-other work.
+The kit's own `CLAUDE.md`, one level up, applies here too. These rules win over
+a `CLAUDE.md` from any folder above the kit, which belongs to other work.

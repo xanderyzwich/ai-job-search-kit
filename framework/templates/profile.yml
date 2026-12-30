@@ -24,9 +24,9 @@ identity:
   address: ""                       # optional, only fill in if a form actually needs a street address
 
 application_defaults:
-  authorized_to_work_us: true
-  requires_sponsorship: false
-  work_authorization_type: "example" # exact ATS dropdown option, e.g. "US Citizen"
+  authorized_to_work_us:             # true or false. Yours to answer; left blank on purpose
+  requires_sponsorship:              # true or false
+  work_authorization_type: ""        # exact ATS dropdown option, e.g. "US Citizen"
   desired_salary_usd: 0              # what to type into a "desired salary" field, if asked
   salary_ask_rule: ""                # optional: how to derive the salary-ask number from a posted range
   salary_ask_divergence: ""          # optional: what to record when the number entered differs from the rule
@@ -44,7 +44,7 @@ application_defaults:
     employer_two: ""
 
 constraints:
-  remote: "fully remote only"       # or "hybrid ok," "open to relocation," etc — say what's actually true
+  remote: ""                        # e.g. "fully remote only", "hybrid ok", "open to relocation" — say what's actually true
   relocation: ""                    # optional: relocation policy in prose, including exceptions
   base_salary_floor_usd: 0
   target_salary_band_usd: ""        # optional: preferred band above the floor, "low-high"

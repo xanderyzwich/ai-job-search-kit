@@ -53,6 +53,10 @@ best filters:
    using — for metadata the original lacks — but it must not be counted as new
    reach, and applications generally belong on the source instead.
 
+**Before opening the board with any tool, find its current terms page, tell the
+owner whether it restricts automated tools, and give them the link.** The link
+goes in the board file's `**Site terms:**` line; the wording of the terms does not.
+
 Also capture, only because it is nearly free and expensive to rediscover: does
 searching require an account (never create one to find out), do the filters
 persist in the URL or only in session state, and does an individual posting

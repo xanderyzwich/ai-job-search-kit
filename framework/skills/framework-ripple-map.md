@@ -8,8 +8,10 @@
 
 ## The ripple map: when X changes, also touch Y
 
+**A CHANGELOG entry named in any row is the admin's to write.** A contributor describes the problem in the pull request instead (`CONTRIBUTING.md`).
+
 - **A new file or folder at the root of `private/data/`** → a CONTRACT row (the generated `data/README.md` flags any file that has none), the skill that governs its use pointing at it by name (a file nothing reads is never opened), a CHANGELOG entry, and a regenerated data README.
-- **The project site (`site/`): a root doc added, renamed or removed from the site, the CHANGELOG heading format changed, or a public top-level folder added** → `PAGES` in `site/eleventy.config.js` (the one list of pages; it refuses any path that is not a root-level file) · the `paths:` list in `.github/workflows/site.yml`, which repeats it so a push to one of those files redeploys · the "README, QUICKSTART, ARCHITECTURE and CHANGELOG" wording of the `site/` line in the README and SESSION_INIT trees. The site parses CHANGELOG headings as `## YYYY-MM-DD — title` (`lastChange` and `foldChangelog` in the config): a change to that heading form is a change there too, and an entry's id comes from its heading, so editing a published heading breaks links to it. A new public top-level folder also goes into `PUBLIC_TRACKED` in `framework/scripts/leak_scan.py` and the `PUBLIC` pattern of `framework/scripts/check_changelog.py`, or neither guard sees it. `CHANGELOG.md` is published on the site but skipped by the leak scan (`SKIP`), so a figure or name typed into an entry is guarded only by the writer.
+- **The project site (`site/`): a root doc added, renamed or removed from the site, the CHANGELOG heading format changed, or a public top-level folder added** → `PAGES` in `site/eleventy.config.js` (the one list of pages; it refuses any path that is not a root-level file) · the `paths:` list in `.github/workflows/site.yml`, which repeats it so a push to one of those files redeploys · the "README, QUICKSTART, ARCHITECTURE, CHANGELOG and TERMS" wording of the `site/` line in the README and SESSION_INIT trees. The site parses CHANGELOG headings as `## YYYY-MM-DD — title` (`lastChange` and `foldChangelog` in the config): a change to that heading form is a change there too, and an entry's id comes from its heading, so editing a published heading breaks links to it. A new public top-level folder also goes into `PUBLIC_TRACKED` in `framework/scripts/leak_scan.py` and the `PUBLIC` pattern of `framework/scripts/check_changelog.py`, or neither guard sees it. `CHANGELOG.md` is published on the site but skipped by the leak scan (`SKIP`), so a figure or name typed into an entry is guarded only by the writer.
 - **The site's sitemap: `site/scripts/sitemap.cjs` or `sitemap.test.cjs` changed, the sitemap's file name or place changed, or the site workflow's checkout changed** → the two files are copies of a utility shared with the owner's other sites, kept byte-identical: the source is `scripts/sitemap.cjs` and `scripts/sitemap.test.cjs` in the owner's main-site repository (its header names the sites that share it), so a change is made there and copied here, never made here first. The build writes `site/_site/sitemap.xml`, an address the main site's sitemap index names, so the file is never renamed or moved. Its `<lastmod>` dates come from git, so the build job's checkout keeps `fetch-depth: 0` (in a shallow clone the utility leaves the dates out with a warning). `writeSitemap` in `site/eleventy.config.js` maps each page back to its `PAGES` source; a page added there is in the sitemap with no other change.
 - **Directory layout** (framework or the private contract) → CONTRACT's
   layout block · README tree · SESSION_INIT tree · **framework/README.md**
@@ -138,7 +140,7 @@
   commit the dogfood pass lands in: before it, the history records what was
   built; after it, the history records what was nearly built and then fixed.
 - **ANY public change — not just a new skill** → a CHANGELOG entry, in the
-  same commit. **This is the ripple most often skipped**: an audit on
+  same commit (or added by the admin when merging a contribution). **This is the ripple most often skipped**: an audit on
   2026-10-06 found nine of fourteen framework-touching commits had none, and
   the entries had to be reconstructed afterwards from the diffs. The CHANGELOG
   is the public record of WHY the framework looks like this, tied to the
@@ -170,6 +172,8 @@
   deleting the mirror to adding an obligation** — a count or a list in an
   always-loaded file is drift waiting to happen, so describe what the
   generated view contains, never how many things are in it.
+- **A role's duties, or a check a contributor must pass** → `CONTRIBUTING.md` (the definition) · "Roles" in `framework-maintenance.md` · the role rule in the root `CLAUDE.md` · `kit.role` in CONTRACT and the profile template · `kit_role` in `daily_log.py` · `run_checks.py` and `.github/workflows/checks.yml` · the pull-request form.
+- **A job site's terms link** → the `**Site terms:**` line in its board skill (what `sweep.py start` prints) · the table in `TERMS_AND_PRIVACY.md`. Links only: the wording of a site's terms is never copied here.
 - **A Python package a script imports, or the oldest Python it runs on** → `requirements.txt` · `check_environment` and `MIN_PYTHON` in `framework/scripts/bootstrap.py` · "What you need first" in QUICKSTART · a message instead of a traceback in the script that needs it (`test_new_user.py`).
 - **What a new user meets on the first day** (bootstrap, the seeds, a template, `open` or `close`) → `test_new_user.py`, which runs that day in a fresh copy of the public half. A developed instance hides these faults.
 - **A template** → bootstrap.py's COPIES list · QUICKSTART · its line in

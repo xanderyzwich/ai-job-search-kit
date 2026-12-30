@@ -49,20 +49,24 @@ ai-job-search-kit/
 ├── SESSION_INIT.md        — entry point; checks for and loads the private
 │                           session-init skill if one exists
 ├── requirements.txt       — the two Python packages the scripts need
+├── TERMS_AND_PRIVACY.md   — job sites' terms, where your data goes, no warranty
+├── CONTRIBUTING.md        — the three roles, and how to propose a change
 ├── LICENSE                — MIT
 ├── .gitignore              — excludes private/ (which holds private/temp/, run/ and
 │                            .cache/) and output/; a repo-ROOT temp/ is deliberately
 │                            NOT ignored, so a misplaced scratch file shows in git status
 ├── site/                  — the project site (Eleventy): renders README, QUICKSTART,
-│                           ARCHITECTURE and CHANGELOG as-is, reading those four files
+│                           ARCHITECTURE, CHANGELOG and TERMS as-is, reading those files
 │                           by name and nothing else (never private/ or output/)
 ├── .claude/settings.json  — hooks that put the skill routing back into context
-├── .github/workflows/     — builds site/ and deploys it to GitHub Pages
+├── .github/               — builds and deploys site/, runs the checks on pull
+│                           requests, and holds the issue and pull-request forms
 │
 ├── framework/              — the reusable system (tracked in git, no personal data)
 │   ├── README.md             the public half's index — read at session start;
 │   │                          routes to skills, templates, and scripts
 │   ├── CONTRACT.md           the exact file contract private/ must satisfy
+│   ├── BACKLOG.md            framework work still open
 │   ├── skills/                small, focused methodology files covering the
 │   │                          whole pipeline — search, applying, outreach,
 │   │                          writing, continuity, and maintaining the
@@ -86,8 +90,8 @@ ai-job-search-kit/
 │   └── templates/              starter versions of the files that have a
 │                              canonical shape (profile, experience summary,
 │                              tracker schema, resume content, session init,
-│                              company brief, feedback); state files start
-│                              empty and generated views come from the scripts
+│                              company brief, feedback, private CLAUDE.md); state
+│                              files are seeded and views come from the scripts
 │
 ├── private/                — the user's actual data (its own gitignored repo)
 │   └── (see framework/CONTRACT.md — never committed to this repo. Canonical
@@ -189,6 +193,10 @@ how it evolved, `framework/CONTRACT.md` for the interface discipline, and
 
 ## Using this for your own search
 
+**Read [TERMS_AND_PRIVACY.md](TERMS_AND_PRIVACY.md) first.** Many job sites restrict
+automated tools and can restrict your account, and what your assistant reads goes
+to the company that runs it.
+
 The full walkthrough is in `QUICKSTART.md`, starting with what you need installed. `framework/scripts/bootstrap.py` checks your machine and does the file setup in one command, and leaves a list of the remaining steps for your assistant to take you through. What it does, in short: read
 `framework/CONTRACT.md` for the file shapes, copy the templates from
 `framework/templates/` (and the tooling from `framework/scripts/`) into your
@@ -238,6 +246,15 @@ fixed. The drift-prevention rules, the generated-views rule, and the data
 layer all exist because the failure they prevent happened at least once in
 practice. Current state and what's still soft: see `ARCHITECTURE.md`,
 "Known limitations."
+
+---
+
+## Contributing
+
+Reports of what went wrong in your own search are the most useful thing you can
+send. [CONTRIBUTING.md](CONTRIBUTING.md) has the path for a change, and the rule
+that matters most: nothing personal goes in an issue or a pull request. Running
+your own search asks nothing of you here.
 
 ---
 

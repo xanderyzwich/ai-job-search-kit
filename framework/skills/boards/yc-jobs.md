@@ -2,6 +2,8 @@
 
 **Load when:** sweeping YC Jobs / Work at a Startup.
 
+**Site terms:** none on record, which does not mean none apply. Find the current terms page of the site being read.
+
 **Overlay:** if the instance has `skills/boards/yc-jobs.md`, read it too — it holds that search's filters, verdicts (for example "do not sweep") and results.
 
 Addressed BY NAME (`framework/skills/boards/yc-jobs.md`), not by routing. Mechanics of this one surface only.

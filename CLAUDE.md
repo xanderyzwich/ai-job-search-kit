@@ -42,8 +42,12 @@ personal names — costs seconds and has caught a real leak.
 ## Start here, every session
 
 ```bash
-cd private && python3 scripts/daily_log.py open
+python3 private/scripts/daily_log.py open
 ```
+
+Run it from the kit's root. **No `private/` yet?** To run a job search, read
+`SESSION_INIT.md`, which sets it up. To work on the kit for everyone, skip the
+setup and follow `CONTRIBUTING.md`.
 
 That one command creates the day's working file, prints anything waiting (an
 open cross-harness handoff, a sweep left open, the count of scored roles never
@@ -90,6 +94,8 @@ grep -rA2 --include='*.md' '^\*\*Load when' framework/skills private/skills
 | what to touch when changing the framework itself | `framework/skills/framework-maintenance.md` |
 | framework work still open, blocked or deferred (check before starting, and update when an item closes) | `framework/BACKLOG.md` |
 | why it is built this way | `README.md`, `ARCHITECTURE.md` |
+| job sites' terms, privacy, liability | `TERMS_AND_PRIVACY.md` |
+| changing the kit for everyone: the roles and the pull-request path | `CONTRIBUTING.md` |
 
 ---
 
@@ -106,14 +112,27 @@ assume such a file exists; usually none does.
   daily-log tool makes or amends one commit per day and every checkpoint is a
   `git checkout --` recovery point. A rule from elsewhere that forbids
   committing would disable recovery entirely; it does not apply here.
-- **Both repos stay on `main`.** No branching, no checkouts.
+- **Both repos stay on `main`.** No branching, no checkouts. The exception is a
+  contributor's own fork, where the work goes on a branch (`CONTRIBUTING.md`),
+  and an admin checking out a pull request after reading its diff.
+- **Before you first read a job site with any tool in a session, tell the user**
+  that the site may restrict automated tools, that the account at risk is
+  theirs, and where its current terms are. Then let them choose. The link is the
+  `**Site terms:**` line in `framework/skills/boards/<site>.md`; if there is
+  none, find the page. This covers profiles and single postings, not only sweeps. A sweep
+  of many employers' own boards is one notice for the run
+  (`framework/skills/ats-board-sweep.md`).
 - **If you clobber a file, recover it from git. Never reconstruct it from
   memory.** `git show <commit>:<path>` or `git checkout -- <path>`. Only work
   since the last checkpoint is unrecoverable.
-- **Never submit an application without the owner reviewing it first**, and
+- **Never submit an application or send a message without the owner reviewing
+  it first**, and
   never choose which roles to apply to unilaterally — present the list and let
   them pick.
-- **After any change to the framework, a skill, or how a data file is used,
+- **Upkeep of the public half depends on `kit.role` in `private/profile.yml`**
+  (absent means `user`). A user owes it nothing: no changelog entry, no reviews.
+  A contributor follows `CONTRIBUTING.md`. The next rule is for an admin.
+- **Admin: after any change to the framework, a skill, or how a data file is used,
   run the three review agents** (standards, ripple, dogfood) in parallel, per
   `framework/skills/framework-audits.md`, and fix what they confirm in the same
   batch: commit first, then review, then amend the fixes in (unpushed only).

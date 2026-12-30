@@ -6,13 +6,23 @@ generally land after the pattern they describe survived real use. The
 private search data has its own repository and its own history — nothing
 from it appears here.
 
+## 2026-12-30 — Site terms, privacy, liability, and a way to contribute
+
+**The problem.** The kit explained how to read LinkedIn, down to the address of a profile's work history, and nowhere said that LinkedIn restricts automated tools and can restrict the account. For someone looking for work, that account is hard to replace. It also said nothing about where a resume and a salary floor go once an assistant reads them, or who is responsible for what gets sent. And although the repository is public, it had no path for anyone else's change: the only upkeep rules were the owner's, written as if every reader owed them.
+
+- `TERMS_AND_PRIVACY.md` covers all three in plain words, linked from the README and the quickstart, published on the site, and shown in short when setup finishes. When an assistant runs the setup, its first step is to show the notice itself, since the user may never see that output. Nobody has to type yes: the owner chose a notice over a gate.
+- **It links to each site's current terms and does not quote them.** The first draft summarised the clauses. The owner pointed out that a copy would go out of date and that people should see what the terms say now.
+- **The assistant has to say it, not only the documents.** Each board file has a `Site terms` line, `sweep.py start` prints it with an instruction to tell the user, the root `CLAUDE.md` extends that to profiles and single postings, and the skill check fails a board file without the line. Four board files have links. The other eight say that nothing is on record, which is not the same as cleared.
+- `CONTRIBUTING.md` defines three roles. A user owes the framework nothing. A contributor passes the checks and describes the problem. An admin writes the changelog entry, runs the three reviews and merges. One "maintainer" switch was considered and dropped, because it left contributors undefined.
+- `run_checks.py` runs every Python test, the skill check and the personal-data scan. GitHub runs the same command on each pull request. The copy there has no private folder, so it cannot recognise a name; the contributor's own run and the reviewer have to.
+
 ## 2026-12-30 — A new user can set this up without the author's machine
 
 **The problem.** The kit was tried from a clean clone for the first time, as someone else would meet it. Setup finished without complaint, and then the first command of the first session crashed: two Python packages are needed, and no document or script said so. The skill check reported 41 errors on an untouched copy, and the end-of-day command showed the new user that the framework's changelog was missing entries, which is not their concern. None of this was visible from the author's own copy, where the packages and private files had been in place for months.
 
 - `bootstrap.py` checks the machine first: the Python version, git, a git identity and both packages. If something needed is missing it stops before creating anything and prints the command that fixes it. It installs nothing itself. `--check` runs only the check, and afterwards lists what is still blank. The packages are in `requirements.txt`, and `QUICKSTART.md` opens with what you need.
 - The daily tool and the resume builder name a missing package instead of crashing. Closing the day without a git identity stops before touching the notes; it used to crash at the commit.
-- The templates carry the setup. The private session file works as copied, the private folder gets its own `CLAUDE.md`, and the open-threads file starts with the setup steps, so the assistant's first session has its work listed.
+- The templates carry the setup. The private session file works as copied, the private folder gets its own `CLAUDE.md`, and the open-threads file starts with the setup steps, so the assistant's first session has its work listed. The owner chose this over shipping an invented candidate as a worked example. The profile no longer comes with answers filled in: it used to say remote only, authorized to work in the US and no sponsorship needed.
 - The skill check accepts a public file naming an optional private file, if `CONTRACT.md` or the installer declares it. A path declared nowhere is still an error. A fresh copy now has 0 errors.
 - `profile.yml` has `kit.role`: `user`, `contributor` or `admin`. Only an admin sees the changelog check. A user sees errors, not upkeep warnings.
 - The seeded weekly review had no weekday, so it never ran for a new user, and every session said it had never run. It is now set to Friday.

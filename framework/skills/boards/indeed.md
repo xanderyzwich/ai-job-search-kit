@@ -2,6 +2,8 @@
 
 **Load when:** sweeping Indeed.
 
+**Site terms:** check the current ones before reading this site with any tool: https://www.indeed.com/legal?hl=en ("Site Rules")
+
 **Overlay:** if the instance has `skills/boards/indeed.md`, read it too — it holds that search's filters, verdicts (for example "do not sweep") and results.
 
 Addressed BY NAME (`framework/skills/boards/indeed.md`), not by routing. Mechanics of this one surface only.

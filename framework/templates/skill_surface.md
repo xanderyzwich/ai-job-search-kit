@@ -4,6 +4,10 @@
 board, or applying through this vendor. One or two lines, never more than
 three.>
 
+**Site terms:** <boards only, public file only: a link to the site's CURRENT
+terms and nothing about what they say; they change. If nobody
+has checked: "none on record, which does not mean none apply." On one line.>
+
 **Addressed BY NAME** (`skills/<boards|ats>/<slug>.md`), not by routing. Which of the two
 folders an overlay sits in, and why one written before its framework skill changed folder
 may stay where it is, is stated once: `framework/CONTRACT.md`, the `skills/` entry of the

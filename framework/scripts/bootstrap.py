@@ -124,8 +124,13 @@ SEEDS = {
         " else. History lives in session_log.md; this file is only ever"
         " the current state.\n\n"
         "## Setting up\n\n"
-        "`python3 framework/scripts/bootstrap.py --check` says which of these are"
-        " left. Delete each line when it is done, and this section at the end.\n\n"
+        "`python3 framework/scripts/bootstrap.py --check` says which files are"
+        " still blank. Delete each line when it is done, and this section at the end.\n\n"
+        "- [ ] Before asking for anything personal: show the owner, in the reply"
+        " itself, that many job sites restrict automated tools and the account at"
+        " risk is theirs; that what the assistant reads goes to the company that"
+        " runs it; that an online copy of `private/` must be private; and that"
+        " there is no warranty. Link `TERMS_AND_PRIVACY.md`.\n"
         "- [ ] `profile.yml`: the assistant asks for each blank field; the owner"
         " answers.\n"
         "- [ ] `experience_summary.md`: the claim-by-claim interview"
@@ -210,9 +215,11 @@ def setup_left():
     except yaml.YAMLError as e:
         return [f"private/profile.yml does not parse: {str(e).splitlines()[0]}"] + left
     for key in ("identity.name", "identity.email", "identity.location", "constraints.remote",
-                "constraints.base_salary_floor_usd", "role_criteria.seniority", "role_criteria.domain"):
+                "constraints.base_salary_floor_usd", "role_criteria.seniority", "role_criteria.domain",
+                "application_defaults.authorized_to_work_us", "application_defaults.requires_sponsorship"):
         section, name = key.split(".")
-        if not (data.get(section) or {}).get(name):
+        value = (data.get(section) or {}).get(name)
+        if not value and value is not False:    # false is an answer to a yes/no field
             left.append(f"private/profile.yml: {key} is blank")
     return left
 
@@ -278,9 +285,17 @@ def main():
 
     print(f"\nBootstrap complete: {made} created, {skipped} left alone.")
     print("""
+Before you use it (TERMS_AND_PRIVACY.md has the whole of it):
+  - Many job sites restrict automated tools and can restrict your account.
+    Your assistant tells you before it reads one.
+  - What the assistant reads, your resume and salary included, goes to the
+    company that runs it. Check its privacy settings first.
+  - If you back up private/ online, that copy must be private.
+  - Check everything before you send it. There is no warranty.
+
 Next: open your assistant in this folder and say "help me finish setting up".
 The steps are already listed in private/data/open_threads.md, which it reads
-first. QUICKSTART.md has the same steps in detail. To see what is left:
+first. QUICKSTART.md explains them. To see what is left:
   python3 framework/scripts/bootstrap.py --check""")
 
 

@@ -14,7 +14,8 @@ owes; this says how to check the batch actually paid it).
 **After any change to the framework, to any skill, or to how a data file is
 used, run three read-only review agents IN PARALLEL before calling the batch
 done.** The owner calls for these after every such change; they are standing
-practice, not a favour.
+practice, not a favour. They are an admin's duty (`framework-maintenance.md`,
+"Roles"): a user never owes them, and a contributor may skip them.
 
 | agent | skill it reads (exact path) | asks |
 |---|---|---|

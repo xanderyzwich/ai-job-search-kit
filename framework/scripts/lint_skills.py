@@ -17,7 +17,10 @@ Checks, in order of how much damage they prevent:
   WARN    a board or ATS skill's `Capability — as of <date>` table is over
           CAP_STALE_DAYS old (the skills say to re-probe once per sweep)
   ERROR   a backticked file reference that resolves to nothing, unless an
-          `absent-refs` annotation says it is deliberately missing
+          `absent-refs` annotation says it is deliberately missing, or a
+          public file names an instance file that CONTRACT.md or bootstrap.py
+          declares (optional ones do not exist on a new instance)
+  ERROR   a public board skill with no `**Site terms:**` line
   ERROR   an `absent-refs` annotation naming a file that now exists
   ERROR   an agent record naming a skill or read that does not exist, using
           a key the schema does not define, writing a list other than inline,
@@ -497,6 +500,9 @@ def check(path: Path):
         else:
             warns.append(f"{len(lines)} lines (>{SIZE_WARN}) — every agent that loads this"
                          " pays for all of it; consider splitting by surface or concern")
+    if path.parts[-4:-1] == ("framework", "skills", "boards") and not any(
+            l.startswith("**Site terms:**") for l in lines):
+        errors.append("no `**Site terms:**` line — `sweep.py start` prints it so the user is told")
     if {"boards", "ats"} & set(path.parts):
         mc = CAP_DATE.search("\n".join(lines))
         if mc:

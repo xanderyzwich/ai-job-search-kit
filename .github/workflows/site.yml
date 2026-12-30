@@ -1,7 +1,7 @@
 # Builds the project site from the markdown at the repository root and
 # deploys it to GitHub Pages (https://coreydmccarty.dev/ai-job-search-kit/).
 #
-# Runs on a push to main that touches one of the four pages or site/, and by
+# Runs on a push to main that touches one of its pages or site/, and by
 # hand ("Run workflow") to redeploy. The build reads only the files named in
 # site/eleventy.config.js; nothing here reads private/ or output/, which are
 # not in this repository.
@@ -18,6 +18,7 @@ on:
       - QUICKSTART.md
       - ARCHITECTURE.md
       - CHANGELOG.md
+      - TERMS_AND_PRIVACY.md
       - site/**
       - .github/workflows/site.yml
   workflow_dispatch:

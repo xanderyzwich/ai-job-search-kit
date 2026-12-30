@@ -4,6 +4,8 @@
 Foundry platform — most of what follows is the PLATFORM's behaviour, not this
 agency's.
 
+**Site terms:** none on record, which does not mean none apply. Find the current terms page of the site being read.
+
 **Overlay:** if the instance has `skills/boards/vaco.md`, read it too — it holds that search's filters, verdicts (for example "do not sweep") and results.
 
 Addressed BY NAME. Shared sweep rules live in the board-strategy skill, if the instance has one.

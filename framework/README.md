@@ -37,7 +37,7 @@ No personal data lives anywhere in `framework/`.
   (company brief, profile, experience summary, tracker schema, resume
   content, session init, the private `CLAUDE.md`, feedback, and the per-surface skill shape used for
   one-file-per-board and one-file-per-ATS-vendor). State files (session log, open threads)
-  start empty; generated views come from `scripts/`. **Rule: before creating any new file, check
+  are seeded by `bootstrap.py`; generated views come from `scripts/`. **Rule: before creating any new file, check
   here — if a template exists, the file is created from it and keeps its
   sections.** Structural edits to an existing instance preserve the
   template's sections too.
@@ -49,3 +49,4 @@ No personal data lives anywhere in `framework/`.
   after upstream changes, re-copy.
 - **`CONTRACT.md`** — the exact file contract a private instance must
   satisfy for the framework to function.
+- **`BACKLOG.md`** — framework work that is open, blocked or deferred.

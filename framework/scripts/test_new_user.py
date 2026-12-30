@@ -66,7 +66,25 @@ class NewUser(unittest.TestCase):
         self.assertNotIn("never run", out)
         code, out = self.run_py("framework/scripts/bootstrap.py", "--check")
         self.assertIn("base_salary_floor_usd is blank", out)
+        self.assertIn("constraints.remote is blank", out)
+        self.assertIn("authorized_to_work_us is blank", out)
+        seeded = (self.root / "private/data/open_threads.md").read_text()
+        self.assertLess(seeded.index("TERMS_AND_PRIVACY.md"), seeded.index("`profile.yml`"))
+        profile = self.root / "private/profile.yml"
+        profile.write_text(profile.read_text().replace("requires_sponsorship: ", "requires_sponsorship: false "))
+        self.assertNotIn("requires_sponsorship", self.run_py("framework/scripts/bootstrap.py", "--check")[1])
         self.assertIn("experience_summary.md is still the blank template", out)
+
+    def test_starting_a_sweep_says_what_to_tell_the_user(self):
+        self.run_py("framework/scripts/bootstrap.py")
+        for board, expected in (("Built-In", "builtin.com/community-terms-of-use"),
+                                ("linkedin metro", "linkedin.com/legal/user-agreement"),
+                                ("nowhere", "find the current terms page")):
+            code, out = self.run_py("private/scripts/sweep.py", "start", board)
+            self.assertEqual(code, 0, out)
+            self.assertIn("TELL THE USER", out)
+            self.assertIn(expected, out)
+            self.run_py("private/scripts/sweep.py", "end")
 
     def test_only_an_admin_is_shown_the_changelog_check(self):
         self.run_py("framework/scripts/bootstrap.py")

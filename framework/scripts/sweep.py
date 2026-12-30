@@ -86,6 +86,21 @@ def tracker_rows():
     return list(rdr), list(rdr.fieldnames or [])
 
 
+def site_terms(board):
+    """-> the `**Site terms:**` line of the public skill for this board, or None.
+
+    Matched by the skill's file name at the start of the board's, hyphens
+    ignored, so `built-in` and `linkedin-metro` both find theirs."""
+    folder = PRIV.parent / "framework" / "skills" / "boards"
+    name = board.replace("-", "")
+    for path in sorted(folder.glob("*.md"), key=lambda p: -len(p.stem)):
+        if name.startswith(path.stem.replace("-", "")):
+            for line in path.read_text(encoding="utf-8").splitlines():
+                if line.startswith("**Site terms:**"):
+                    return line[len("**Site terms:**"):].strip()
+    return None
+
+
 def cmd_start(a):
     if OPEN_FILE.exists():
         cur = json.loads(OPEN_FILE.read_text())
@@ -119,6 +134,10 @@ def cmd_start(a):
     print("  At the end you will be asked for: screened, already-known, minutes.")
     print("  Start counting now -- screened and already-known cannot be")
     print("  reconstructed once the tab is closed.")
+    print("TELL THE USER, before reading this site with any tool: it may restrict"
+          " automated reading,\n  the account at risk is theirs, and whether to go on"
+          " is their choice. Give them the link.")
+    print(f"  Site terms: {site_terms(board) or 'none on record; find the current terms page'}")
 
 
 def cmd_end(a):

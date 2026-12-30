@@ -2,6 +2,8 @@
 
 **Load when:** sweeping Built In, or reading any Built In card, band, date or apply control.
 
+**Site terms:** check the current ones before reading this site with any tool: https://builtin.com/community-terms-of-use ("Your Conduct")
+
 **Overlay:** if the instance has `skills/boards/builtin.md`, read it too — it holds that search's filters, verdicts (for example "do not sweep") and results.
 
 Addressed BY NAME (`framework/skills/boards/builtin.md`), not by routing. This file carries the mechanics of this one surface: how it is read, and the ways its data lies.

@@ -51,6 +51,20 @@ current lean. Decide when the fetch work is next touched.
 management items are rarely named, and the `min()` propagates the cap. Settle
 the formula before finalising the `score` record.
 
+**F-012 Watch someone else set this up.** `test_new_user.py` proves the first day
+runs. It cannot show where a person gets stuck or loses interest. Have one
+person who has not seen the kit set it up unaided, and record each place they
+stopped.
+
+**F-013 A smaller way in.** A new user meets every skill and board at once. Decide
+which few pieces a first week needs and lead with those. Do it after F-012, which
+says where the size hurts.
+
+**F-014 Terms links for the other board files.** Eight files under
+`framework/skills/boards/` say none is on record. Find each site's current terms
+page and add the link, there and in `TERMS_AND_PRIVACY.md`. Several files cover
+more than one site.
+
 ## Deferred
 
 **F-009 Generated `.claude/` emitter.** Step 7 of the plan: generated agents and

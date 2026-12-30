@@ -179,6 +179,7 @@ Every line of this table ends in a mark, in "leave it", or in a probe of a row t
 - A response longer than the read limit is never read in part: the harvester reports the board as too large, and the probe records it as `partial`.
 - A timeout, a 5xx or a certificate that will not verify is reported and changes nothing; two in a row stop the board. TLS verification is never disabled.
 - No sign-in, no form submission, no token borrowed from a browser.
+- Being polite is not being permitted. An employer's site or its vendor may restrict automated reading, and none of their terms are on record here. Say so to the owner once before the first run of a session, and let them choose.
 - `--max-pages` is small by default. Raise it for one board with a reason, not for a whole run.
 
 ## When a run teaches something about a system

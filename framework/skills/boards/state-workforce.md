@@ -2,6 +2,8 @@
 
 **Load when:** sweeping a state workforce board (Geographic Solutions 'Virtual OneStop').
 
+**Site terms:** none on record, which does not mean none apply. Find the current terms page of the site being read.
+
 **Overlay:** if the instance has `skills/boards/state-workforce.md`, read it too — it holds that search's filters, verdicts (for example "do not sweep") and results.
 
 Addressed BY NAME (`framework/skills/boards/state-workforce.md`), not by routing. Mechanics of this platform only.

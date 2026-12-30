@@ -3,6 +3,8 @@
 **Load when:** sweeping a PE or growth-equity portfolio job board (Getro- or
 Consider-hosted, or a custom page). Getro API mechanics are in `getro.md`.
 
+**Site terms:** none on record, which does not mean none apply. Find the current terms page of the site being read.
+
 **Overlay:** if the instance has `skills/boards/pe-portfolio.md`, read it too — it holds that search's filters, verdicts (for example "do not sweep") and results.
 
 Addressed BY NAME. Shared sweep rules live in the board-strategy skill, if the instance has one. This file carries only the mechanics of the surface.

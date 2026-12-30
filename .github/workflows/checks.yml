@@ -1,0 +1,35 @@
+# Runs the tests, the skill check and the personal-data scan on every pull
+# request and every push to main.
+#
+# `pull_request`, never `pull_request_target`: this runs code from forks, so it
+# gets a read-only token and no secrets.
+#
+# The scan has no private/ folder here, so it can only look for figures and
+# addresses. Names are caught on the contributor's machine and by the reviewer.
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Python ${{ matrix.python }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.12"]    # the oldest supported, and the author's
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install -r requirements.txt
+      - run: python framework/scripts/run_checks.py

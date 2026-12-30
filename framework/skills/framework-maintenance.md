@@ -16,6 +16,26 @@ updated, and the other three quietly start lying. The fixes below were all
 earned during real maintenance sessions; this file exists so the next one
 doesn't rediscover them.
 
+## Roles
+
+`CONTRIBUTING.md` defines user, contributor and admin; `kit.role` in
+`profile.yml` says which one this instance is, and `user` is the default. **The
+changelog and review rules below bind an admin.** A user changing their own
+private skills owes neither. A contributor runs `run_checks.py` and describes the
+problem in the pull request.
+
+An admin also:
+
+- **reads a pull request's diff before checking it out**, `.claude/`, `.github/`
+  and `framework/scripts/` first. The hooks in `.claude/settings.json` run as
+  soon as an assistant opens the folder, so a checkout is running the code;
+- looks for personal data by eye: the scan on GitHub has no private half to take
+  names from;
+- runs the three reviews (`framework-audits.md`) on the proposed commits;
+- writes the changelog entry from the pull request's description, and credits the
+  contributor by their GitHub handle if they want it. An entry added after the
+  merge cites the commit it covers.
+
 ## When something should happen and nothing triggers it, that is the skill
 
 **A gap in this system almost never looks like a missing rule. It looks like a
@@ -168,6 +188,12 @@ flag**, and each is itself checked so it cannot go stale:
   over 60 days old, because the skills say to re-probe once per sweep and nothing
   enforced it.
 
+**A public file may name an instance file that does not exist yet**, if
+`CONTRACT.md` or `bootstrap.py` declares it: an optional file is absent on a new
+instance, and that is not a broken link. A path declared nowhere is an error. **A
+public board skill needs a `**Site terms:**` line**, a link to the site's current
+terms, because `sweep.py start` prints it for the user.
+
 `lint_skills.py --report` prints dated-marker density by skill. It never warns:
 a date on a learning is allowed, so the count is a prompt to look, not a verdict.
 
@@ -193,7 +219,7 @@ the section heading there, which fails loudly (an empty section) if the heading 
 ## The changelog entry — what it owes, and how to rebuild one
 
 **Any change to the mechanisms of this framework owes an entry, in the same
-commit.** Not "a new skill" — that phrasing was the rule for a while and it is
+commit** (for a contributor's change, the admin adds it at the merge). Not "a new skill" — that phrasing was the rule for a while and it is
 why nine of fourteen framework-touching commits went unrecorded: most of them
 added no skill at all.
 

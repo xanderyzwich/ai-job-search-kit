@@ -32,6 +32,8 @@ Before anything else, check whether `private/skills/session_init.md` exists.
 - **If it exists**, load it. It's self-sufficient, directory map, startup
   checklist, and tool notes for this person's actual setup, and it supersedes
   the generic checklist below. Follow it instead.
+- **If it doesn't exist and the user wants to change the kit for everyone**, skip
+  the setup and follow `CONTRIBUTING.md`.
 - **If it doesn't exist**, there's no private instance set up yet — this is a
   fresh clone, and setting one up is your first task, before anything else.
   Run `python3 framework/scripts/bootstrap.py` (`QUICKSTART.md` explains it).
@@ -39,7 +41,9 @@ Before anything else, check whether `private/skills/session_init.md` exists.
   prints and wait, rather than installing anything unasked. It then
   generates `private/skills/session_init.md` from
   `framework/templates/session_init.md` and writes the remaining setup steps
-  into `private/data/open_threads.md`. Go through those with the user. From the next
+  into `private/data/open_threads.md`. Go through those with the user. The first is to show
+  them the notice the script prints, in your own reply, because they may not see
+  the output of a command you ran. From the next
   session on it supersedes this generic checklist permanently; you won't run
   the steps below again. Until it exists, the generic checklist below is the
   fallback and assumes `private/` has at least been scaffolded.
@@ -58,18 +62,22 @@ ai-job-search-kit/
 ├── SESSION_INIT.md        — this file (generic, public)
 ├── QUICKSTART.md          — step-by-step setup for a fresh clone
 ├── requirements.txt       — the two Python packages the scripts need
+├── TERMS_AND_PRIVACY.md   — job sites' terms, where your data goes, no warranty
+├── CONTRIBUTING.md        — the three roles, and how to propose a change
 ├── LICENSE                — MIT
 ├── .gitignore             — excludes private/ (which holds private/temp/, run/ and
 │                           .cache/) and output/; a repo-ROOT temp/ is deliberately
 │                           NOT ignored, so a misplaced scratch file shows in git status
 ├── site/                 — the project site (Eleventy); reads README, QUICKSTART,
-│                           ARCHITECTURE and CHANGELOG by name, never private/ or output/
+│                           ARCHITECTURE, CHANGELOG and TERMS by name, never private/ or output/
 ├── .claude/settings.json  — hooks that put the skill routing back into context
-├── .github/workflows/    — builds site/ and deploys it to GitHub Pages
+├── .github/              — builds and deploys site/, runs the checks on pull
+│                           requests, and holds the issue and pull-request forms
 │
 ├── framework/             — the reusable system (tracked in git, no personal data)
 │   ├── README.md            the public half's index — routes to skills,
 │   │                        templates, and scripts; read at session start
+│   ├── BACKLOG.md           framework work still open
 │   ├── skills/              small, focused methodology files, loaded on demand
 │   ├── agents/              sub-agent records: model class, effort, skills
 │   ├── evals/                  routing cases: does a session load the right skill
@@ -82,6 +90,7 @@ ai-job-search-kit/
 │   └── templates/            blank versions of profile.yml, session_init.md, etc.
 │
 ├── private/               — the user's actual data (GITIGNORED — its own git repo)
+│   ├── CLAUDE.md            scope and git rules, for a session opened in here
 │   ├── profile.yml          structured personal data: comp floor, constraints, lanes
 │   ├── experience_summary.md   verified source of truth
 │   ├── job_tracker.csv               application log — the only hand-edited

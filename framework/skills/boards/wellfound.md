@@ -2,6 +2,8 @@
 
 **Load when:** sweeping Wellfound.
 
+**Site terms:** check the current ones before reading this site with any tool: https://wellfound.com/terms ("Covenants")
+
 **Overlay:** if the instance has `skills/boards/wellfound.md`, read it too — it holds that search's filters, verdicts (for example "do not sweep") and results.
 
 Addressed BY NAME (`framework/skills/boards/wellfound.md`), not by routing. Mechanics of this one surface only.

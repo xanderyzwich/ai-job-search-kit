@@ -17,6 +17,10 @@ cover that. This document is for actually using it.
 - Being comfortable in a terminal. The kit was built for software roles in the
   US, and its job boards and application questions reflect that.
 
+**Read [TERMS_AND_PRIVACY.md](TERMS_AND_PRIVACY.md) before you put your own data
+in.** It covers job sites that restrict automated tools, where your information
+goes, and what you are responsible for.
+
 You don't have to check these by hand. The setup command does it first, stops
 before creating anything if something needed is missing, and prints the command
 that fixes it. To run only the check:
@@ -184,6 +188,9 @@ bookkeeping debt. During the session, checkpoint as often as you like with
 `close --mid-day`: it amends the same daily commit but never runs the weekly
 review, which only a bare end-of-day `close` should do.
 
+The one part of that private file to fill in is its tool notes: which assistant
+and browser tools you use, and anything about your machine a session must know.
+
 ## 7. Build your first resume
 
 Fill in `private/resume/resume_content.yml` — every bullet traced to your
@@ -201,3 +208,9 @@ an edit to the YAML; the script never changes for a strategy change. If you
 prefer a different document pipeline entirely, nothing else in the system
 depends on this one — any process that produces a document from the verified
 facts works.
+
+## 8. Choose your first job board
+
+Start with one. `framework/skills/board-evaluation.md` says how to judge whether a
+board is worth returning to before you search it in earnest, and your assistant
+gives you the site's current terms before it reads anything there.
