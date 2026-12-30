@@ -1,9 +1,0 @@
-# Checks that everything a change owed was touched.
-# Schema: framework/CONTRACT.md, "Agent records".
-name: review-ripple
-model: standard
-effort: high
-partition: single
-skills: [framework/skills/reviews/ripple.md, framework/skills/framework-ripple-map.md]
-capabilities: [read-files, run-commands, write-report]
-returns: report

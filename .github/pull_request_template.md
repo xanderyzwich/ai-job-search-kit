@@ -10,6 +10,6 @@
 
 ## How it was tested
 
-- [ ] `python3 framework/scripts/run_checks.py` passes
+- [ ] `python3 framework/dev/scripts/run_checks.py` passes
 - [ ] I read the whole diff, and there is nothing personal in it
-- [ ] I looked up what else this touches in `framework/skills/framework-ripple-map.md`
+- [ ] I looked up what else this touches in `framework/dev/skills/framework-ripple-map.md`

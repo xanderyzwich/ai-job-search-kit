@@ -1,9 +1,0 @@
-# Classifies leak-scan hits. Dispatched only when the scan reports some.
-# Schema: framework/CONTRACT.md, "Agent records".
-name: review-leak-triage
-model: standard
-effort: high
-partition: single
-skills: [framework/skills/reviews/leak-triage.md]
-capabilities: [read-files, run-commands, write-report]
-returns: report

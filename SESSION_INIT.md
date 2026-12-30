@@ -77,10 +77,8 @@ ai-job-search-kit/
 ├── framework/             — the reusable system (tracked in git, no personal data)
 │   ├── README.md            the public half's index — routes to skills,
 │   │                        templates, and scripts; read at session start
-│   ├── BACKLOG.md           framework work still open
 │   ├── skills/              small, focused methodology files, loaded on demand
 │   ├── agents/              sub-agent records: model class, effort, skills
-│   ├── evals/                  routing cases: does a session load the right skill
 │   ├── adapters/               per harness: which tool provides each capability
 │   ├── scripts/              working tooling — not listed here; each script's
 │   │                         first docstring line is its header and the
@@ -118,7 +116,7 @@ ai-job-search-kit/
 │   │                                  candidate reads (calendar, contact index,
 │   │                                  funnel, application history), committed so
 │   │                                  the search reads with the machine off
-│   ├── evals/                         routing cases that need this instance's data
+│   ├── dev/                           OPTIONAL: this owner's additions to framework/dev/
 │   ├── agents/                        this search's additions to the sub-agent records
 │   ├── scripts/                       installed tooling (see the context map)
 │   ├── feedback/                      external input received along the way
@@ -147,9 +145,9 @@ it supersedes this section.
    context. A brand-new instance won't have these yet; that's expected.
 3. **Regenerate and read the context map**: run
    `python3 framework/scripts/build_context_map.py`, then read
-   `private/.cache/context_map.md` — skill routing plus the ripple map. Before editing
-   any `framework/` or root-doc file, consult its ripple section and touch every
-   mirror it names in the same batch. (Once your private instance has the daily-log
+   `private/.cache/context_map.md` — every skill with its trigger, and every
+   script. (Changing the kit itself is a different job and has its own index:
+   `framework/dev/CLAUDE.md`.) (Once your private instance has the daily-log
    tool, its `open` step does this for you automatically.)
 4. **Read `private/experience_summary.md`** — the verified backbone, if the task
    produces any content about the candidate.

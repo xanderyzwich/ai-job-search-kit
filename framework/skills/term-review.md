@@ -2,7 +2,7 @@
 
 **Load when:** a scorer meets a requirement term that the shared terms table does not list, or when an instance's owner is reviewing pending terms (new skills, aliases, baseline items) before they are applied to scoring.
 
-**Pairs with:** `match-gap-scoring.md` (the scorer that raises unlisted terms), `framework/templates/scoring_terms.md` (the shape of the table), and `framework-audits.md` (the review that follows any change to this method).
+**Pairs with:** `match-gap-scoring.md` (the scorer that raises unlisted terms), `framework/templates/scoring_terms.md` (the shape of the table).
 
 ---
 

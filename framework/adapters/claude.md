@@ -4,7 +4,7 @@
 
 Shared skills, templates and agent records name capabilities; this file names the
 tools, so changing harness changes this folder and the delivery hooks, not the
-skills. `lint_skills.py` rejects a listed tool name in `framework/skills/`,
+skills. The kit's lint rejects a listed tool name in `framework/skills/`,
 `templates/` and `agents/`. An instance's own skills may name its tools.
 
 | capability | Claude in Chrome / Claude Code |

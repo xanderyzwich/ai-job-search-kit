@@ -1,29 +1,24 @@
 #!/usr/bin/env python3
 """Build the session context map — a generated "when to do what" cheat-sheet.
 
-Materializes two things the assistant needs in context from the first moment
-of a session, so a mid-session pivot into a framework edit already has the
-obligations in front of it instead of relying on a remembered header scan:
-
-  1. Skill routing — every skill's `**Load when:**` header, so choosing what
-     to load is a glance, not a grep.
-  2. The ripple map — "when X changes, also touch Y", lifted from
-     framework-maintenance.md.
+Materializes what the assistant needs in context to run a SEARCH: every skill's
+`**Load when:**` header, so choosing what to load is a glance and not a grep, and
+every script's one-line job. Changing the kit itself has its own index, so a
+search session does not carry it; one line here says where that starts.
 
 WHY GENERATED, NOT VERSIONED:
-A checked-in index of skills/ripples would be one more mirror to keep in sync
+A checked-in index of skills would be one more mirror to keep in sync
 — the exact drift this framework fights. So this file is rebuilt every
 session from the canonical sources and written to private/.cache/context_map.md
 (gitignored). It is a VIEW, never a source: it never re-encodes the map, it
-extracts it. Skill headers stay the source of truth for routing; the ripple
-section of framework-ripple-map.md stays the source of truth for ripples.
+extracts it. Skill headers stay the source of truth for routing.
 Never hand-edit the output — fix the source and rerun.
 
 Invoked automatically by daily_log.py open; safe to run standalone anytime.
 
 `--tier0 session|prompt` prints the short routing payload that the hooks in
 .claude/settings.json put back into context, and writes nothing. CONTEXT_HOOKS=off
-silences it (the baseline arm of run_evals.py).
+silences it (the baseline arm of the routing evals).
 Paths resolve from this script's own location.
 """
 import os
@@ -35,9 +30,7 @@ from pathlib import Path
 FRAMEWORK = Path(__file__).resolve().parent.parent
 ROOT = FRAMEWORK.parent
 PRIVATE = ROOT / "private"
-MAINT = FRAMEWORK / "skills" / "framework-ripple-map.md"   # the ripple map lives in its own skill file
 OUT = PRIVATE / ".cache" / "context_map.md"
-RIPPLE_HEADING = "## The ripple map"
 
 
 # Directories whose files are addressed BY CONVENTION, not by routing. An agent
@@ -47,7 +40,20 @@ RIPPLE_HEADING = "## The ripple map"
 # line. `skills/communications/` is deliberately NOT here: those files are chosen
 # by trigger like any other skill. The directory itself is the inventory --
 # `ls skills/boards/` answers "which boards have files".
-COLLAPSED_DIRS = {"boards", "ats", "reviews"}
+COLLAPSED_DIRS = {"boards", "ats"}
+
+
+def upkeep_pointer(private=PRIVATE):
+    """-> (line, on every message?): where changing the kit starts, by `kit.role`.
+
+    Read with a pattern, not PyYAML: this runs in a hook on every message."""
+    profile = private / "profile.yml"
+    text = profile.read_text(encoding="utf-8", errors="replace") if profile.is_file() else ""
+    m = re.search(r"^kit:[^\n]*\n(?:[ \t]+[^\n]*\n|[ \t]*#[^\n]*\n|[ \t]*\n)*?[ \t]+role:[ \t]*['\"]?(\w+)", text, re.M)
+    if m and m.group(1).lower() in ("contributor", "admin") and (FRAMEWORK / "dev").is_dir():
+        return ("Changing the kit itself (framework/, the root documents, a shared skill) is a different job: "
+                "read framework/dev/CLAUDE.md first."), True
+    return "Changing the kit for everyone, rather than running a search, starts at CONTRIBUTING.md.", False
 
 
 def scan_load_when(*skill_dirs):
@@ -79,19 +85,6 @@ def scan_load_when(*skill_dirs):
             f"{', '.join(sorted(names))}. Derive the path from the surface name; "
             f"do not scan for one."))
     return sorted(entries)
-
-
-def extract_ripple_section():
-    """Lift the ripple-map section verbatim — extract, never re-encode."""
-    if not MAINT.exists():
-        return "(framework-ripple-map.md not found)"
-    text = MAINT.read_text(encoding="utf-8")
-    start = text.find(RIPPLE_HEADING)
-    if start == -1:
-        return (f"(!! {RIPPLE_HEADING!r} not found in framework-ripple-map.md "
-                "— heading renamed? fix the extractor or the heading)")
-    nxt = text.find("\n## ", start + len(RIPPLE_HEADING))
-    return text[start:nxt if nxt != -1 else len(text)].strip()
 
 
 def scan_scripts(*script_dirs):
@@ -169,6 +162,7 @@ def session_payload(skills, agents, limit=TIER0_MAX_CHARS):
         if agents:
             out += ["", "Sub-agent records (framework/agents, private/agents), spawned only when the owner, CLAUDE.md or a skill asks:"]
             out += [f"{name}: {clip(what, width)}" for name, what in sorted(agents.items())]
+        out += ["", upkeep_pointer()[0]]
         return "\n".join(out)
     for width in range(240, 19, -5):
         text = render(width)
@@ -180,6 +174,7 @@ def session_payload(skills, agents, limit=TIER0_MAX_CHARS):
 
 def prompt_payload(skills):
     """A names-only reminder, small because it is added on every message."""
+    pointer, every_message = upkeep_pointer()
     groups = {}
     for rel, lw in skills:
         if "otherwise never" in lw:      # a bare name would drop the condition
@@ -188,7 +183,8 @@ def prompt_payload(skills):
         groups.setdefault(base + "skills/", []).append(rest.removesuffix(".md"))
     listed = "; ".join(f"{base} {', '.join(names)}" for base, names in groups.items())
     return ("Skills in this repository govern their tasks. The one matching the current request "
-            f"is read before acting on it, unless it is already in context. {listed}")
+            f"is read before acting on it, unless it is already in context. {listed}"
+            + (f". {pointer}" if every_message else ""))
 
 
 def tier0(kind):
@@ -234,10 +230,9 @@ def main():
         "> generated view is written.",
         ">",
         "> GENERATED at session start by framework/scripts/build_context_map.py.",
-        "> Do NOT edit — rebuilt every session from the skill headers and the",
-        "> framework-ripple-map. A view, never a source.",
-        "> **Before editing any framework/ or root-doc file, read the ripple",
-        "> section below and touch every mirror it names in the same batch.**",
+        "> Do NOT edit — rebuilt every session from the skill headers.",
+        "> A view, never a source.",
+        f"> {upkeep_pointer()[0]}",
         "",
         "## Skill routing (load on demand, by task)",
         "",
@@ -257,10 +252,10 @@ def main():
         "",
     ]
     out += [f"- **{rel}** — {doc}" for rel, doc in scripts]
-    out += ["", extract_ripple_section(), ""]
+    out += [""]
     OUT.write_text("\n".join(out), encoding="utf-8")
     print(f"Wrote {OUT.relative_to(ROOT)}: {len(skills)} skills,"
-          f" {len(scripts)} scripts + ripple map.")
+          f" {len(scripts)} scripts.")
     missing = [r for r, lw in skills if lw.startswith("(!!")]
     if missing:
         print("  WARNING: skills missing a Load-when header: " + ", ".join(missing))

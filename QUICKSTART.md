@@ -83,7 +83,9 @@ there were five).
 
 Why scripts are copied rather than run from `framework/`: each computes its
 paths relative to where it sits. The framework copies stay canonical — **if you
-improve one, improve it there and re-copy.** Two scripts are deliberately not
+improve one, improve it there.** After you pull a newer kit, or edit one, run
+`python3 framework/scripts/bootstrap.py --update`; the daily `open` says when it is
+needed, and a copy you changed yourself is left alone. Two scripts are deliberately not
 installed and run from `framework/` directly; the installed set is whatever
 `COPIES` names.
 

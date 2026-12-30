@@ -1,0 +1,9 @@
+# Checks that the project follows its own rules and they agree.
+# Schema: framework/CONTRACT.md, "Agent records".
+name: review-dogfood
+model: standard
+effort: high
+partition: single
+skills: [framework/dev/skills/reviews/dogfood.md]
+capabilities: [read-files, run-commands, write-report]
+returns: report

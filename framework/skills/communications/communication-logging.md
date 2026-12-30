@@ -134,7 +134,7 @@ anything that cannot be recovered from its owner?** If the answer is no, delete
 it and link instead. **A mirror that duplicates its source does not stay a
 mirror; it becomes a second, competing source.** The tracker note carries the
 reasoning, the quotes and the numbers and is allowed to be long; the mirrors
-carry only what a reader needs to act. See `../framework-maintenance.md`.
+carry only what a reader needs to act.
 
 ### When one communication is both a role event and a relationship event
 

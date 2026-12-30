@@ -4,8 +4,8 @@
 Workflow:
   open    create private/temp/today.md, a cheap working file for the day's entries —
           append session notes there during the day instead of editing the
-          full log. Also refreshes private/.cache/context_map.md (skill routing + the
-          ripple map) so "what to touch when" is in context from the start.
+          full log. Also refreshes private/.cache/context_map.md, the index of
+          skills and scripts. A contributor or admin also gets dev_map.md.
   handoff print an open cross-harness handoff (--clear marks it consumed).
           Protocol: framework/skills/cross-harness-handoff.md
   close   fold private/temp/today.md into the top of data/session_log.md, archive
@@ -126,7 +126,7 @@ def require_git_identity():
 def kit_role():
     """`kit.role` in profile.yml: user (the default), contributor or admin.
 
-    It decides which checks on the PUBLIC half are printed. Someone running a
+    It decides whether the upkeep of the PUBLIC half (framework/dev/) runs. Someone running a
     job search owes the framework's history nothing, so they never see them."""
     try:
         import yaml
@@ -294,7 +294,7 @@ def parse_header_date(text):
 
 
 def refresh_context_map():
-    """Best-effort: rebuild private/.cache/context_map.md (skill routing + ripple map)
+    """Best-effort: rebuild private/.cache/context_map.md (skill routing + scripts)
     via the framework script, so the 'when to do what' reference is current in
     context from the first moment of the session. Never blocks session start."""
     script = ROOT.parent / "framework" / "scripts" / "build_context_map.py"
@@ -310,9 +310,9 @@ def refresh_context_map():
         # skill list INTO the session; a Code session only gets a file on disk,
         # and an index nobody opens is an index nobody has. Say so plainly.
         print("  -> READ IT. It is the index of every skill in framework/skills/"
-              " and private/skills/\n     with the trigger for each, plus the"
-              " ripple map. Check it BEFORE searching for\n     a skill or"
-              " editing anything under framework/.")
+              " and private/skills/\n     with the trigger for each, and of every"
+              " script. Check it BEFORE searching for\n     a skill or writing a"
+              " script.")
     except Exception:
         pass
 
@@ -720,49 +720,48 @@ def warn_unswept_rows():
         return
 
 
-def run_changelog_check():
-    """Admin only. Advisory: did a public change ship without its CHANGELOG entry?
+def run_skill_check():
+    """Can this instance's own skills be found, and are its scripts current?
 
-    The rule is that any change to the public framework owes an entry in the
-    same commit, because the changelog is the record of WHY the framework looks
-    this way and a commit message is not a substitute. An audit on 2026-10-06
-    found nine of fourteen framework commits had none. The misses were not
-    random: entries got written for changes that felt large and skipped for
-    fixes, which are the ones carrying the most transferable content."""
-    chk = ROOT.parent / "framework" / "scripts" / "check_changelog.py"
-    if kit_role() != "admin" or not chk.exists():
+    A skill with a broken header is invisible to the index, and nothing else
+    reports it. Everyone gets this; the shared half's rules are upkeep."""
+    check = ROOT.parent / "framework" / "scripts" / "check_skills.py"
+    if not check.exists():
         return
     try:
-        r = subprocess.run([sys.executable, str(chk), "10"], capture_output=True,
+        r = subprocess.run([sys.executable, str(check)], capture_output=True,
                            text=True, check=False)
-        if r.returncode != 0:
-            print("\n" + (r.stdout or "").strip())
+        errors = [l for l in (r.stdout or "").splitlines() if l.startswith("  ERROR")]
+        if errors:
+            print("\n" + "\n".join(errors))
+        elif r.returncode:
+            print(f"\n!! check_skills.py did not finish: {(r.stderr or '').strip().splitlines()[-1:]}")
     except Exception:
         return
 
 
-def run_skill_lint():
-    """Advisory skill-header check at close, not on request.
+def warn_outdated_scripts():
+    """After a git pull the installed copies are old, and the old ones are what runs."""
+    kit = ROOT.parent / "framework" / "scripts"
+    pairs = [(p, kit / p.name) for p in [*(ROOT / "scripts").glob("*.py"), ROOT / "resume" / "build_resume.py"]]
+    old = sorted(p.name for p, k in pairs if p.is_file() and k.is_file() and p.read_bytes() != k.read_bytes())
+    if old:
+        print(f"\n!! {len(old)} installed script(s) differ from the kit's: {', '.join(old)}.\n"
+              "   Refresh them:  python3 framework/scripts/bootstrap.py --update")
 
-    The header contract is what makes one grep list every skill's routing and
-    what makes the generated context map complete. It was enforced by eye until
-    2026-10-06, which is the same arrangement that let a 2,207-line file
-    accumulate and a delegation rule go unfollowed for two months because nobody
-    could find it. Errors here break the scan; warnings are design smells, and
-    the size warning is how the next oversized file announces itself early."""
-    lint = ROOT.parent / "framework" / "scripts" / "lint_skills.py"
-    if not lint.exists():
+
+def run_upkeep(step):
+    """The one call into framework/dev/, for a contributor or an admin only.
+
+    A user never sees it, and a kit without that folder works the same."""
+    role = kit_role()
+    hook = ROOT.parent / "framework" / "dev" / "scripts" / "daily.py"
+    if role == "user" or not hook.exists():
         return
-    try:
-        r = subprocess.run([sys.executable, str(lint)], capture_output=True,
-                           text=True, check=False)
-        out = (r.stdout or "").strip()
-        if kit_role() == "user":    # warnings are upkeep of the framework; errors are not
-            out = "\n".join(l for l in out.splitlines() if l.startswith("  ERROR"))
-        if out and (r.returncode != 0 or "warn" in out):
-            print("\n" + out)
-    except Exception:
-        return
+    r = subprocess.run([sys.executable, str(hook), step, role], capture_output=True, text=True)
+    out = (r.stdout + r.stderr).rstrip()
+    if out:
+        print(out)
 
 
 def warn_sweep_left_open():
@@ -794,6 +793,8 @@ def warn_sweep_left_open():
 def cmd_open():
     TODAY_FILE.parent.mkdir(exist_ok=True)
     refresh_context_map()
+    run_upkeep("open")
+    warn_outdated_scripts()
     refresh_contact_index()  # always refresh, even on re-open
     warn_decoy()
     warn_stranded_log_entries()
@@ -910,30 +911,6 @@ def head_is_pushed():
     return contained.returncode == 0
 
 
-def run_leak_scan():
-    """Best-effort: scan the PUBLIC half for private data before a commit.
-
-    The one mistake in this kit that cannot be undone. It ran for months as an
-    ad-hoc grep typed fresh each time, which meant its pattern list was whatever
-    the author remembered -- and a company added last week was not in it. The
-    script derives its patterns from the private half instead, and refuses to
-    report clean unless a known-positive control matched first.
-    """
-    scan = ROOT.parent / "framework" / "scripts" / "leak_scan.py"
-    if not scan.exists():
-        return
-    try:
-        r = subprocess.run([sys.executable, str(scan)], check=False,
-                           capture_output=True, text=True)
-        if r.returncode == 0 and kit_role() == "user":
-            return    # clean, and a user is not about to publish anything
-        for line in (r.stdout or "").strip().splitlines():
-            if line.startswith("  !!") or "POSSIBLE LEAK" in line or "control" in line.lower():
-                print(line)
-    except Exception:
-        pass
-
-
 def run_ats_boards_check():
     """Best-effort: validate the public ATS board map when there is one.
 
@@ -1033,9 +1010,9 @@ def cmd_close(mid_day=False):
     # forgotten, so both sweep checks run here as well as at open.
     warn_sweep_left_open()
     warn_unswept_rows()
-    run_skill_lint()
-    run_changelog_check()
-    run_leak_scan()
+    if kit_role() == "user":
+        run_skill_check()
+    run_upkeep("close")    # its lint includes the check above
     run_ats_boards_check()
     if open_sweep_id() is None or stale_runs():
         cmd_sweep()  # lists only; deleting is its own command

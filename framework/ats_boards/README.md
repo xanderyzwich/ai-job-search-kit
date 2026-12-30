@@ -37,7 +37,7 @@ Every row needs a `source`; a row with a blank one is left out of every overview
 | `../scripts/ats_adapters/` | The one definition of how each searchable system is asked and read, as a package: **one module per system** (its search and posting-fetch requests, the response parsing, where a posting carries its description, the ids its requests need, and its `capabilities`: what that API is known to do), a shared `base.py` (the one HTTP function, the one user agent, how a 429 is waited out, the redirect and refusal handling) and an `__init__.py` that registers the modules and assembles `ADAPTERS`, `CAPABILITIES`, `CAPS` and `ADAPTER_IDS`. A module may declare its own API host (`api_host`) where that is not the row's `host`. The probe, the harvester and the posting fetcher all `import ats_adapters`; the three per-system tables below are rendered from it. |
 | `../scripts/ats_harvest.py` | Sweeps the map: searches the boards an owner picked (by name, or by rule with `--oldest N`: the N whose turn was longest ago) for that owner's terms and writes the listings to a private folder. `--list` prints the rows a script can search today, the one whose turn was longest ago first. `--vocab` is the vocabulary pass: one page per word of a private word list, to see what a board calls its jobs before its first sweep. It reads these files and never writes them (see "Sweeping from the map"). |
 | `../scripts/ats_fetch_postings.py` | The step after a harvest: fetches the postings a harvest kept (or the ones the coordinator lists after dedup) through the same adapters and writes each job description to a private cache, with a completion gate that tells a closed posting and a system it cannot read from a failure worth another try. It never reads or writes these files. |
-| `../scripts/test_ats_boards.py`, `../scripts/test_ats_harvest.py`, `../scripts/test_ats_fetch_postings.py` | Offline tests: the first covers the identifier, the probe, the marker, the index and the validator, the second the adapter package (every module registered, every registered system with its rows below), the harvester and the probe's shared-host rules, the third the posting fetcher (`python3 -m unittest test_ats_boards test_ats_harvest test_ats_fetch_postings test_fetch_jds` from `framework/scripts/`; no network, and every boundary-guard test runs against a temp folder standing in for the repository). Run them after changing any of these scripts. `../scripts/test_fetch_jds.py` holds the offline tests of the fallback script's refusal rule and input forms. |
+| `../dev/tests/test_ats_boards.py`, `../dev/tests/test_ats_harvest.py`, `../dev/tests/test_ats_fetch_postings.py` | Offline tests: the first covers the identifier, the probe, the marker, the index and the validator, the second the adapter package (every module registered, every registered system with its rows below), the harvester and the probe's shared-host rules, the third the posting fetcher (`python3 -m unittest test_ats_boards test_ats_harvest test_ats_fetch_postings test_fetch_jds` from `framework/scripts/`; no network, and every boundary-guard test runs against a temp folder standing in for the repository). Run them after changing any of these scripts. `../dev/tests/test_fetch_jds.py` holds the offline tests of the fallback script's refusal rule and input forms. |
 | `../scripts/ats_probe.py` | Step two: the writer of a VERDICT (the hand-recorded exception is under "Rules" below) (`yes`, `partial`, `blocked`, `needs-browser`) and of the count, fetch result, date and method that go with it. It is run to prove a board the first time, to re-check a board a sweep reported gone or unusable (never one that refused: a refusal is recorded, not re-asked), and to refresh rows whose check is old; it is not a step of every sweep (see "Probe and rebuild"). A 401/403 from a host, or its second 429, stops that host for the rest of the run; a real run ends by printing the `build_ats_index.py` command, because the overviews are stale until it is run. |
 | `data/identify_validation.csv` | A dated check of the identifier against fifty employers whose answers were known on that date: what it found, and a verdict per company. It is a record of that run; a later browser pass corrected a few of the reference answers, and the file is not rewritten. |
 | `../scripts/build_ats_index.py` | Regenerates one overview per `source` (`data/<source>.csv`) from the per-system files. `--check` reports whether they are current. An optional `<data dir>` first argument rebuilds a copy or a private folder of the same shape; anything else on the command line is refused and nothing is written. |
@@ -130,7 +130,7 @@ exists, not yet probed), **`unknown`** (system not identified; or no adapter yet
   have been refused for the user agent alone, so it is worth ONE re-probe (`--only "Company
   Name"`); a row `recorded` by hand stays skipped unless forced by name.
 - **A name in this folder is exempt from the employer-name leak scan, and only that**
-  (`scripts/leak_scan.py`, `NAME_EXEMPT_DIRS`). Figures, addresses, phone numbers and
+  (`../dev/scripts/leak_scan.py`, `NAME_EXEMPT_DIRS`). Figures, addresses, phone numbers and
   person names are still checked here.
 - **Verdicts are the probe's.** Do not hand-edit `browserless`, `verdict_source`, `open_jobs`,
   `job_fetch_ok`, `last_checked` or `method` (or any other column: every column has a script
@@ -356,15 +356,15 @@ from them, and nothing that is needed is left unwritten. In this order:
    the systems that have one.
 5. **Its skill, again:** a pointer to the module (`framework/scripts/ats_adapters/<system>.py`)
    and a "Known boards" line that no longer says the rows are unprobed.
-6. **Tests.** In `../scripts/test_ats_harvest.py`: a fixture test per call (search, fetch) in
+6. **Tests.** In `../dev/tests/test_ats_harvest.py`: a fixture test per call (search, fetch) in
    the shape the skill documents, with a fictional employer. In
-   `../scripts/test_ats_fetch_postings.py`: the system's shape in `record()`, and, when it
+   `../dev/tests/test_ats_fetch_postings.py`: the system's shape in `record()`, and, when it
    claims a `description`, its answer in `ANSWERS`. Nothing else is per system: the probe's
    one-row request, the documented request, the capability keys, the README rows and notes,
    the ids, the pace evidence and the skill pointer are all checked for every registered
    system from the registry, and the tests already fail when a module is not registered or a
    registered system lacks any of them. **One more file may need a hand:**
-   `../scripts/test_ats_boards.py` uses named systems as its examples of a system with NO
+   `../dev/tests/test_ats_boards.py` uses named systems as its examples of a system with NO
    adapter (its fixture rows, the planted `yes` "in a system the probe has no adapter for",
    and the move test, which asserts its target is not in `ADAPTER_IDS`). When one of those
    systems gets an adapter those tests fail: repoint them at a system that still has none.

@@ -69,7 +69,7 @@ import urllib.request
 # constant (`UA = fetch_jds.UA`), so the probe, the harvester and the posting fetcher send it and
 # every verdict in the public map was earned with it. Changing its KIND (a browser's string to
 # anything else) owes a new `UA_CLASS` in base.py and a line in framework/ats_boards/README.md;
-# framework/skills/framework-ripple-map.md has the row.
+# the kit's ripple map has the row.
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
 REFUSALS = ("HTTP401", "HTTP403")      # an attempt that was a refusal: final for the URL, and it stops the host

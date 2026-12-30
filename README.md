@@ -66,18 +66,15 @@ ai-job-search-kit/
 │   ├── README.md             the public half's index — read at session start;
 │   │                          routes to skills, templates, and scripts
 │   ├── CONTRACT.md           the exact file contract private/ must satisfy
-│   ├── BACKLOG.md            framework work still open
 │   ├── skills/                small, focused methodology files covering the
 │   │                          whole pipeline — search, applying, outreach,
-│   │                          writing, continuity, and maintaining the
-│   │                          framework itself. Deliberately not enumerated
+│   │                          writing, continuity. Deliberately not enumerated
 │   │                          here: every skill declares its own purpose in
 │   │                          a "Load when" header within its first 8 lines,
 │   │                          so one grep lists them all, current by
 │   │                          construction
 │   ├── agents/                 one record per kind of sub-agent: model class,
 │   │                          effort, skills, return shape
-│   ├── evals/                  routing cases: does a session load the right skill
 │   ├── adapters/               per harness: which tool provides each capability
 │   ├── scripts/                working tooling. Nothing enumerates them — a
 │   │                          script's first docstring line is its header, and

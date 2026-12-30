@@ -31,9 +31,9 @@ At close, the tool also lists stale `run/` folders. Show the owner the list;
 
 That entry point also materializes a session context map: if the instance
 uses the daily-log tool, its `open` step regenerates a gitignored
-`private/.cache/context_map.md` holding skill routing (every Load-when header) and the
-framework's ripple map, so "what to touch when" is in context from the start
-rather than depending on a mid-session decision to go scan for it.
+`private/.cache/context_map.md` holding skill routing (every Load-when header) and
+every script's one-line job, so both are in context from the start rather than
+depending on a mid-session decision to go scan for them.
 
 Split that private skill's job into two files with two different lifecycles,
 not one:

@@ -6,6 +6,59 @@ generally land after the pattern they describe survived real use. The
 private search data has its own repository and its own history — nothing
 from it appears here.
 
+## 2026-12-30 — everything for changing the kit moves to framework/dev/
+
+The kit was handed to a person who wants to run a job search with the upkeep of
+the kit mixed in: three upkeep skills, three review skills, four review agents,
+the evals, the backlog and ten test files sat beside the search skills. The index
+an assistant is told to read at the start of every session was 53.7 KB on a fresh
+copy, and 42 KB of it (78%) was the ripple map, which only matters when someone
+edits the kit. An admin's own search sessions paid for it too.
+
+**What changed**
+- `framework/dev/` holds the upkeep skills, review agents, check scripts, tests,
+  evals and the backlog. `framework/dev/CLAUDE.md` is the way in and carries the
+  rules that used to sit in the root `CLAUDE.md`.
+- `private/dev/` mirrors it for an owner who changes the kit. `private/evals/`
+  is now `private/dev/evals/`. Bootstrap does not create the folder, because a
+  user has nothing to put there.
+- Two rules: `private/X` adds to `framework/X`, and `private/dev/X` adds to
+  `framework/dev/X`; and nothing outside a `dev/` folder depends on anything
+  inside one. The lint enforces the second, and a test deletes `framework/dev/`
+  and runs a new user's whole first day.
+- The skill check is two scripts. `framework/scripts/check_skills.py` is for
+  everyone: can this instance's own skills be found, do links resolve, are the
+  installed scripts current. `framework/dev/scripts/lint_skills.py` adds the rules
+  for the shared half.
+- The index is two files. `context_map.md` lists what a search uses,
+  8.6 KB on a fresh copy.
+  `dev_map.md`, with the ripple map, is built only for a contributor or an admin.
+  The session-start routing names the upkeep folder only to those two roles.
+- `daily_log.py` calls into `dev/` in one place, `framework/dev/scripts/daily.py`,
+  and not at all for a user.
+
+**What it does not show.** The index is smaller. Whether a session now picks the
+right skill more often has not been measured since the move.
+
+**If you pulled this into an existing instance,** run
+`python3 framework/scripts/bootstrap.py --update`. Until you do, the old installed
+daily tool looks for the checks where they used to be, finds nothing and skips
+them without saying so. Move `private/evals/`, if you have one, to
+`private/dev/evals/`.
+
+## 2026-12-30 — bootstrap.py --update refreshes the installed scripts
+
+Nine scripts are copied into `private/` at setup, and the copies are what run. After
+a `git pull` they stayed old, and the only advice was to copy them again by hand.
+That step was missed twice on 2026-10-20 alone.
+
+- `bootstrap.py --update` replaces a copy only when git's history shows it is a
+  version this kit once shipped. A copy that matches none may hold the owner's own
+  changes, so it is left alone, named, and the command to compare it is printed.
+- `daily_log.py open` says when copies differ from the kit's.
+- A kit downloaded without its git history cannot prove a copy is old, so
+  `--update` leaves every differing copy alone there.
+
 ## 2026-12-30 — Site terms, privacy, liability, and a way to contribute
 
 **The problem.** The kit explained how to read LinkedIn, down to the address of a profile's work history, and nowhere said that LinkedIn restricts automated tools and can restrict the account. For someone looking for work, that account is hard to replace. It also said nothing about where a resume and a salary floor go once an assistant reads them, or who is responsible for what gets sent. And although the repository is public, it had no path for anyone else's change: the only upkeep rules were the owner's, written as if every reader owed them.

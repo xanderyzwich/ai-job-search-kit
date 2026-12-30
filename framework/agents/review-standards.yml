@@ -1,9 +1,0 @@
-# Checks a change against the declared standards.
-# Schema: framework/CONTRACT.md, "Agent records".
-name: review-standards
-model: standard
-effort: high
-partition: single
-skills: [framework/skills/reviews/standards.md]
-capabilities: [read-files, run-commands, write-report]
-returns: report

@@ -12,13 +12,13 @@ No personal data lives anywhere in `framework/`.
   work is split, the skills it loads and what it returns. Schema in
   `CONTRACT.md`; an instance adds to a record in `private/agents/`.
 - **`skills/`** — generic methodology, one file per concern (including
-  `communications/`, `boards/` (one file per job board) and `ats/` (one file per ATS vendor, every per-system skill in the one folder) — mechanics of reading each, addressed by name — `sweep-pipeline.md`, `match-gap-scoring.md`, `stack-rank-presentation.md` (the sweep method), and `reviews/` — the three post-change review-agent skills). Routing lives in each file's first 8 lines
-  (`**Load when:**` — see the header contract in
-  `skills/framework-maintenance.md`). Scan alongside the private
+  `communications/`, `boards/` (one file per job board) and `ats/` (one file per ATS vendor, every per-system skill in the one folder) — mechanics of reading each, addressed by name — `sweep-pipeline.md`, `match-gap-scoring.md`, `stack-rank-presentation.md` (the sweep method)). Routing lives in each file's first 8 lines
+  (`**Load when:**`). Scan alongside the private
   instance's `skills/` at task time:
   `grep -rA2 --include='*.md' '^\*\*Load when' framework/skills private/skills`
-- **`evals/`** — routing cases: whether a session loads the governing skill. Run by
-  `scripts/run_evals.py`; schema in its README. Instance cases go in `private/evals/`.
+- **`dev/`** — everything for changing the kit itself: upkeep skills, checks, tests,
+  review agents, evals, the backlog. Not needed to run a search, and the kit works
+  without it. Start at `dev/CLAUDE.md`.
 - **`adapters/`** — per harness, the tool behind each capability a skill names.
 - **`ats_boards/`** — reference data, not method: CSVs mapping large US
   employers to the job-board system behind their careers site, with whether a
@@ -46,7 +46,7 @@ No personal data lives anywhere in `framework/`.
   context map indexes them all from there, so a list in this file would be a
   mirror that rots. Installed copies live in the private instance's
   `scripts/`; `bootstrap.py`'s COPIES names which ones get installed, and
-  after upstream changes, re-copy.
+  after upstream changes, run `bootstrap.py --update`.
 - **`CONTRACT.md`** — the exact file contract a private instance must
   satisfy for the framework to function.
-- **`BACKLOG.md`** — framework work that is open, blocked or deferred.
+

@@ -8,6 +8,11 @@ repository. Safe to re-run: existing files are never overwritten.
 Run from anywhere inside the framework repo:
   python3 framework/scripts/bootstrap.py            check this machine, then set up
   python3 framework/scripts/bootstrap.py --check    check only; writes nothing
+  python3 framework/scripts/bootstrap.py --update   after a git pull: refresh the
+                                                    installed scripts, nothing else
+
+--update replaces a script in private/ only when it is a version this kit once
+shipped, which git's history proves. One you changed is left alone and named.
 
 THE CHECK COMES FIRST. A missing Python version, git or PyYAML stops the run
 before anything is created, with the command that fixes it. It never installs
@@ -224,6 +229,43 @@ def setup_left():
     return left
 
 
+def outdated_scripts():
+    """-> [(source, installed copy)] for every installed script that is not the kit's current one."""
+    pairs = [(FRAMEWORK / s, PRIVATE / d) for s, d in COPIES if s.startswith("scripts/")]
+    return [(s, d) for s, d in pairs if not d.exists() or s.read_bytes() != d.read_bytes()]
+
+
+def shipped_before(source, installed):
+    """Was this exact file ever the kit's own version? No git or no history means no."""
+    def git(*args):
+        r = subprocess.run(["git", *args], cwd=REPO, capture_output=True, text=True)
+        return r.stdout if r.returncode == 0 else ""
+    blob = git("hash-object", str(installed)).strip()
+    rel = source.relative_to(REPO).as_posix()
+    history = git("log", "--format=", "--raw", "--no-abbrev", "--no-renames", "--", rel)
+    return bool(blob) and blob in history.split()
+
+
+def update():
+    if not PRIVATE.is_dir():
+        sys.exit("private/ does not exist yet; run bootstrap.py to create it")
+    kept = 0
+    for source, installed in outdated_scripts():
+        name = installed.relative_to(REPO).as_posix()
+        if installed.exists() and not shipped_before(source, installed):
+            kept += 1
+            print(f"  LEFT ALONE: {name} is not a version this kit shipped, so it may hold your changes.\n"
+                  f"      Compare:  git diff --no-index {name} {source.relative_to(REPO).as_posix()}\n"
+                  "      To take the kit's version, move yours out of the way and run this again.")
+            continue
+        verb = "updated" if installed.exists() else "installed"
+        installed.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source, installed)
+        print(f"  {verb}: {name}")
+    print("  installed scripts: " + (f"{kept} left alone, the rest current" if kept else "all current"))
+    return 1 if kept else 0
+
+
 def report_environment():
     """Print the machine check. -> True when setup can go on."""
     blocking, advisory = check_environment()
@@ -304,6 +346,8 @@ if __name__ == "__main__":
         sys.exit("Run this from inside the framework repository.")
     if sys.argv[1:] == ["--check"]:
         sys.exit(check())
+    if sys.argv[1:] == ["--update"]:
+        sys.exit(update())
     if sys.argv[1:]:
-        sys.exit("usage: bootstrap.py [--check]")
+        sys.exit("usage: bootstrap.py [--check | --update]")
     main()

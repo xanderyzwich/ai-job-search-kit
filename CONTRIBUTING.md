@@ -14,7 +14,10 @@ on this page applies to you unless you want to change the kit for everyone.
 Set yours in `private/profile.yml` under `kit.role`; without it you are a user.
 It only decides which checks your daily tool prints. It grants nothing: who can
 merge is set on GitHub. An admin's duties are in
-`framework/skills/framework-maintenance.md`, "Roles".
+`framework/dev/skills/framework-maintenance.md`, "Roles".
+
+Everything for changing the kit is in `framework/dev/`; its `CLAUDE.md` is the way
+in, for you and for your assistant. Nothing a search needs is in there.
 
 ## What helps most
 
@@ -27,7 +30,7 @@ merge is set on GitHub. An admin's duties are in
   and only Claude's is written.
 
 For anything larger than a fix, open an issue before writing it. Work already
-known to be open is in `framework/BACKLOG.md`.
+known to be open is in `framework/dev/BACKLOG.md`.
 
 ## Never include personal data
 
@@ -46,13 +49,13 @@ search. Rules about how a site behaves are welcome. What you found there is not.
 2. Make the change in `framework/` or the root documents. If you improve a script
    that was copied into your `private/`, change the one in `framework/scripts/`.
 3. Look up what else the change touches in
-   `framework/skills/framework-ripple-map.md`.
+   `framework/dev/skills/framework-ripple-map.md`.
 4. Install the two packages in `requirements.txt`
    (`python3 framework/scripts/bootstrap.py --check` prints the command), then run
    the checks:
 
    ```bash
-   python3 framework/scripts/run_checks.py
+   python3 framework/dev/scripts/run_checks.py
    ```
 
    It runs every Python test, the skill check and the personal-data scan. A
@@ -66,11 +69,11 @@ search. Rules about how a site behaves are welcome. What you found there is not.
 The form asks what went wrong, what changed and how you tested it. Write the
 problem in full: the changelog entry is made from it. **You don't write the
 changelog entry.** You may run the three review agents
-(`framework/skills/framework-audits.md`), but nobody expects it; they cost
+(`framework/dev/skills/framework-audits.md`), but nobody expects it; they cost
 tokens, and an admin runs them before merging.
 
 If your assistant does the work, tell it you are contributing and have it read
-this page. A fork made only for a change needs no `private/` and no setup. You are still the one who reads the diff and pushes.
+this page and `framework/dev/CLAUDE.md`. A fork made only for a change needs no `private/` and no setup. You are still the one who reads the diff and pushes.
 
 ## What happens next
 
